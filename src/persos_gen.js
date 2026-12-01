@@ -34,7 +34,17 @@ function texture(style) {
   kase('peau', uni(S.peau, 14));
   kase('cheveux', uni('#120d0a', 30));
   kase('blanc', uni('#efece4', 18));
-  kase('haut', uni(S.haut, 16));
+  // l'imprimé à fleurs : des fleurs étroites en quinconce (le tour du buste étire la case en largeur)
+  const fleuri = (g) => {
+    uni(S.haut, 16)(g);
+    for (let l = 0; l < 4; l++) for (let k = 0; k < 6; k++) {
+      const x = 2.6 + k * 5.3 + (l % 2) * 2.2, y = 3.5 + l * 7.4 + (k % 3) * 0.9;
+      g.fillStyle = S.imprime[(k + l * 2) % S.imprime.length];
+      for (let p = 0; p < 5; p++) { const t = p * 1.2566 - 1.5708; g.beginPath(); g.ellipse(x + Math.cos(t) * 0.9, y + Math.sin(t) * 1.6, 0.65, 1.15, 0, 0, 6.29); g.fill(); }
+      g.fillStyle = S.haut; g.fillRect(x - 0.35, y - 0.6, 0.7, 1.2);
+    }
+  };
+  kase('haut', S.imprime ? fleuri : uni(S.haut, 16));
   kase('bas', S.denim ? (g) => { uni(S.bas, 30)(g); g.strokeStyle = 'rgba(255,255,255,0.08)'; for (let i = -32; i < 32; i += 3) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 32, 32); g.stroke(); } } : uni(S.bas, 14));
   // le sari : uni, semé de petits motifs, une large bordure dorée en bas (le côté de l'ourlet)
   kase('sari', (g) => {
@@ -44,7 +54,7 @@ function texture(style) {
   });
   // le lungi : à carreaux
   kase('carreaux', (g) => { g.fillStyle = S.bas; g.fillRect(0, 0, 32, 32); g.fillStyle = 'rgba(255,255,255,0.35)'; for (let i = 0; i < 32; i += 8) { g.fillRect(i, 0, 2, 32); g.fillRect(0, i, 32, 2); } });
-  kase('chaussure', uni('#2a1a10', 20));
+  kase('chaussure', uni(S.chaussure || '#2a1a10', 20));
   kase('rouge', uni('#b0101a', 4));
   return cv;
 }
@@ -226,8 +236,8 @@ function pose(phi, A, debout) {
   return { P, O };
 }
 
-export function genererPerso(i) {
-  const S = STYLES[((i % STYLES.length) + STYLES.length) % STYLES.length];
+export function genererPerso(i, autres = null) {
+  const S = { ...STYLES[((i % STYLES.length) + STYLES.length) % STYLES.length], ...(autres || {}) };
   const canvas = texture(S);
   const C = corpsDe(S);
   const nV = C.P.length, nT = C.I.length / 3, nP = 16, A = S.ampl || 0.42;

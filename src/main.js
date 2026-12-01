@@ -2,6 +2,9 @@
 import { Program, makeTexture, makeTarget, freeTarget, perspective, viewFromBasis, mul4, v3 } from './glx.js';
 import { STRIP_VS, ROAD_FS, FOOT_FS, GROUND_VS, GROUND_FS, SKY_VS, SKY_FS } from './sh_world.js';
 import { Ville } from './ville.js';
+import { Acteurs } from './acteurs.js';
+import { Rx100 } from './rx100.js';
+import { Roam } from './roam.js';
 import { BOX_VS, BOX_FS, PALM_VS, PALM_FS, PEOPLE_VS, PEOPLE_FS, CARD_VS, CARD_FS, BIRD_VS, BIRD_FS } from './sh_objects.js';
 import { CAR_VS, CAR_FS, MONU_FS } from './sh_car.js';
 import { FS_VS, DOWN_FS, UP_FS, COMPOSITE_FS, FINAL_FS } from './sh_post.js';
@@ -393,6 +396,7 @@ const BOT = Q.has('bot');
 const bot = { lane: 1.95, t: 1, speed: num('speed', 0) };
 function readInput(dt) {
   const p = world.p;
+  if (roam.actif) { input.steer = 0; input.gas = 0; input.brake = 0; return; }      // mode libre : les commandes vont au héros (roam.js)
   if (window.__tilt !== undefined) { tilt.on = true; tilt.raw = window.__tilt; userActive = true; }
   if (window.__input) { input.steer = -(window.__input.steer || 0); input.gas = window.__input.gas || 0; input.brake = window.__input.brake || 0; return; }
   if (BOT || !userActive || CAM_MODES[camMode].free) {
@@ -473,6 +477,20 @@ let VUE = Q.has('vue') ? Q.get('vue').split(',').map(Number) : null;
 window.__vue = (v) => { VUE = v || null; };
 function updateCamera(dt) {
   const p = world.p, a = world.road.at(p.s, tA);
+  if (roam.actif) {
+    const c = roam.camera(dt), ox = world.origin.x, oz = world.origin.z;
+    const pos = [c.pos[0] - ox, c.pos[1], c.pos[2] - oz], f = c.f;
+    const r = v3.norm([f[2], 0, -f[0]]), u = v3.cross(f, r);
+    cam.pos = pos; cam.f = f; cam.r = r; cam.u = u; cam.heading = c.yaw; cam.d = p.d;
+    const aspect = canvas.width / canvas.height;
+    let tanY = Math.tan(32.5 * Math.PI / 180) * 9 / 16;
+    if (aspect < 16 / 9) tanY = Math.min(Math.tan(37 * Math.PI / 180), Math.tan(32.5 * Math.PI / 180) / aspect);
+    cam.tanY = tanY; cam.tanX = tanY * aspect;
+    perspective(proj, 2 * Math.atan(tanY), aspect, 0.2, 26000);
+    viewFromBasis(view, r, u, f, pos);
+    mul4(vp, proj, view);
+    return;
+  }
   const ox = world.origin.x, oz = world.origin.z;
   cam.heading += ((a.th + p.yaw * 0.30) - cam.heading) * (1 - Math.exp(-dt * 3.5));
   /* >>> CASSE hors chaussée, la caméra tourne avec la voiture */ cam.heading += casse.capCamera() * (1 - Math.exp(-dt * 3.5)); /* <<< CASSE */
@@ -552,6 +570,10 @@ const heroMesh = new CarMesh(gl);
 if (Q.get('mesh') === '1') heroMesh.load(Q.get('glb') || 'car/coupe.glb').then(() => { window.__mesh = heroMesh.tris; }).catch(e => console.warn(String(e)));
 // >>> PIETONS passants en volume près de la caméra ; sans leurs fichiers (ou avec ?pietons=0), les silhouettes plates restent partout
 const pietons = new Pietons3d(gl);
+// YAVATMAL : le mode libre, ses personnages et la RX100
+const acteurs = new Acteurs(gl), rx100 = new Rx100(gl);
+const roam = new Roam({ world, ville, acteurs, rx100, sound, canvas, keys, crash });
+let scene = null;
 if (Q.get('pietons') !== '0') pietons.load().catch(e => console.warn(String(e)));
 // <<< PIETONS
 const MESH_CULL = { front: gl.FRONT, back: gl.BACK }[Q.get('mcull')] || 0;
@@ -719,6 +741,7 @@ function drawWorld(principal) {
   if (principal) {
     // >>> PIETONS
     pietons.draw(setCommon);
+    if (scene) { acteurs.draw(setCommon, scene.gens, world.origin); rx100.draw(setCommon, scene.motos, world.origin); }
     // <<< PIETONS
     setCommon(P.people);
     P.people.set('uVolume', pietons.pret ? PORTEE : 0);       // PIETONS : les silhouettes proches laissent la place aux personnages en volume
@@ -805,9 +828,10 @@ function gatherCars() {
   drawList.length = 0;
   drawList.push({ s: p.s, d: p.d, heading: a.th + p.yaw, yawRel: p.yaw, roll: p.roll, pitch: -p.pitch, wheel: p.wheel, brake: p.brake, steer: p.steer, v: p.v, hero: 1, paint: [0.72, 0.70, 0.66], paint2: [0.72, 0.70, 0.66], stripes: 0, th: a.th, shape: PADMINI, len: PADMINI_LEN });      // YAVATMAL : une Premier Padmini blanche
   // >>> CRASH
-  crash.decorateHero(drawList[0], a);
+  if (!roam.actif) crash.decorateHero(drawList[0], a);
   // <<< CRASH
   /* >>> CASSE hauteur, tangage et roulis sur le terrain */ casse.decorer(drawList[0]); /* <<< CASSE */
+  if (roam.actif) { const v = roam.voiture(); Object.assign(drawList[0], v, { y: 0, body: null, dynPos: false, hero: roam.mode === 'auto' ? 1 : 0.45 }); }
   const autres = [];
   // DÉTAIL : un tirage par voiture (tir), pour que deux berlines de la même couleur n'aient ni la même plaque ni la même sellerie
   for (const c of world.traffic) if (c.s > p.s - 75 && c.s < p.s + 1480) autres.push({ s: c.s, d: c.d, dir: c.dir, wheel: c.wheel, v: c.cur, paint: c.paint, shape: c.shape, g: genre(c), tir: c._tir || (c._tir = (++tirSuite * 0.6180339) % 1 + 0.001) });
@@ -918,6 +942,7 @@ function render() {
   { const fl = Math.hypot(cam.f[0], cam.f[2]) || 1;
     ville.updateShadow([cam.pos[0] + ox + cam.f[0] / fl * 55, cam.pos[2] + oz + cam.f[2] / fl * 55], world.sun, world.origin, time); }
   gatherCars();
+  scene = roam.actif ? roam.scene() : null;
   tex(0, noiseTex); tex(1, palmTex);
   put(inst.carbox.ib, carBoxes, nCarBox * 16);
   put(inst.carboxAll.ib, carBoxesAll, nCarBoxAll * 16);
@@ -963,6 +988,7 @@ function render() {
       PR.set('uCarPos', b.x + Math.cos(b.th) * c.d - ox, 0, b.z - Math.sin(b.th) * c.d - oz);
       PR.set('uCarRot', carMatrix(c.heading, c.roll, c.pitch, carRot));
       /* >>> CASSE */ if (c.y) PR.set('uCarPos', b.x + Math.cos(b.th) * c.d - ox, c.y, b.z - Math.sin(b.th) * c.d - oz); /* <<< CASSE */
+      if (c.monde) PR.set('uCarPos', c.monde[0] - ox, c.y || 0, c.monde[1] - oz);      // mode libre : la voiture hors de la boucle
       PR.set('uCarRoad', c.s, c.d, c.th, c.wheel % (Math.PI * 2));
       PR.set('uCarState', c.brake, c.steer, c.v, c.hero);
       PR.set('uPaint', c.paint); PR.set('uPaint2', c.paint2); PR.set('uStripes', c.stripes); PR.set('uShape', c.shape); PR.set('uLen', c.len || 1); PR.set('uEch', c.ech || 1);
@@ -1082,7 +1108,12 @@ function tick(dt) {
   // <<< CRASH
   readInput(dt);
   let left = dt;
-  while (left > 1e-5) { const h = Math.min(left, 1 / 120); world.step(h, input); /* >>> CRASH */ crash.step(h, input); /* <<< CRASH */ /* >>> CASSE */ casse.step(h, input, time); /* <<< CASSE */ left -= h; }
+  while (left > 1e-5) {
+    const h = Math.min(left, 1 / 120);
+    if (roam.actif) { world.stepLibre(h); roam.step(h); }
+    else { world.step(h, input); /* >>> CRASH */ crash.step(h, input); /* <<< CRASH */ /* >>> CASSE */ casse.step(h, input, time); /* <<< CASSE */ }
+    left -= h;
+  }
   time += dt;
   majVisarjan(dtReel);      // MUMBAI
   majMeteo(dtReel);
@@ -1099,7 +1130,11 @@ function tick(dt) {
   const quoi = world.needsBuild(time);
   if (quoi === 'tout') { world.build(time); uploadWorld('tout'); } else if (quoi) { world.buildPeople(time); uploadWorld('passants'); }
   updateCamera(dt);
-  sound.update(dt, world.p, input.gas, input.brake);
+  sound.update(dt, world.p, roam.actif ? (roam.mode === 'auto' && (keys.has('w') || keys.has('ArrowUp')) ? 1 : 0) : input.gas, input.brake);
+  sound.aPied = roam.actif && roam.mode !== 'auto';
+  if (sound.aPied && subBox) subBox.classList.remove('on');
+  roam.son(dt);
+  roam.ecran();
   // >>> SONS répliques liées aux crashs
   if (crash.stats.remises !== remisesVues) { remisesVues = crash.stats.remises; sound.say('remise', true); }
   // <<< SONS
@@ -1194,6 +1229,9 @@ window.game.pietons = pietons;
 // <<< CRASH
 window.game.casse = casse;       // CASSE
 window.game.ville = ville;
+window.game.roam = roam;
+window.game.acteurs = acteurs;
+if (Q.get('libre') === '1' || Q.get('libre') === 'moto') roam.entrer(Q.get('libre') === 'moto' ? 'moto' : null);
 if (CAP) {
   window.__frame = (ms) => { tick(ms / 1000); };
   window.__shot = (q = 0.92) => canvas.toDataURL('image/jpeg', q);

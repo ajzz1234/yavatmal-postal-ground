@@ -975,6 +975,9 @@ export class World {
     return out;
   }
 
+  // mode libre : la rue vit sa vie sans la voiture du joueur
+  stepLibre(dt) { this.stepTraffic(dt); this.stepCross(dt); this.stepRagdolls(dt); }
+
   // --- voiture du joueur ---
   step(dt, input) {
     const p = this.p, a = this.road.at(p.s, this._a);
@@ -1118,6 +1121,11 @@ export class World {
         if (!e.lat) continue;
         const dl = e.d0 + e.lat * (this._tGen + (this.tTrafic || 0) - e.t0), g = (e.s - c.s) * c.dir;
         if (g > 0 && g < 45 && Math.abs(dl - c.d) < 2.2 && g - 4 < lead) { lead = Math.max(0.5, g - 4); vLead = 0; }
+      }
+      // mode libre : on freine pour le héros, sa moto ou sa voiture sur la chaussée
+      if (this.obstacles) for (const o of this.obstacles) {
+        const g = (o.s - c.s) * c.dir;
+        if (g > 0 && g < 40 && Math.abs(o.d - c.d) < 1.8 && g - o.marge < lead) { lead = Math.max(0.3, g - o.marge); vLead = 0; }
       }
       for (const o of T) {
         if (o === c || o.lane !== c.lane) continue;

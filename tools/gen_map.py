@@ -427,6 +427,85 @@ def put(x, z, a, w, d, floors, kind, col, force=False, **kw):
     return True
 
 
+# ---------------------------------------------------------------- real shops and hotels
+# (key, east, north: the position shown on public maps; width, depth, floors). Each is turned to face its nearest street and
+# set back from it; the houses then grow around them.
+SHOPS = [
+    ('westend', 43, 288, 26, 15, 4), ('digital', 27, 247, 15, 10, 3), ('jockey', 36, 268, 6, 7, 2), ('mistore', 11, 383, 8, 8, 2),
+    ('stepin', 4, 466, 12, 10, 2), ('smart', 82, -211, 24, 14, 3), ('tanishq', 149, -227, 13, 10, 2), ('titan', 49, -166, 9, 8, 2),
+    ('citygirl', 26, -136, 8, 7, 2), ('hotgrill', 19, -86, 8, 5, 1), ('frullato', 63, -79, 8, 7, 2), ('gulmohar', 112, 90, 12, 10, 3),
+    ('foodezzz', 116, 105, 8, 7, 1), ('chaisutta', -26, -108, 7, 6, 1), ('bob', -66, -90, 12, 9, 3), ('simply', -170, -135, 8, 7, 1),
+    ('boho', -153, -166, 9, 8, 2), ('palash', -186, -126, 16, 12, 3), ('maadurga', 185, -291, 10, 8, 2), ('sonali', 235, -419, 13, 10, 3),
+    ('shamandas', 113, -468, 14, 10, 3), ('hardev', 247, -462, 10, 9, 2), ('akash', 430, -63, 14, 10, 3), ('rkmens', 417, -47, 8, 8, 2),
+    ('unique', 424, -14, 9, 8, 2), ('footwear', 405, -102, 9, 8, 2), ('selection', 393, -231, 8, 8, 2), ('looks', 411, -216, 8, 8, 2),
+    ('sanskruti', 433, -181, 9, 9, 2), ('sagar', 446, -184, 9, 8, 2), ('bora', 463, -128, 10, 9, 2), ('suraj', 477, -258, 12, 10, 3),
+    ('karan', 519, -206, 11, 9, 2), ('cafemor', 509, -222, 8, 8, 2), ('gyansons', -336, -552, 16, 12, 3),
+]
+street_lines = [(route + [route[0]], 11.4)] + [(p, h + 1.4) for h, k, p in roads if k <= 2]
+shops = []
+
+
+def reserve(c):
+    item = (c, -1)
+    xs, zs = [p[0] for p in c], [p[1] for p in c]
+    bgrid.add(min(xs), min(zs), max(xs), max(zs), item)
+
+
+def shop_fits(c):
+    xs, zs = [p[0] for p in c], [p[1] for p in c]
+    for o in bgrid.query(min(xs) - 1, min(zs) - 1, max(xs) + 1, max(zs) + 1):
+        if overlap(c, o[0]):
+            return False
+    return all(route_dist(p, 13) >= 11.0 and road_clear(p, 0.2) for p in samples(c, 2.0))
+
+
+for key, e, n, w, d, floors in SHOPS:
+    pin = P(e, n)
+    near = []
+    for line, back in street_lines:
+        for a, b in zip(line, line[1:]):
+            vx, vz = b[0] - a[0], b[1] - a[1]
+            l2 = vx * vx + vz * vz
+            if l2 == 0:
+                continue
+            t = max(0, min(1, ((pin[0] - a[0]) * vx + (pin[1] - a[1]) * vz) / l2))
+            q = (a[0] + vx * t, a[1] + vz * t)
+            dd = dist(q, pin)
+            if dd < 70:
+                near.append((dd, back, q, (vx / math.sqrt(l2), vz / math.sqrt(l2))))
+    near.sort(key=lambda it: it[0])
+    done = False
+    for dd, back, q, tan in near[:60]:
+        nx, nz = (pin[0] - q[0]), (pin[1] - q[1])
+        along = nx * tan[0] + nz * tan[1]
+        nx, nz = nx - tan[0] * along, nz - tan[1] * along
+        nl = math.hypot(nx, nz)
+        if nl < 0.5:
+            nx, nz, nl = tan[1], -tan[0], 1.0
+        nx, nz = nx / nl, nz / nl
+        for slide in (0, 3, -3, 6, -6, 10, -10, 15, -15, 21, -21):
+            for extra in (0.0, 1.5, 3.5):
+                off = max(min(dd, back + d / 2 + 3.0), back + d / 2) + extra
+                x = q[0] + tan[0] * slide + nx * off
+                z = q[1] + tan[1] * slide + nz * off
+                a = math.atan2(-nx, -nz)
+                c = corners(x, z, a, w, d)
+                if shop_fits(c):
+                    reserve(c)
+                    shops.append([key, x, z, a, w, d, floors])
+                    done = True
+                    break
+            if done:
+                break
+        if done:
+            break
+    if not done:
+        print('no room for', key)
+    else:
+        moved = math.hypot(shops[-1][1] - pin[0], shops[-1][2] - pin[1])
+        if moved > 14:
+            print('moved', key, round(moved), 'm')
+
 # institution blocks first (kind 2: government / hospital)
 for k, w, d, fl, col in (('collector', 74, 18, 3, 0), ('collector2', 46, 14, 2, 1), ('collector3', 40, 14, 2, 1),
                          ('hospital', 40, 15, 3, 2), ('hospital2', 52, 15, 3, 2), ('hospital3', 38, 16, 2, 2), ('hospital4', 26, 13, 2, 0)):
@@ -624,7 +703,7 @@ STREETS = [  # where each stretch starts (east, north), Marathi, English
     ((100, 62), 'पोस्ट ऑफिस रोड', 'Post Office Road · Samata Maidan'),
     ((-52, 100), 'धामणगाव रोड', 'Head Post Office · Dhamangaon Road'),
     ((85, 366), 'स्टेट बँक चौक रोड', 'State Bank Chowk Road'),
-    ((455, 195), 'गांधी चौक रोड', 'Towards the old market'),
+    ((455, 195), 'इंदिरा गांधी मार्केट रोड', 'Indira Gandhi Market Road'),
     ((390, -360), 'शहर पोलीस स्टेशन', 'City Police Station'),
     ((360, -483), 'नागपूर – तुळजापूर महामार्ग', 'Nagpur – Tuljapur Highway'),
     ((-70, -512), 'संविधान चौक · बस स्थानक', 'Sanvidhan Chowk · ST Bus Stand'),
@@ -719,6 +798,7 @@ data = {
     'walls': [[rnd(a[0]), rnd(a[1]), rnd(b[0]), rnd(b[1]), h, st] for a, b, h, st in walls],
     'buildings': [[rnd(x), rnd(z), rnd(a, 3), rnd(w), rnd(d), f, k, c, rnd(s, 3)] for x, z, a, w, d, f, k, c, s in buildings],
     'trees': [[rnd(x), rnd(z), t, rnd(s, 2)] for x, z, t, s in trees],
+    'shops': [[k, rnd(x), rnd(z), rnd(a, 3), w, d, f] for k, x, z, a, w, d, f in shops],
     'lm': {k: [rnd(v[0]), rnd(v[1]), rnd(v[2], 3)] for k, v in LM.items()},
     'bounds': [XMIN, XMAX, ZMIN, ZMAX],
 }
@@ -727,6 +807,7 @@ out.write_text('// Generated by tools/gen_map.py. Do not edit by hand.\n'
                '// Map data (c) OpenStreetMap contributors, available under the Open Database Licence (ODbL) 1.0.\n'
                'export const MAP = ' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n', encoding='utf-8', newline='\n')
 print(f'loop {L:.0f} m, {N} samples, turn {math.degrees(TURN):.0f} deg')
+print('shops', len(shops), 'of', len(SHOPS))
 print(f'roads {len(roads)}  areas {len(areas)}  buildings {len(buildings)} (back plots {tries})  trees {len(trees)}  walls {len(walls)}')
 print('junctions', [(round(s), n_) for s, _, _, n_ in junctions])
 print('streets', [(round(s), en) for s, _, en in streets])

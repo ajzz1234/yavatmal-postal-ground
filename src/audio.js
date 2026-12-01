@@ -179,6 +179,7 @@ export class Sound {
   say(cat, force = false) {
     const ctx = this.ctx;
     if (!this.pret || !this.voixOn || !ctx || ctx.state !== 'running') return false;
+    if (this.aPied) return false;      // en balade, Ajzz (la voix du tableau de bord) reste dans la voiture
     const L = this.voix[cat];
     if (!L || !L.length) return false;
     const t = ctx.currentTime;

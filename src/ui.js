@@ -201,12 +201,34 @@ pret(() => {
   const hint = $('hint');
   const txt = hint.textContent;
   if (txt && !/phone|finger|swipe/i.test(txt)) {
-    const R = [['←→', 'steer'], ['↑', 'drive'], ['Space', 'brake'], ['V', 'camera'], ['T', 'weather'], ['C', 'crash mode'], ['R', 'radio'], ['L', 'top 100']];
+    const R = [['←→', 'steer'], ['↑', 'drive'], ['Space', 'brake'], ['G', 'walk'], ['B', 'RX100'], ['V', 'camera'], ['T', 'weather'], ['C', 'crash mode'], ['R', 'radio']];
     hint.innerHTML = R.map(([k, t]) => `<span class="k"><kbd>${k}</kbd>${t}</span>`).join('');
   }
 
   // ---- la carte : les rues réelles autour du Postal Ground, la boucle et la voiture ; elle tourne avec la route
   minicarte();
+
+  // ---- mode libre et RX100 : boutons de la barre, bulle, aide
+  {
+    const marche = $('walkbtn'), moto = $('bikebtn');
+    marche.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const r = window.game.roam; r.actif ? r.sortir() : r.entrer(); });
+    moto.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); window.game.roam.entrer('moto'); });
+    addEventListener('roam', (e) => {
+      const { actif, mode } = e.detail, hint = $('hint');
+      marche.classList.toggle('on', actif && mode === 'pied'); moto.classList.toggle('on', actif && mode === 'moto');
+      document.body.classList.toggle('libre', !!actif);
+      const cle = actif ? 'libre-' + mode : 'route';
+      if (cle === hint.dataset.mode) return;
+      hint.dataset.mode = cle;
+      const R = !actif ? [['←→', 'steer'], ['↑', 'drive'], ['Space', 'brake'], ['G', 'walk'], ['B', 'RX100'], ['V', 'camera'], ['T', 'weather'], ['C', 'crash mode']]
+        : mode === 'pied' ? [['WASD', 'walk'], ['Shift', 'run'], ['Space', 'jump'], ['J / click', 'punch'], ['K', 'kick'], ['F', 'ride or drive'], ['drag', 'look'], ['G', 'back to the road']]
+          : [['W', 'throttle'], ['S', 'brake / back'], ['A D', 'steer'], ['F', 'get off'], ['drag', 'look'], ['G', 'back to the road']];
+      hint.innerHTML = R.map(([k, t]) => `<span class="k"><kbd>${k}</kbd>${t}</span>`).join('');
+      hint.classList.add('on'); clearTimeout(hint._t); hint._t = setTimeout(() => hint.classList.remove('on'), 7000);
+      if (actif) bulle(mode === 'moto' ? 'two_wheeler' : mode === 'auto' ? 'directions_car' : 'directions_walk', mode === 'moto' ? 'Yamaha RX100' : mode === 'auto' ? 'Padmini' : 'Free roam');
+    });
+    if (window.game.roam.actif) window.game.roam.annoncer();
+  }
 
   // ---- compteur de vitesse
   const sp = $('speedo'), val = sp.querySelector('.val'), num = sp.querySelector('b');
@@ -256,18 +278,24 @@ function minicarte() {
     t0 = t;
     const { world } = window.game, p = world.p;
     world.road.at(p.s, a);
-    const x = a.x + Math.cos(a.th) * p.d, z = a.z - Math.sin(a.th) * p.d;
+    const r = window.game.roam && window.game.roam.actif ? window.game.roam.repere() : null;
+    const x = r ? r.x : a.x + Math.cos(a.th) * p.d, z = r ? r.z : a.z - Math.sin(a.th) * p.d, cap = r ? r.th : a.th;
     const W = cv.width, H = cv.height, zoom = 0.78;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
     ctx.translate(W / 2, H * 0.62);
-    ctx.rotate(a.th);      // le cap en haut : sur la carte, le cap compas vaut -th
+    ctx.rotate(cap);      // le cap en haut : sur la carte, le cap compas vaut -th
     ctx.scale(zoom, zoom);
     ctx.drawImage(fond, -px(x), -py(z));
     // les noms restent droits
     ctx.font = '700 15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,14,8,.9)'; ctx.fillStyle = '#fff3da';
-    for (const [nom, nx, nz] of noms) { ctx.save(); ctx.translate(px(nx) - px(x), py(nz) - py(z)); ctx.rotate(-a.th); ctx.strokeText(nom, 0, 0); ctx.fillText(nom, 0, 0); ctx.restore(); }
+    for (const [nom, nx, nz] of noms) { ctx.save(); ctx.translate(px(nx) - px(x), py(nz) - py(z)); ctx.rotate(-cap); ctx.strokeText(nom, 0, 0); ctx.fillText(nom, 0, 0); ctx.restore(); }
+    if (r) {      // en mode libre : la moto, la voiture, les havaldars
+      const point = (v, teinte, lettre) => { if (!v) return; ctx.save(); ctx.translate(px(v.x) - px(x), py(v.z) - py(z)); ctx.rotate(-cap); ctx.fillStyle = teinte; ctx.beginPath(); ctx.arc(0, 0, 8, 0, 6.29); ctx.fill(); if (lettre) { ctx.fillStyle = '#fff'; ctx.fillText(lettre, 0, 5); } ctx.restore(); };
+      point(r.moto, '#c4121f', 'R'); point(r.auto, '#2a6fdb', 'P');
+      for (const n of r.police) point(n, Math.floor(t / 220) % 2 ? '#ff3030' : '#3060ff');
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.translate(W / 2, H * 0.62); ctx.rotate(p.yaw * -1);
+    ctx.translate(W / 2, H * 0.62); ctx.rotate(r ? -r.cap : -p.yaw);
     ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(9, 10); ctx.lineTo(0, 5); ctx.lineTo(-9, 10); ctx.closePath();
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#a4161a'; ctx.lineWidth = 3; ctx.stroke(); ctx.fill();
     const st = streetAt(p.s);

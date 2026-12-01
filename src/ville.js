@@ -3,6 +3,7 @@
 // World frame: x = west, y = up, z = north (the final image is mirrored, so the player sees a true map).
 import { MAP } from './mapdata.js';
 import { Program } from './glx.js';
+import { BOUTIQUES, bati } from './boutiques.js';
 import { TOWN_VS, TOWN_FS, TREE_VS, TREE_FS, TOWN_DEPTH_VS, TOWN_DEPTH_FS, TREE_DEPTH_VS, TREE_DEPTH_FS } from './sh_ville.js';
 
 const lin = (hex) => [0, 2, 4].map(i => Math.pow(parseInt(hex.slice(i + 1, i + 3), 16) / 255, 2.2));
@@ -62,19 +63,31 @@ const SIGNS = {
   cotton: ['कापसाच्या जिल्ह्यात आपले स्वागत', 'Welcome to Yavatmal · MH 29', '#10314f', '#ffffff'],
   bsnl: ['भारत संचार निगम', 'BSNL', '#f3f1ea', '#1d4290'],
   mandir: ['श्री केदारेश्वर महादेव मंदिर', '', '#c2410c', '#fff3d6'],
+  mall: ['वेस्टएंड मॉल', 'WESTEND MALL', '#17171b', '#e9c47a'],
+  parking: ['पार्किंग आत →', 'Parking Inside', '#ffffff', '#c4161c'],
+  vadacafe: ['द वडापाव कॅफे', 'The Vadapav Cafe', '#d92d1e', '#fff17a'],
+  r_dhaman: ['धामणगाव रोड', 'Dhamangaon Road', '#0b6b3a', '#ffffff'],
+  r_sbc: ['स्टेट बँक चौक रोड', 'State Bank Chowk Road', '#0b6b3a', '#ffffff'],
+  r_mor: ['बी. सी. मोर मार्ग', 'B. C. Mor Marg', '#0b6b3a', '#ffffff'],
+  r_igm: ['इंदिरा गांधी मार्केट रोड', 'Indira Gandhi Market Road', '#0b6b3a', '#ffffff'],
+  r_ntj: ['नागपूर – तुळजापूर महामार्ग', 'Nagpur – Tuljapur Highway', '#0b6b3a', '#ffffff'],
+  r_mahadev: ['महादेव मंदिर रोड', 'Mahadev Mandir Road', '#0b6b3a', '#ffffff'],
+  r_post: ['पोस्ट ऑफिस रोड', 'Post Office Road', '#0b6b3a', '#ffffff'],
+  r_bus: ['बस स्थानक रोड', 'Bus Stand Road', '#0b6b3a', '#ffffff'],
 };
+for (const [k, v] of Object.entries(BOUTIQUES)) SIGNS[k] = v.slice(0, 4);
 const SHOP_SIGNS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 'chaha', 'vada'];
 const KEYS = Object.keys(SIGNS);
-const COLS = 3, SW = 682, SH = 128, ATLAS = 2048;
+const COLS = 3, SW = 682, SH = 128, ATLAS = 2048, ATLAS_H = 4096;
 const slotUV = (key) => {
   const i = Math.max(0, KEYS.indexOf(key)), cx = (i % COLS) * SW, cy = Math.floor(i / COLS) * SH;
-  return [(cx + 2) / ATLAS, (cy + 2) / ATLAS, (cx + SW - 2) / ATLAS, (cy + SH - 2) / ATLAS];
+  return [(cx + 2) / ATLAS, (cy + 2) / ATLAS_H, (cx + SW - 2) / ATLAS, (cy + SH - 2) / ATLAS_H];
 };
 function drawSigns() {
   const c = document.createElement('canvas');
-  c.width = c.height = ATLAS;
+  c.width = ATLAS; c.height = ATLAS_H;
   const g = c.getContext('2d');
-  g.fillStyle = '#777'; g.fillRect(0, 0, ATLAS, ATLAS);
+  g.fillStyle = '#777'; g.fillRect(0, 0, ATLAS, ATLAS_H);
   const font = (px) => `700 ${px}px "Nirmala UI", "Noto Sans Devanagari", "Mangal", "Kohinoor Devanagari", sans-serif`;
   KEYS.forEach((k, i) => {
     const [mr, en, bg, ink] = SIGNS[k], x = (i % COLS) * SW, y = Math.floor(i / COLS) * SH;
@@ -89,8 +102,8 @@ function drawSigns() {
 
 // ---------------------------------------------------------------- geometry
 const CELL = 130;
-class Builder {
-  constructor() { this.chunks = new Map(); }
+export class Builder {
+  constructor() { this.chunks = new Map(); this.solids = []; }      // solids : [x, z, angle, demi-largeur, demi-profondeur, haut] ; angle null = rond de rayon demi-largeur
   chunk(x, z) {
     const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
     let c = this.chunks.get(k);
@@ -191,6 +204,7 @@ class Frame {
   dir(nx, ny, nz) { return [this.r[0] * nx + this.f[0] * nz, ny, this.r[1] * nx + this.f[1] * nz]; }
   // box standing on y0: centre (cx, cz), size w (right) h (up) d (front)
   box(cx, y0, cz, w, h, d, col, mat = M.plain, o = {}) {
+    if (!o.noSolid && y0 < 1.3 && y0 + h > 0.45 && h > 0.35) { const p = this.pt(cx, 0, cz); this.b.solids.push([p[0], p[2], this.a, w / 2, d / 2, y0 + h]); }
     const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2, y1 = y0 + h, seed = o.seed === undefined ? 0.37 : o.seed;
     const front = o.front === undefined ? mat : o.front, sides = [
       [[x0, z1], [x1, z1], [0, 0, 1], w, front], [[x1, z0], [x0, z0], [0, 0, -1], w, mat],
@@ -201,7 +215,10 @@ class Frame {
       [[0, 0], [w, 0], [w, d], [0, d]], w, d, seed);
     if (o.bottom) this.b.face([this.pt(x0, y0, z0), this.pt(x1, y0, z0), this.pt(x1, y0, z1), this.pt(x0, y0, z1)], [0, -1, 0], col, mat, [[0, 0], [w, 0], [w, d], [0, d]], w, d, seed);
   }
-  cyl(cx, y0, cz, r0, r1, h, col, mat = M.plain, segs = 12, cap = true) { this.b.tube(this.pt(cx, y0, cz), this.pt(cx, y0 + h, cz), r0, r1, col, mat, segs, false, cap); }
+  cyl(cx, y0, cz, r0, r1, h, col, mat = M.plain, segs = 12, cap = true) {
+    if (y0 < 1.3 && h > 0.6 && r0 >= 0.06) { const p = this.pt(cx, 0, cz); this.b.solids.push([p[0], p[2], null, r0, r0, y0 + h]); }
+    this.b.tube(this.pt(cx, y0, cz), this.pt(cx, y0 + h, cz), r0, r1, col, mat, segs, false, cap);
+  }
   tube(p, q, r0, r1, col, mat = M.plain, segs = 6) { this.b.tube(this.pt(...p), this.pt(...q), r0, r1, col, mat, segs, true, true); }
   ball(cx, cy, cz, rx, ry, rz, col, mat = M.plain, segs = 10, rings = 6, from = -1) { this.b.ball(this.pt(cx, cy, cz), rx, ry, rz, col, mat, segs, rings, this.a, from); }
   // a painted board facing the front; it reads correctly in the mirrored picture
@@ -480,7 +497,7 @@ function buildMaidan(B, rnd) {
   // tea and snack stalls between the north wall and the street, and at the south-west corner
   const cloth = [lin('#b3261c'), lin('#1c5fa8'), lin('#12804a'), lin('#c2410c'), lin('#7a1d6e')];
   [['chaha', -33, 73.5], ['juice', -25, 74.4], ['vada', -15, 74.6], ['s7', 38, 69], ['chaha', 46, 67]].forEach(([k, e, n], i) => stall(B.frame(...W(e, n), 0.06 + (e > 10 ? 0.2 : 0)), 0, 0, k, cloth[i % cloth.length], rnd));
-  stall(B.frame(...W(-61, -47), 2.6 - Math.PI), 0, 0, 'vada', cloth[0], rnd);
+  stall(B.frame(...W(-61, -47), 2.6 - Math.PI), 0, 0, 'vadacafe', cloth[0], rnd);
   stall(B.frame(...W(-57, -55), 2.9 - Math.PI), 0, 0, 'chaha', cloth[3], rnd);
   // the Navratri gate with its strings of lamps, on the street outside the entrance side
   {
@@ -714,6 +731,16 @@ function buildTown(B, rnd) {
     for (const y of [6, 11.5]) F.cyl(0, y, 0, 4.4, 4.4, 0.35, CONC, M.plain, 24, false);
     F.cyl(0, 17, 0, 3.4, 6.2, 1.6, CONC, M.plain, 24); F.cyl(0, 18.6, 0, 6.2, 6.2, 4.4, lin('#c9d6da'), M.plain, 24); F.ball(0, 23, 0, 6.3, 1.4, 6.3, CONC, M.plain, 24, 4, 0);
   }
+  // the real shops and hotels, where the maps have them
+  const outils = { M, lin, B, SH, SW, bike };
+  for (const [key, x, z, a, w, d, floors] of MAP.shops) bati(outils, B.frame(x, z, a), key, w, d, floors, rnd);
+  // green road-name boards at the chowks
+  for (const [k, s, side] of [['r_post', 936, -1], ['r_dhaman', 972, -1], ['r_sbc', 1278, -1], ['r_igm', 1930, -1], ['r_mahadev', 1872, 1], ['r_ntj', 2362, -1], ['r_bus', 2548, 1], ['r_mor', 612, -1]]) {
+    const R = MAP.route, ds = MAP.L / MAP.n, i = Math.floor(s / ds) % MAP.n, th = R[i * 3 + 2], d = side * 11.0;
+    const F = B.frame(R[i * 3] + Math.cos(th) * d, R[i * 3 + 1] - Math.sin(th) * d, th + Math.PI);
+    for (const x of [-1.5, 1.5]) F.cyl(x, 0, 0, 0.05, 0.05, 3.4, IRON, M.metal, 6);
+    F.sign(0, 2.75, 0.06, 3.6, 3.6 * SH / SW, k); F.sign(0, 2.75, -0.06, 3.6, 3.6 * SH / SW, k, true);
+  }
   // junction boards
   for (const [k, e, n, a] of [['tiranga', 38, -142, -0.5], ['cotton', -186, -462, 1.65], ['swachh', -186, -190, 1.6], ['sbi', 62, 385, 2.4], ['swachh', 404, -140, -1.5]]) hoarding(B.frame(-e, n, a), 0, 0, k, 5.6);
 }
@@ -848,6 +875,9 @@ export class Ville {
     buildShivtirth(B, rnd);
     buildTown(B, rnd);
     buildStreets(B, rnd);
+    for (const [k, r] of [['shivaji', 3.6], ['semi', 15]]) { const p = MAP.lm[k]; B.solids.push([p[0], p[1], null, r, r, 6]); }
+    for (const [x, z, sp, sc] of MAP.trees) if (sp !== 4) B.solids.push([x, z, null, 0.28 * sc, 0.28 * sc, 4]);
+    this.solids = B.solids;
     this.chunks = [];
     let tris = 0;
     for (const c of B.chunks.values()) {

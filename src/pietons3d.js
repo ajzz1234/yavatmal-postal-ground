@@ -7,7 +7,13 @@ import { HEAD, COMMON } from './sh_common.js';
 import { genererPerso } from './persos_gen.js';
 import { habiller } from './habits.js';
 
-const NOMS = ['lin', 'robe', 'coureur', 'blouse', 'chemise', 'sport', 'casquette', 'veste'];
+export const NOMS = ['lin', 'robe', 'coureur', 'blouse', 'chemise', 'sport', 'casquette', 'veste'];
+// les personnages scannés (persos/<nom>.bin et .jpg) sont-ils là ? On regarde une fois ; ?persos=inde force ceux faits par le code.
+let scannes = null;
+export function aDesScans() {
+  if (!scannes) scannes = new URLSearchParams(location.search).get('persos') === 'inde' ? Promise.resolve(false) : fetch('persos/lin.bin', { method: 'HEAD' }).then(r => r.ok, () => false);
+  return scannes;
+}
 export const PORTEE = 78;          // au-delà, les silhouettes plates prennent le relais
 const MAXI = 96;                   // passants en volume par personnage, au plus
 
@@ -144,7 +150,7 @@ function os(M, o, R, rx, ry, rz, cx, cy, cz) {
   M[o + 8] = R[6]; M[o + 9] = R[7]; M[o + 10] = R[8]; M[o + 11] = cz - (R[6] * rx + R[7] * ry + R[8] * rz);
 }
 // Les seize os d'un pantin (r, tenu par world.js), dans M (16 × 12 nombres : trois lignes de matrice par os), autour de son bassin.
-function poserOs(world, r, M) {
+export function poserOs(world, r, M) {
   const sq = r.sq, rd = sq.rd || (sq.rd = preparer(sq)), P = r.P, J = sq.J, h = r.h, T = T_;
   // la vrille des bras et des cuisses ne change pas plus vite que 10 rad/s : pas d'à-coup quand un membre se déplie
   const V = r.vr || (r.vr = new Float32Array(6)), pas = r.vrT === undefined ? 1e9 : Math.max(r.t - r.vrT, 0) * 10;
@@ -273,7 +279,7 @@ void main(){
 }
 `;
 
-const FS = HEAD + COMMON + `
+export const PERSO_FS = HEAD + COMMON + `
 in vec3 vPos;
 in vec3 vN;
 in vec2 vUV;
@@ -314,7 +320,7 @@ void main(){
   vec3 toF = vPos - uCam;
   float dist = length(toF);
   if (!gl_FrontFacing) n = -n;
-  float ndl = max(dot(n, uSunDir), 0.0);
+  float ndl = max(dot(n, uSunDir), 0.0) * (1.0 - townShadow(vPos + n * 0.15));
   // lumière rasante de fin de journée : soleil chaud d'un côté, ciel de l'autre, un peu de rebond du sol
   vec3 col = alb * (SUN_E * ndl * 0.92 + ambient(n) * 1.05 + vec3(0.050, 0.038, 0.026) * max(-n.y, 0.0));
   col *= 0.72 + 0.28 * smoothstep(0.0, 0.35, vPos.y - 0.02);   // pieds un peu assombris près du sol
@@ -346,11 +352,44 @@ void main(){
 }
 `;
 // <<< MANNEQUIN
+// lit un personnage : le fichier scanné (habillé à l'indienne) ou, à défaut, celui que le code fabrique
+export async function lirePerso(nom, i, base = 'persos/', habille = true) {
+  if (!(await aDesScans())) return genererPerso(i);
+  const r = await fetch(base + nom + '.bin').catch(() => null);
+  if (!r || !r.ok) return genererPerso(i);
+  const buf = await r.arrayBuffer();
+  const dv = new DataView(buf);
+  if (dv.getUint32(0, true) !== 0x314f5350) throw new Error('passant illisible : ' + nom);
+  const nV = dv.getUint32(4, true), nT = dv.getUint32(8, true), nP = dv.getUint32(12, true);
+  const lo = new Float32Array(buf.slice(20, 32)), hi = new Float32Array(buf.slice(32, 44));
+  let o = 44;
+  const pos = new Uint16Array(buf.slice(o, o + (nP + 1) * nV * 6)); o += (nP + 1) * nV * 6;
+  const nrm = new Int8Array(buf.slice(o, o + nV * 3)); o += nV * 3 + ((4 - (nV * 3) % 4) % 4);
+  const uv = new Uint16Array(buf.slice(o, o + nV * 4)); o += nV * 4;
+  const idx = new Uint16Array(buf.slice(o, o + nT * 6));
+  // articulations de chaque pose, rayons du corps, os et poids de chaque sommet
+  o += nT * 6 + ((4 - (nT * 6) % 4) % 4);
+  let sq = null, osV = null, poidsV = null;
+  if (dv.getUint32(16, true) === NOS && o + 8 <= buf.byteLength) {
+    const nA = dv.getUint32(o, true), nR = dv.getUint32(o + 4, true); o += 8;
+    const poses = new Float32Array(buf.slice(o, o + (nP + 1) * nA * 12)); o += (nP + 1) * nA * 12;
+    const R = new Float32Array(buf.slice(o, o + nR * 4)); o += nR * 4;
+    osV = new Uint8Array(buf.slice(o, o + nV * 4)); o += nV * 4;
+    poidsV = new Uint8Array(buf.slice(o, o + nV * 4));
+    if (nA === 16 && nR >= 18) sq = { J: poses.slice(nP * 48, nP * 48 + 48), R, poses, nP };
+  }
+  const img = new Image();
+  await new Promise((ok, ko) => { img.onload = ok; img.onerror = () => ko(new Error('texture du passant ' + nom)); img.src = base + nom + '.jpg'; });
+  const D = { nV, nT, nP, lo, hi, pos, nrm, uv, idx, sq, osV, poidsV, canvas: img, scan: true };
+  if (!habille) return D;
+  try { return habiller(nom, D); } catch (e) { console.warn('habits', nom, e); return D; }
+}
+
 export class Pietons3d {
   constructor(gl) {
     this.gl = gl;
     this.pret = false;
-    this.prog = new Program(gl, VS, FS, 'passants en volume');
+    this.prog = new Program(gl, VS, PERSO_FS, 'passants en volume');
     this.types = [];
     this.n = 0;
     // >>> MANNEQUIN matrices des os des pantins : une ligne par pantin (16 os × 3 texels)
@@ -381,38 +420,7 @@ export class Pietons3d {
   }
 
   async charger(base, nom, i) {
-    const gl = this.gl;
-    // YAVATMAL : les passants sont fabriqués par le code (persos_gen.js). Qui dispose de fichiers de personnages (persos/<nom>.bin,
-    // avec la permission de leur auteur) les ajoute avec ?persos=files.
-    const r = new URLSearchParams(location.search).get('persos') === 'files' ? await fetch(base + nom + '.bin').catch(() => null) : null;
-    if (!r || !r.ok) return this.monter(i, nom, genererPerso(i));
-    const buf = await r.arrayBuffer();
-    const dv = new DataView(buf);
-    if (dv.getUint32(0, true) !== 0x314f5350) throw new Error('passant illisible : ' + nom);
-    const nV = dv.getUint32(4, true), nT = dv.getUint32(8, true), nP = dv.getUint32(12, true);
-    const lo = new Float32Array(buf.slice(20, 32)), hi = new Float32Array(buf.slice(32, 44));
-    let o = 44;
-    const pos = new Uint16Array(buf.slice(o, o + (nP + 1) * nV * 6)); o += (nP + 1) * nV * 6;
-    const nrm = new Int8Array(buf.slice(o, o + nV * 3)); o += nV * 3 + ((4 - (nV * 3) % 4) % 4);
-    const uv = new Uint16Array(buf.slice(o, o + nV * 4)); o += nV * 4;
-    const idx = new Uint16Array(buf.slice(o, o + nT * 6));
-    // >>> MANNEQUIN bloc ajouté par cuire_mannequin.py : articulations de chaque pose, rayons du corps, os et poids de chaque sommet
-    o += nT * 6 + ((4 - (nT * 6) % 4) % 4);
-    let sq = null, osV = null, poidsV = null;
-    if (dv.getUint32(16, true) === NOS && o + 8 <= buf.byteLength) {
-      const nA = dv.getUint32(o, true), nR = dv.getUint32(o + 4, true); o += 8;
-      const poses = new Float32Array(buf.slice(o, o + (nP + 1) * nA * 12)); o += (nP + 1) * nA * 12;
-      const R = new Float32Array(buf.slice(o, o + nR * 4)); o += nR * 4;
-      osV = new Uint8Array(buf.slice(o, o + nV * 4)); o += nV * 4;
-      poidsV = new Uint8Array(buf.slice(o, o + nV * 4));
-      if (nA === 16 && nR >= 18) sq = { J: poses.slice(nP * 48, nP * 48 + 48), R, poses, nP };
-    }
-    // <<< MANNEQUIN
-    const img = new Image();
-    await new Promise((ok, ko) => { img.onload = ok; img.onerror = () => ko(new Error('texture du passant ' + nom)); img.src = base + nom + '.jpg'; });
-    const D = { nV, nT, nP, lo, hi, pos, nrm, uv, idx, sq, osV, poidsV, canvas: img };
-    let H = D; try { H = habiller(nom, D); } catch (e) { console.warn('habits', nom, e); }
-    return this.monter(i, nom, H);
+    return this.monter(i, nom, await lirePerso(nom, i, base));
   }
 
   // Envoie un personnage à la carte graphique : poses (VAT), normales, UV, triangles, os et poids, texture.

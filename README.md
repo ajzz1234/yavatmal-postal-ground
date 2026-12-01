@@ -1,7 +1,8 @@
 # Yavatmal — Postal Ground
 
-A sunset driving and crash game set around the **Postal Ground (Samata Maidan)** in Yavatmal, Maharashtra, running in a browser tab.
+A sunset driving, crash and free-roam game set around the **Postal Ground (Samata Maidan)** in Yavatmal, Maharashtra, running in a browser tab.
 Drive a white Premier Padmini on a 3 km loop of real streets, on the left side of the road, weaving through motorbikes, autos, the red ST bus, cotton tractors and bullock carts.
+Or step out as the town's *tapori*, walk the maidan, pick fights, dodge the havaldars and ride a Yamaha RX100.
 
 > A sister game to [Marine Drive — Mumbai](https://github.com/ajzz1234/marine-drive-mumbai), and built on **Low Sun by [Lovis Odin](https://github.com/lovisdotio)** (MIT licence).
 > The engine, physics, crash system and much of the code are his work.
@@ -18,10 +19,31 @@ Samata Maidan (Post Office Road) → Head Post Office → Dhamangaon Road → St
 
 The name of the street you are on shows in Marathi and English, above a small map that turns with the road.
 
+## Walk, ride and fight (keys G and B)
+
+Press **G** (or the walking button) to get out, **B** (or the bike button) to start on the RX100. The whole town is open: the maidan, side streets, compounds and shopfronts.
+
+- **The tapori**: red flowered shirt open over a white vest, gold chain, neckerchief, kada, dark glasses, blue jeans, white shoes, and a rolling walk.
+- **Fighting**: punches and kicks. Townspeople run, the local *dada* squares up and hits back, and hitting people raises up to five wanted stars. Havaldars in khaki chase you. Lose your health and you wake at the District Hospital (*खल्लास!*); get caught and you start again at the City Police Station (*पकडला!*).
+- **Yamaha RX100**: modelled in code (tank, chrome silencer, spoked wheels, MH 29 plate), with a two-stroke engine note. Hit traffic hard and you fall off. Add `?rx=noir` for black paint or `?rx=blanc` for white.
+- **The Padmini** can be driven anywhere too: walk up to it and press **F**.
+
+| | |
+|---|---|
+| Walk / run / jump | W A S D, Shift, Space |
+| Punch / kick | J or click, K or right-click |
+| Ride or drive, get off | F or Enter |
+| Look around / zoom | drag, mouse wheel, Q / E |
+| Back to the road loop | G |
+| Phone | on-screen stick, PUNCH, KICK, F and RUN buttons |
+
+Start straight in this mode with `?libre=1` (on foot) or `?libre=moto` (on the bike).
+
 ## What is modelled
 
 - **The street plan** comes from OpenStreetMap: the loop, the side streets, the compounds, parks and fields are at their real positions and real scale.
 - **The Postal Ground**: the black-soil field with its football lines and cricket wicket, the curved paver walk, the stepped gallery at the south end, the "समता मैदान" gate, the cream arch on B. C. Mor Marg, floodlights, parked two-wheelers, tea stalls and players.
+- **Shops and malls**: 35 real businesses on their streets, among them Trends at Westend Mall, Reliance Digital, JioMart / Smart Superstore, Tanishq, Titan World, Bank of Baroda, local fashion stores, hotels and cafés.
 - **Landmarks**: Head Post Office, District Collector Office and its arch, District and Sessions Court, the District Women's Hospital, Shivtirth (the equestrian statue of Chhatrapati Shivaji Maharaj), Sanvidhan Chowk, the new ST bus stand, City Police Station, the roundabout, City Park, Kedareshwar temple, Jama Masjid, water towers and the hills around the town.
 - **Weather and time of day** (key **T**): morning, sunset, night with the Durga Utsav lights, monsoon rain, thunderstorm.
 - **Ganpati Visarjan**: a procession takes over a chowk now and then.
@@ -30,13 +52,16 @@ The name of the street you are on shows in Marathi and English, above a small ma
 
 ### How close is it to the real place?
 
-The layout is measured. The look is a stylised reconstruction: landmarks were modelled in code from the map and from public photos, and ordinary houses are generated along the real streets (OpenStreetMap holds very few building outlines for Yavatmal). Shop names are invented. Expect to recognise the places, not to find every building as it stands.
+The layout is measured. The look is a stylised reconstruction: landmarks were modelled in code from the map and from public photos, and ordinary houses are generated along the real streets (OpenStreetMap holds very few building outlines for Yavatmal). The named shops stand where public map listings put them, to within a building or so; their facades are simplified drawings, without logos, and many smaller businesses are missing. Expect to recognise the places, not to find every building as it stands.
+
+Shop names and trade marks belong to their owners. They appear only as scenery; this fan project is not affiliated with or endorsed by any of them.
 
 ## Controls
 
 | | |
 |---|---|
 | Steer | Left / Right, or A / D |
+| Get out and walk / ride the RX100 | G / B |
 | Accelerate | Up, or W |
 | Brake | Down, S or Space |
 | Camera view | V, or the camera button |
@@ -76,6 +101,8 @@ The loop, the landmark positions and the building rules are at the top of `tools
 - **Code**: MIT, see `LICENSE`. Original code © 2026 Lovis Odin; Marine Drive and Yavatmal modifications © 2026 their contributors, under the same licence.
 - **Shader materials** adapted from [GLSL Studies](https://github.com/gokayfem/glsl-studies) by Gökay Aydoğan (MIT), and the other helpers listed in `THIRD_PARTY_NOTICES.md`.
 - **Voice lines** in `sons/ajzz/`, where present, are generated with [AI4Bharat Indic Parler-TTS](https://huggingface.co/ai4bharat/indic-parler-tts) (Apache-2.0) by `tools/record_voice.py`. Without them the browser's own speech is used.
-- Public map views and visitors' photos were looked at for reference; no imagery is copied into this repository.
+- Public map views, business listings and visitors' photos were looked at for reference; no imagery is copied into this repository.
 
-The sounds, music and scanned characters of the original Low Sun are **not** in this repository: their author's permission was given for the Mumbai game. Sound effects are synthesised (`src/sfx.js`) and pedestrians are built in code (`src/persos_gen.js`).
+The sounds, music and scanned characters of the original Low Sun are **not** in this repository: their author's permission was given for the Mumbai game. Sound effects are synthesised (`src/sfx.js`) and people are built in code (`src/persos_gen.js`).
+
+If you have your own right to use those scanned characters, put them in a local `persos/` folder (it is git-ignored): the game then uses them for pedestrians and repaints three of them as the tapori, the dada and the havaldar (`src/tenues.js`). `?persos=inde` switches back to the code-built ones.
