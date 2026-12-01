@@ -6,6 +6,12 @@ Drive a white Premier Padmini on a 3 km loop of real streets, on the left side o
 > A sister game to [Marine Drive — Mumbai](https://github.com/ajzz1234/marine-drive-mumbai), and built on **Low Sun by [Lovis Odin](https://github.com/lovisdotio)** (MIT licence).
 > The engine, physics, crash system and much of the code are his work.
 
+## Play online
+
+**https://ajzz1234.github.io/yavatmal-postal-ground/**
+
+The first load takes a little while: the browser compiles the shaders and the game builds the town.
+
 ## The loop
 
 Samata Maidan (Post Office Road) → Head Post Office → Dhamangaon Road → State Bank Chowk → towards the old market → City Police Station → Nagpur–Tuljapur Highway and the ST bus stand → Sanvidhan Chowk → Shivtirth → B. N. Rau Chowk → along the south of the maidan → Tiranga Chowk → B. C. Mor Marg → back to the maidan gate.
