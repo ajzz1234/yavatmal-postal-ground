@@ -1,0 +1,1028 @@
+// YAVATMAL : builds the town once, in world coordinates, from the map data (mapdata.js): the ground and every street,
+// the houses along them, the trees, and the landmarks around the Postal Ground modelled from photographs.
+// World frame: x = west, y = up, z = north (the final image is mirrored, so the player sees a true map).
+import { MAP } from './mapdata.js';
+import { Program } from './glx.js';
+import { TOWN_VS, TOWN_FS, TREE_VS, TREE_FS, TOWN_DEPTH_VS, TOWN_DEPTH_FS, TREE_DEPTH_VS, TREE_DEPTH_FS } from './sh_ville.js';
+
+const lin = (hex) => [0, 2, 4].map(i => Math.pow(parseInt(hex.slice(i + 1, i + 3), 16) / 255, 2.2));
+function rng32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const pairs = (f) => { const p = []; for (let i = 0; i < f.length; i += 2) p.push([f[i], f[i + 1]]); return p; };
+
+// the plaster colours of an Indian district town: cream, peach, sky, mint, ochre, pink, white, grey
+const HOUSE = ['#e8dcc0', '#efe3cd', '#e3b59a', '#a9c6d6', '#bcd3b4', '#d9b56a', '#dfa9a6', '#ece8de', '#c9c2b6', '#c98a5e', '#b9b0d0', '#e6cf8f'].map(lin);
+const CREAM = lin('#e6dcc2'), WHITE = lin('#ece9e0'), STONE = lin('#b09a7c'), DARK = lin('#23201d'), IRON = lin('#3a2f2a');
+const POSTRED = lin('#a8221c'), TERRA = lin('#b4552f'), OCHRE = lin('#cf9a45'), GREEN = lin('#5d7444'), CONC = lin('#a9a39a');
+const BRONZE = lin('#4a3526'), SAFFRON = lin('#e8701c'), FLAGG = lin('#157a2c'), STBUS = lin('#b32a1e'), TIN = lin('#8d969c');
+
+// material ids, see sh_ville.js
+const M = { plain: 0, house: 1, shop: 2, gov: 3, roof: 4, sign: 5, rail: 6, leaf: 7, lamp: 8, metal: 9, bronze: 10, stone: 11,
+  pavers: 12, soil: 13, field: 14, road: 15, lawn: 16, farm: 17, water: 18, yard: 19, track: 20, glass: 21, tin: 22, tile: 23, kerb: 24, roofTile: 25, cloth: 26 };
+
+// ---------------------------------------------------------------- signboards (drawn once on a canvas)
+// [Devanagari line, English line, background, ink]
+const SIGNS = {
+  maidan: ['समता मैदान', '', '#a64a24', '#fff6e4'],
+  post: ['भारतीय डाक', 'India Post · मुख्य डाकघर यवतमाळ', '#a81c1c', '#ffd34d'],
+  collgate: ['जिल्हाधिकारी कार्यालय यवतमाळ', '', '#ded6bf', '#2c2a26'],
+  prashasan: ['प्रशासकीय भवन', 'Administrative Building', '#e4dcc4', '#33402a'],
+  court: ['जिल्हा व सत्र न्यायालय, यवतमाळ', 'District and Sessions Court', '#efe6cf', '#5a1d12'],
+  hospital: ['जिल्हा स्त्री रुग्णालय, यवतमाळ', "District Women's Hospital", '#f2f4f0', '#0d5c3a'],
+  police: ['शहर पोलीस स्टेशन, यवतमाळ', 'City Police Station', '#1b3f8f', '#ffffff'],
+  bus: ['नवीन बस स्थानक, यवतमाळ', 'महाराष्ट्र राज्य मार्ग परिवहन महामंडळ', '#b3261c', '#fff4d0'],
+  shiv: ['शिवतीर्थ', 'छत्रपती शिवाजी महाराज', '#d9640f', '#fff8ea'],
+  sanvidhan: ['संविधान चौक', 'Constitution Square', '#123f91', '#ffffff'],
+  ground: ['पोस्टल ग्राउंड', 'Postal Ground · Yavatmal', '#14663a', '#ffffff'],
+  chaha: ['MH29 चहा', 'कडक · मसाला · गुळाचा', '#2a1409', '#ffcf3f'],
+  vada: ['गरम वडापाव', 'भजी · मिसळ · पोहे', '#d92d1e', '#fff17a'],
+  juice: ['उसाचा रस', 'ताजा · थंडगार', '#157a3c', '#fffbe0'],
+  s1: ['श्री गजानन किराणा', 'जनरल स्टोअर्स', '#0e4d92', '#ffffff'],
+  s2: ['साई मेडिकल', 'औषधी दुकान · 24 तास', '#f4f7f2', '#13703f'],
+  s3: ['महालक्ष्मी ज्वेलर्स', 'सोने · चांदी', '#5b0f18', '#ffd777'],
+  s4: ['विदर्भ कापड भांडार', 'साड्या · सुटिंग', '#7a2a86', '#fff0ff'],
+  s5: ['बालाजी इलेक्ट्रिकल्स', 'पंखे · कूलर · वायरिंग', '#f2b50f', '#1d1405'],
+  s6: ['ओम साई झेरॉक्स', 'ऑनलाईन सेवा केंद्र', '#e9edf5', '#b31616'],
+  s7: ['शेगाव कचोरी', 'अस्सल चव', '#b8430a', '#fff2cf'],
+  s8: ['सावजी भोजनालय', 'वऱ्हाडी झणझणीत', '#1e1e1e', '#ff5a3c'],
+  s9: ['कॉटन सिटी मोबाईल', 'रिचार्ज · रिपेअरिंग', '#0a7f8c', '#ffffff'],
+  s10: ['अंबिका स्वीट मार्ट', 'पेढा · जिलेबी', '#d6196a', '#ffffff'],
+  bank: ['जिल्हा मध्यवर्ती सहकारी बँक', 'यवतमाळ', '#f1ead6', '#7c1f10'],
+  sbi: ['स्टेट बँक चौक', 'State Bank Chowk', '#1c4f9c', '#ffffff'],
+  bnrau: ['बी. एन. राव चौक', 'B. N. Rau Square', '#123f91', '#ffffff'],
+  tiranga: ['तिरंगा चौक', 'Tiranga Chowk', '#0f6b34', '#ffffff'],
+  swachh: ['स्वच्छ यवतमाळ, सुंदर यवतमाळ', 'नगर परिषद, यवतमाळ', '#eaf5e6', '#0b5b2b'],
+  durga: ['यवतमाळ दुर्गोत्सव', 'जय माता दी', '#b00f3c', '#ffe27a'],
+  cotton: ['कापसाच्या जिल्ह्यात आपले स्वागत', 'Welcome to Yavatmal · MH 29', '#10314f', '#ffffff'],
+  bsnl: ['भारत संचार निगम', 'BSNL', '#f3f1ea', '#1d4290'],
+  mandir: ['श्री केदारेश्वर महादेव मंदिर', '', '#c2410c', '#fff3d6'],
+};
+const SHOP_SIGNS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 'chaha', 'vada'];
+const KEYS = Object.keys(SIGNS);
+const COLS = 3, SW = 682, SH = 128, ATLAS = 2048;
+const slotUV = (key) => {
+  const i = Math.max(0, KEYS.indexOf(key)), cx = (i % COLS) * SW, cy = Math.floor(i / COLS) * SH;
+  return [(cx + 2) / ATLAS, (cy + 2) / ATLAS, (cx + SW - 2) / ATLAS, (cy + SH - 2) / ATLAS];
+};
+function drawSigns() {
+  const c = document.createElement('canvas');
+  c.width = c.height = ATLAS;
+  const g = c.getContext('2d');
+  g.fillStyle = '#777'; g.fillRect(0, 0, ATLAS, ATLAS);
+  const font = (px) => `700 ${px}px "Nirmala UI", "Noto Sans Devanagari", "Mangal", "Kohinoor Devanagari", sans-serif`;
+  KEYS.forEach((k, i) => {
+    const [mr, en, bg, ink] = SIGNS[k], x = (i % COLS) * SW, y = Math.floor(i / COLS) * SH;
+    g.fillStyle = bg; g.fillRect(x, y, SW, SH);
+    g.strokeStyle = ink; g.lineWidth = 3; g.strokeRect(x + 8, y + 8, SW - 16, SH - 16);
+    g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const fit = (t, px, cy) => { g.font = font(px); const w = g.measureText(t).width; if (w > SW - 44) g.font = font(Math.floor(px * (SW - 44) / w)); g.fillText(t, x + SW / 2, y + cy); };
+    if (en) { fit(mr, 58, 48); fit(en, 30, 98); } else fit(mr, 74, 68);
+  });
+  return c;
+}
+
+// ---------------------------------------------------------------- geometry
+const CELL = 130;
+class Builder {
+  constructor() { this.chunks = new Map(); }
+  chunk(x, z) {
+    const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
+    let c = this.chunks.get(k);
+    if (!c) this.chunks.set(k, c = { v: [], i: [], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] });
+    return c;
+  }
+  // P: list of points [x,y,z]; N: one normal or one per point; UV: one [u,v] per point; fan triangulation
+  face(P, N, col, mat, UV, w = 0, h = 0, seed = 0, tris = null) {
+    let cx = 0, cz = 0;
+    for (const p of P) { cx += p[0]; cz += p[2]; }
+    const c = this.chunk(cx / P.length, cz / P.length), base = c.v.length / 15;
+    for (let k = 0; k < P.length; k++) {
+      const p = P[k], n = Array.isArray(N[0]) ? N[k] : N, uv = UV ? UV[k] : [p[0], p[2]];
+      c.v.push(p[0], p[1], p[2], n[0], n[1], n[2], col[0], col[1], col[2], uv[0], uv[1], mat, w, h, seed);
+      for (let a = 0; a < 3; a++) { if (p[a] < c.lo[a]) c.lo[a] = p[a]; if (p[a] > c.hi[a]) c.hi[a] = p[a]; }
+    }
+    if (tris) for (const t of tris) c.i.push(base + t);
+    else for (let k = 1; k < P.length - 1; k++) c.i.push(base, base + k, base + k + 1);
+  }
+  // a local frame at (x, z) whose front looks along angle a
+  frame(x, z, a, y = 0) { return new Frame(this, x, z, a, y); }
+  // horizontal polygon (ear clipping)
+  poly(pts, y, col, mat, seed = 0) {
+    const n = pts.length;
+    if (n < 3) return;
+    let area = 0;
+    for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; }
+    const id = [...Array(n).keys()];
+    if (area < 0) id.reverse();
+    const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const tris = [];
+    let guard = 0;
+    while (id.length > 3 && guard++ < 400) {
+      let cut = false;
+      for (let k = 0; k < id.length; k++) {
+        const i0 = id[(k + id.length - 1) % id.length], i1 = id[k], i2 = id[(k + 1) % id.length], A = pts[i0], B = pts[i1], C = pts[i2];
+        if (cross(A, B, C) <= 1e-9) continue;
+        if (id.some(j => j !== i0 && j !== i1 && j !== i2 && cross(A, B, pts[j]) > 0 && cross(B, C, pts[j]) > 0 && cross(C, A, pts[j]) > 0)) continue;
+        tris.push(i0, i1, i2); id.splice(k, 1); cut = true; break;
+      }
+      if (!cut) break;
+    }
+    if (id.length === 3) tris.push(id[0], id[1], id[2]);
+    this.face(pts.map(p => [p[0], y, p[1]]), [0, 1, 0], col, mat, null, 0, 0, seed, tris);
+  }
+  // a street: a flat ribbon with mitred joints
+  ribbon(pts, half, y, kind) {
+    const n = pts.length;
+    if (n < 2) return;
+    const side = [];
+    let len = 0;
+    const L = [], R = [], S = [];
+    for (let i = 0; i < n; i++) {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+      let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+      side.push([tz, -tx]);
+      if (i) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      S.push(len);
+      L.push([pts[i][0] - tz * half, y, pts[i][1] + tx * half]); R.push([pts[i][0] + tz * half, y, pts[i][1] - tx * half]);
+    }
+    for (let i = 0; i < n - 1; i++) this.face([L[i], R[i], R[i + 1], L[i + 1]], [0, 1, 0], DARK, M.road, [[S[i], -half], [S[i], half], [S[i + 1], half], [S[i + 1], -half]], half, kind, 0);
+  }
+  // a truncated cone between two points (limbs, poles, wires, trunks)
+  tube(p0, p1, r0, r1, col, mat, segs = 8, capA = false, capB = false) {
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2], l = Math.hypot(dx, dy, dz) || 1, d = [dx / l, dy / l, dz / l];
+    let a = Math.abs(d[1]) < 0.9 ? [d[2], 0, -d[0]] : [0, -d[2], d[1]];
+    const al = Math.hypot(...a); a = a.map(v => v / al);
+    const b = [d[1] * a[2] - d[2] * a[1], d[2] * a[0] - d[0] * a[2], d[0] * a[1] - d[1] * a[0]];
+    const ring = (p, r, k) => { const t = k / segs * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); const nn = [a[0] * c + b[0] * s, a[1] * c + b[1] * s, a[2] * c + b[2] * s]; return [[p[0] + nn[0] * r, p[1] + nn[1] * r, p[2] + nn[2] * r], nn]; };
+    for (let k = 0; k < segs; k++) {
+      const A = ring(p0, r0, k), B = ring(p0, r0, k + 1), C = ring(p1, r1, k + 1), D = ring(p1, r1, k);
+      const u0 = k / segs * 6.283 * r0, u1 = (k + 1) / segs * 6.283 * r0;
+      this.face([A[0], B[0], C[0], D[0]], [A[1], B[1], C[1], D[1]], col, mat, [[u0, 0], [u1, 0], [u1, l], [u0, l]], 1, l, 0.3);
+    }
+    for (const [on, p, r, s] of [[capA, p0, r0, -1], [capB, p1, r1, 1]]) if (on) {
+      const P = []; for (let k = 0; k < segs; k++) P.push(ring(p, r, k)[0]);
+      this.face(P, [d[0] * s, d[1] * s, d[2] * s], col, mat, null);
+    }
+  }
+  ball(c, rx, ry, rz, col, mat, segs = 10, rings = 6, yaw = 0, from = -1) {
+    const cs = Math.cos(yaw), sn = Math.sin(yaw);
+    const at = (i, j) => {
+      const th = i / segs * Math.PI * 2, ph = (from < 0 ? -Math.PI / 2 : from) + j / rings * (Math.PI / 2 - (from < 0 ? -Math.PI / 2 : from));
+      const x = Math.cos(ph) * Math.cos(th), y = Math.sin(ph), z = Math.cos(ph) * Math.sin(th);
+      const px = x * rx, pz = z * rz, nx = x / rx, ny = y / ry, nz = z / rz, nl = Math.hypot(nx, ny, nz) || 1;
+      return [[c[0] + px * cs + pz * sn, c[1] + y * ry, c[2] - px * sn + pz * cs], [(nx * cs + nz * sn) / nl, ny / nl, (-nx * sn + nz * cs) / nl]];
+    };
+    for (let j = 0; j < rings; j++) for (let i = 0; i < segs; i++) {
+      const A = at(i, j), B = at(i + 1, j), C = at(i + 1, j + 1), D = at(i, j + 1);
+      this.face([A[0], B[0], C[0], D[0]], [A[1], B[1], C[1], D[1]], col, mat, null, 1, 1, 0.4);
+    }
+  }
+}
+
+class Frame {
+  constructor(b, x, z, a, y) { this.b = b; this.x = x; this.z = z; this.y = y; this.a = a; this.f = [Math.sin(a), Math.cos(a)]; this.r = [Math.cos(a), -Math.sin(a)]; }
+  pt(lx, ly, lz) { return [this.x + this.r[0] * lx + this.f[0] * lz, this.y + ly, this.z + this.r[1] * lx + this.f[1] * lz]; }
+  dir(nx, ny, nz) { return [this.r[0] * nx + this.f[0] * nz, ny, this.r[1] * nx + this.f[1] * nz]; }
+  // box standing on y0: centre (cx, cz), size w (right) h (up) d (front)
+  box(cx, y0, cz, w, h, d, col, mat = M.plain, o = {}) {
+    const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2, y1 = y0 + h, seed = o.seed === undefined ? 0.37 : o.seed;
+    const front = o.front === undefined ? mat : o.front, sides = [
+      [[x0, z1], [x1, z1], [0, 0, 1], w, front], [[x1, z0], [x0, z0], [0, 0, -1], w, mat],
+      [[x1, z1], [x1, z0], [1, 0, 0], d, mat], [[x0, z0], [x0, z1], [-1, 0, 0], d, mat]];
+    for (const [A, B, n, fw, m] of sides) this.b.face([this.pt(A[0], y0, A[1]), this.pt(B[0], y0, B[1]), this.pt(B[0], y1, B[1]), this.pt(A[0], y1, A[1])],
+      this.dir(...n), col, m, [[0, 0], [fw, 0], [fw, h], [0, h]], o.uw || fw, h, seed);
+    if (o.top !== false) this.b.face([this.pt(x0, y1, z1), this.pt(x1, y1, z1), this.pt(x1, y1, z0), this.pt(x0, y1, z0)], [0, 1, 0], o.topCol || col, o.topMat === undefined ? (mat <= 3 && mat > 0 ? M.roof : mat) : o.topMat,
+      [[0, 0], [w, 0], [w, d], [0, d]], w, d, seed);
+    if (o.bottom) this.b.face([this.pt(x0, y0, z0), this.pt(x1, y0, z0), this.pt(x1, y0, z1), this.pt(x0, y0, z1)], [0, -1, 0], col, mat, [[0, 0], [w, 0], [w, d], [0, d]], w, d, seed);
+  }
+  cyl(cx, y0, cz, r0, r1, h, col, mat = M.plain, segs = 12, cap = true) { this.b.tube(this.pt(cx, y0, cz), this.pt(cx, y0 + h, cz), r0, r1, col, mat, segs, false, cap); }
+  tube(p, q, r0, r1, col, mat = M.plain, segs = 6) { this.b.tube(this.pt(...p), this.pt(...q), r0, r1, col, mat, segs, true, true); }
+  ball(cx, cy, cz, rx, ry, rz, col, mat = M.plain, segs = 10, rings = 6, from = -1) { this.b.ball(this.pt(cx, cy, cz), rx, ry, rz, col, mat, segs, rings, this.a, from); }
+  // a painted board facing the front; it reads correctly in the mirrored picture
+  sign(cx, cy, cz, w, h, key, back = false) {
+    const [u0, v0, u1, v1] = slotUV(key);
+    const n = this.dir(0, 0, back ? -1 : 1);
+    // u must grow along (n.z, 0, -n.x)
+    const ux = n[2], uz = -n[0];
+    const c = this.pt(cx, cy, cz);
+    const P = [[-w / 2, 0], [w / 2, 0], [w / 2, h], [-w / 2, h]].map(([a, b]) => [c[0] + ux * a, c[1] + b, c[2] + uz * a]);
+    this.b.face(P, n, WHITE, M.sign, [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]);
+  }
+}
+
+// ---------------------------------------------------------------- the town
+function buildGround(B) {
+  const TYPE = [[M.soil, CONC], [M.field, CONC], [M.pavers, CONC], [M.lawn, GREEN], [M.farm, GREEN], [M.water, lin('#3d6b57')], [M.yard, CONC], [M.track, TERRA], [M.water, lin('#2aa6c9')], [M.lawn, GREEN]];
+  MAP.areas.forEach(([t, f], i) => {
+    const [mat, col] = TYPE[t];
+    // later areas lie a hair higher; the playing field and the pool above their surrounds
+    const y = t === 1 ? -0.055 : t === 8 ? -0.045 : -0.12 + (i % 40) * 0.0011;
+    B.poly(pairs(f), y, col, mat, (i * 0.137) % 1);
+  });
+  MAP.roads.forEach(([half, kind, f], i) => B.ribbon(pairs(f), half, -0.012 - kind * 0.006 - (i % 5) * 0.0006, kind));
+}
+
+function buildHouse(B, h, rnd, near, signKey) {
+  const [x, z, a, w, d, floors, kind, ci, seed] = h;
+  const F = B.frame(x, z, a), col = kind === 2 ? [CREAM, lin('#d8c9a4'), lin('#e9e4d8')][ci % 3] : HOUSE[ci % HOUSE.length];
+  const H = floors * 3.2 + 0.9, mat = kind === 2 ? M.gov : M.house, front = kind === 0 ? M.shop : mat;
+  // some older single-storey houses keep their pitched roof of clay tiles
+  const tuiles = kind === 1 && floors === 1 && seed < 0.55;
+  F.box(0, 0, 0, w, tuiles ? 3.0 : H, d, col, mat, { front, seed, topMat: M.roof, topCol: CONC });
+  if (tuiles) {
+    const y0 = 3.0, y1 = 3.0 + d * 0.24, e = d / 2 + 0.45, half = w / 2 + 0.2, slope = Math.hypot(e, y1 - y0 + 0.1);
+    for (const s of [-1, 1]) B.face([F.pt(-half, y0 - 0.1, s * e), F.pt(half, y0 - 0.1, s * e), F.pt(half, y1, 0), F.pt(-half, y1, 0)], F.dir(0, e / slope, s * (y1 - y0) / slope), CONC, M.roofTile, [[0, 0], [half * 2, 0], [half * 2, slope], [0, slope]], half * 2, slope, seed);
+    for (const s of [-1, 1]) B.face([F.pt(s * w / 2, y0, d / 2), F.pt(s * w / 2, y0, -d / 2), F.pt(s * w / 2, y1 - 0.08, 0)], F.dir(s, 0, 0), col, M.plain, [[0, 0], [d, 0], [d / 2, y1 - y0]], d, y1 - y0, seed);
+    F.tube([-half, y1 + 0.02, 0], [half, y1 + 0.02, 0], 0.11, 0.11, lin('#8a3f26'), M.plain, 6);
+    return;
+  }
+  if (near > 1) return;
+  // the stair head and the water tanks on the terrace
+  if (floors > 1 || rnd() < 0.5) F.box(w * (rnd() - 0.5) * 0.5, H - 0.9, -d * 0.22, Math.min(2.6, w * 0.4), 2.7, Math.min(2.8, d * 0.35), col, M.plain, { seed: rnd(), topMat: M.roof, topCol: CONC });
+  for (let i = 0, n = Math.floor(rnd() * 2.4); i < n; i++) {
+    const tx = (rnd() - 0.5) * (w - 2), tz = (rnd() - 0.5) * (d - 2);
+    F.cyl(tx, H - 0.9, tz, 0.55, 0.55, 1.35, rnd() < 0.7 ? DARK : lin('#d9d3c4'), M.metal, 8);
+    F.ball(tx, H + 0.45, tz, 0.55, 0.22, 0.55, DARK, M.metal, 8, 2, 0);
+  }
+  // parapet, walls on three sides above the terrace
+  const pc = [col[0] * 1.08, col[1] * 1.08, col[2] * 1.08];
+  F.box(0, H - 0.12, d / 2 - 0.08, w + 0.14, 0.24, 0.22, pc);
+  if (near > 0) {
+    // seen from further off: one slab line across the front is enough
+    F.box(0, 3.15, d / 2 + 0.2, w - 0.2, 0.14, 0.45, pc, M.plain, { bottom: true });
+    return;
+  }
+  F.box(-w / 2 + 0.06, H - 0.9, 0, 0.14, 0.95, d, col); F.box(w / 2 - 0.06, H - 0.9, 0, 0.14, 0.95, d, col); F.box(0, H - 0.9, -d / 2 + 0.06, w, 0.95, 0.14, col);
+  // sunshade slabs (chajja) on every floor, a balcony with its grill on some
+  const balc = floors > 1 && rnd() < 0.55;
+  for (let f = 1; f < floors; f++) F.box(0, f * 3.2 - 0.12, d / 2 + 0.28, w - 0.15, 0.14, 0.62, pc, M.plain, { bottom: true });
+  if (balc) {
+    const bw = w * (0.45 + rnd() * 0.45), bx = (rnd() - 0.5) * (w - bw);
+    for (let f = 1; f < floors; f++) {
+      F.box(bx, f * 3.2 - 0.02, d / 2 + 0.62, bw, 0.12, 1.15, pc, M.plain, { bottom: true });
+      F.box(bx, f * 3.2 + 0.1, d / 2 + 1.17, bw, 0.95, 0.04, IRON, M.rail, { top: false });
+    }
+  }
+  if (kind === 0) {
+    // the shop's tin awning and its signboard
+    if (rnd() < 0.6) {
+      const aw = w * (0.5 + rnd() * 0.5), ax = (rnd() - 0.5) * (w - aw), tint = [TIN, lin('#2f6c9c'), lin('#a8442a'), lin('#356b46')][Math.floor(rnd() * 4)];
+      const P = [F.pt(ax - aw / 2, 3.0, d / 2 + 0.05), F.pt(ax + aw / 2, 3.0, d / 2 + 0.05), F.pt(ax + aw / 2, 2.55, d / 2 + 1.35), F.pt(ax - aw / 2, 2.55, d / 2 + 1.35)];
+      B.face(P, F.dir(0, 0.945, 0.327), tint, M.tin, [[0, 0], [aw, 0], [aw, 1.4], [0, 1.4]], aw, 1.4, rnd());
+    }
+    if (signKey) { const sw = Math.min(w - 0.5, 5.4); F.sign((rnd() - 0.5) * Math.max(0, w - sw - 0.4), 3.08, d / 2 + 0.66, sw, sw * SH / SW, signKey); }
+  }
+  if (rnd() < 0.07) {      // a saffron flag on a bamboo pole
+    const fx = (rnd() - 0.5) * (w - 1);
+    F.cyl(fx, H, d / 2 - 0.4, 0.035, 0.025, 2.6, IRON, M.metal, 5);
+    B.face([F.pt(fx, H + 2.55, d / 2 - 0.4), F.pt(fx + 1.0, H + 2.25, d / 2 - 0.4), F.pt(fx, H + 1.95, d / 2 - 0.4)], F.dir(0, 0, 1), SAFFRON, M.plain, null);
+  }
+}
+
+function routeIndex() {
+  const R = MAP.route, g = new Map();
+  for (let i = 0; i < MAP.n; i++) { const k = Math.floor(R[i * 3] / 40) + ',' + Math.floor(R[i * 3 + 1] / 40); if (!g.has(k)) g.set(k, []); g.get(k).push(i); }
+  return (x, z, reach = 130) => {
+    let best = reach * reach;
+    const n = Math.ceil(reach / 40), cx = Math.floor(x / 40), cz = Math.floor(z / 40);
+    for (let i = cx - n; i <= cx + n; i++) for (let j = cz - n; j <= cz + n; j++) for (const k of g.get(i + ',' + j) || []) {
+      const dx = R[k * 3] - x, dz = R[k * 3 + 1] - z, d = dx * dx + dz * dz; if (d < best) best = d;
+    }
+    return Math.sqrt(best);
+  };
+}
+
+function buildHouses(B) {
+  const rnd = rng32(2901), dist = routeIndex();
+  let n = 0;
+  for (const h of MAP.buildings) {
+    const d = dist(h[0], h[1]), near = d < 30 ? 0 : d < 85 ? 1 : 2;
+    const sign = near === 0 && h[6] === 0 && rnd() < 0.62 ? SHOP_SIGNS[n++ % SHOP_SIGNS.length] : null;
+    buildHouse(B, h, rnd, near, sign);
+  }
+}
+
+function buildWalls(B) {
+  for (const [x0, z0, x1, z1, h, st] of MAP.walls) {
+    const len = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(-(z1 - z0), x1 - x0), F = B.frame((x0 + x1) / 2, (z0 + z1) / 2, a);
+    if (st === 1) {          // the maidan: a low cream wall with a red coping and an iron fence on it
+      F.box(0, -0.1, 0, len + 0.05, 0.85, 0.34, CREAM);
+      F.box(0, 0.75, 0, len + 0.08, 0.12, 0.44, TERRA);
+      F.box(0, 0.87, 0, len, 0.75, 0.04, IRON, M.rail, { top: false });
+      F.box(-len / 2, -0.1, 0, 0.42, 1.8, 0.42, CREAM); F.box(-len / 2, 1.7, 0, 0.52, 0.14, 0.52, TERRA);
+    } else if (st === 2) {
+      F.box(0, -0.1, 0, len + 0.05, 0.45, 0.24, STONE, M.stone);
+      F.box(0, 0.35, 0, len, h - 0.2, 0.04, IRON, M.rail, { top: false });
+    } else {
+      F.box(0, -0.1, 0, len + 0.06, h, 0.28, st === 3 ? STONE : lin('#d9caa8'), st === 3 ? M.stone : M.plain);
+      F.box(0, h - 0.1, 0, len + 0.08, 0.12, 0.36, lin('#9e4a2e'));
+    }
+  }
+}
+
+// two-wheeler: wheels, tank, seat, bars (parked or ridden)
+export function bike(F, x, z, yaw, col) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), P = (f, h, side = 0) => [x + s * f + c * side, h, z + c * f - s * side];
+  for (const f of [0.62, -0.62]) {
+    F.tube(P(f, 0.30, -0.07), P(f, 0.30, 0.07), 0.30, 0.30, DARK, M.plain, 10);
+    F.tube(P(f, 0.30, -0.085), P(f, 0.30, 0.085), 0.12, 0.12, TIN, M.metal, 8);
+  }
+  F.tube(P(0.55, 0.62), P(-0.05, 0.50), 0.07, 0.10, col, M.metal);
+  F.tube(P(0.28, 0.66), P(-0.02, 0.72), 0.13, 0.15, col, M.metal);
+  F.tube(P(-0.02, 0.68), P(-0.62, 0.66), 0.12, 0.08, DARK);
+  F.tube(P(-0.5, 0.60), P(-0.82, 0.55), 0.10, 0.07, col, M.metal);
+  F.tube(P(0.62, 0.32), P(0.48, 0.98), 0.035, 0.035, TIN, M.metal);
+  F.tube(P(0.46, 0.98, -0.34), P(0.46, 0.98, 0.34), 0.025, 0.025, DARK);
+  F.tube(P(-0.12, 0.34), P(0.22, 0.38), 0.15, 0.13, IRON, M.metal);
+  F.ball(P(0.58, 0.90)[0], 0.90, P(0.58, 0.90)[2], 0.11, 0.11, 0.09, col, M.metal, 8, 4);
+}
+
+// the red-and-cream state transport bus (MSRTC)
+function stBus(F, x, z, yaw) {
+  const at = F.pt(x, 0, z), sub = F.b.frame(at[0], at[2], F.a + yaw);
+  sub.box(0, 0.55, 0, 2.5, 1.15, 10.4, STBUS, M.metal, { bottom: true });
+  sub.box(0, 1.70, 0, 2.44, 0.95, 10.3, DARK, M.glass, { top: false });
+  for (let k = -4; k <= 4; k++) sub.box(0, 1.70, k * 1.2, 2.52, 0.95, 0.12, STBUS, M.metal, { top: false });
+  sub.box(0, 2.65, 0, 2.52, 0.32, 10.4, lin('#e6c25a'), M.metal);
+  sub.box(0, 2.97, 0, 2.2, 0.16, 10.0, TIN, M.metal);
+  for (const zz of [3.5, -3.3]) for (const xx of [-1.14, 1.14]) sub.tube([xx - 0.14, 0.52, zz], [xx + 0.14, 0.52, zz], 0.52, 0.52, DARK, M.plain, 12);
+  for (const xx of [-0.85, 0.85]) sub.box(xx, 0.85, 5.21, 0.28, 0.18, 0.04, [1.0, 0.9, 0.65], M.lamp);
+  sub.sign(0, 2.66, 5.22, 2.3, 0.30, 'bus');
+}
+
+function pole(F, x, z, h, col = CONC) { F.cyl(x, 0, z, 0.09, 0.07, h, col, M.metal, 6); }
+
+function flag(B, F, x, z, y, h = 3.0, w = 1.6) {
+  F.cyl(x, y, z, 0.05, 0.035, h, TIN, M.metal, 6);
+  const bh = w * 0.22;
+  [SAFFRON, WHITE, FLAGG].forEach((col, i) => F.box(x + w / 2, y + h - bh * (i + 1), z, w, bh, 0.03, col));
+  F.box(x + w / 2, y + h - bh * 1.78, z, bh * 0.6, bh * 0.6, 0.05, lin('#17307a'));
+}
+
+// a ceremonial arch: two piers, a curved lintel with a board
+function archway(B, F, span, ph, rise, col, trim, signKey) {
+  for (const s of [-1, 1]) {
+    const x = s * (span / 2 + 0.45);
+    F.box(x, 0, 0, 0.95, 0.5, 1.05, trim);
+    F.box(x, 0.5, 0, 0.75, ph - 0.5, 0.85, col);
+    for (const y of [ph * 0.62, ph]) F.box(x, y, 0, 1.0, 0.18, 1.1, trim);
+    F.box(x, ph + 0.18, 0, 0.8, rise * 0.55 + 0.9, 0.85, col);
+    F.ball(x, ph + rise * 0.55 + 1.4, 0, 0.3, 0.36, 0.3, trim, M.plain, 8, 5);
+  }
+  const N = 12;
+  for (let i = 0; i < N; i++) {
+    const a = -span / 2 + (i / N) * span, b = a + span / N, ya = ph + rise * (1 - (2 * a / span) ** 2), yb = ph + rise * (1 - (2 * b / span) ** 2);
+    for (const [z, nz] of [[0.34, 1], [-0.34, -1]]) B.face([F.pt(a, ya, z), F.pt(b, yb, z), F.pt(b, yb + 0.95, z), F.pt(a, ya + 0.95, z)], F.dir(0, 0, nz), col, M.plain, [[a, 0], [b, 0], [b, 1], [a, 1]], span, 1, 0.5);
+    B.face([F.pt(a, ya, -0.34), F.pt(b, yb, -0.34), F.pt(b, yb, 0.34), F.pt(a, ya, 0.34)], [0, -1, 0], trim, M.plain, null);
+    for (const dy of [0.95, 0.0]) B.face([F.pt(a, ya + dy, 0.46), F.pt(b, yb + dy, 0.46), F.pt(b, yb + dy + 0.16, 0.46), F.pt(a, ya + dy + 0.16, 0.46)], F.dir(0, 0, 1), trim, M.plain, null);
+    B.face([F.pt(a, ya + 1.11, -0.46), F.pt(b, yb + 1.11, -0.46), F.pt(b, yb + 1.11, 0.46), F.pt(a, ya + 1.11, 0.46)], [0, 1, 0], trim, M.plain, null);
+  }
+  if (signKey) { const w = span * 0.74; F.sign(0, ph + rise * 0.62, 0.50, w, w * SH / SW, signKey); F.sign(0, ph + rise * 0.62, -0.50, w, w * SH / SW, signKey, true); }
+}
+
+// two iron gate leaves, swung open
+function gateLeaves(F, span, h) {
+  for (const s of [-1, 1]) {
+    const x = s * span / 2;
+    F.box(x - s * 0.03, 0.05, -span * 0.24, 0.06, h, span * 0.46, IRON, M.rail, { top: false, uw: span * 0.46 });
+  }
+}
+
+function hoarding(F, x, z, key, w = 6.4) {
+  for (const s of [-1, 1]) F.cyl(x + s * w * 0.36, 0, z, 0.09, 0.09, 3.4, IRON, M.metal, 6);
+  F.box(x, 3.1, z - 0.08, w + 0.2, w * SH / SW + 0.2, 0.1, DARK, M.metal);
+  F.sign(x, 3.2, z + 0.01, w, w * SH / SW, key);
+}
+
+function stall(F, x, z, key, cloth, rnd) {
+  F.box(x, 0.0, z, 2.6, 0.95, 1.3, lin('#8a5a30'));
+  F.box(x, 0.95, z, 2.75, 0.07, 1.45, TIN, M.metal);
+  for (const sx of [-1.28, 1.28]) for (const sz of [-0.6, 0.6]) F.cyl(x + sx, 0.95, z + sz, 0.035, 0.035, 1.35, IRON, M.metal, 5);
+  F.box(x, 2.3, z, 3.0, 0.14, 1.8, cloth, M.cloth, { uw: 0.45, bottom: true });
+  F.sign(x, 2.42, z + 0.92, 2.8, 2.8 * SH / SW, key);
+  for (let i = 0; i < 4; i++) F.cyl(x - 0.9 + i * 0.55, 1.02, z + 0.2, 0.17, 0.14, 0.2 + rnd() * 0.2, rnd() < 0.5 ? TIN : lin('#c9a227'), M.metal, 8);
+  F.box(x + 0.9, 1.0, z - 0.2, 0.6, 0.5, 0.5, [1.0, 0.72, 0.36], M.lamp);
+}
+
+function buildMaidan(B, rnd) {
+  const L = MAP.lm, W = (e, n) => [-e, n];        // east, north (metres from the middle of the ground)
+  // the entrance on the north side: square pillars, the terracotta beam with its name, iron leaves, a stepped wall
+  {
+    const F = B.frame(L.gate[0], L.gate[1], L.gate[2]);
+    for (const s of [-1, 1]) { F.box(s * 4.1, 0, 0, 0.55, 4.9, 0.55, lin('#c9b28c')); F.box(s * 4.1, 4.9, 0, 0.75, 0.18, 0.75, TERRA); F.ball(s * 4.1, 5.35, 0, 0.24, 0.3, 0.24, WHITE, M.lamp, 8, 5); }
+    F.box(0, 3.85, 0, 8.8, 0.95, 0.4, lin('#b4552f'), M.plain, { bottom: true });
+    F.sign(0, 3.9, 0.22, 4.6, 0.86, 'maidan'); F.sign(0, 3.9, -0.22, 4.6, 0.86, 'maidan', true);
+    gateLeaves(F, 7.4, 2.35);
+    for (let i = 0; i < 7; i++) { F.box(5.0 + i * 0.7, 0, 0, 0.72, 1.5 + i * 0.42, 0.45, lin('#e0c492')); F.box(-5.0 - i * 0.7, 0, 0, 0.72, 1.5 + Math.max(0, 2 - i) * 0.42, 0.45, lin('#e0c492')); }
+    F.box(4.1, 2.6, 0.32, 0.34, 1.2, 0.05, lin('#1d4290'));
+  }
+  // the cream ceremonial arch on B. C. Mor Marg
+  {
+    const F = B.frame(L.arch[0], L.arch[1], L.arch[2]);
+    archway(B, F, 5.6, 3.5, 0.9, CREAM, lin('#a8764a'), 'ground');
+    for (const s of [-1, 1]) { F.box(s * 4.7, 0, 0, 1.5, 2.3, 0.4, CREAM); F.box(s * 4.7, 2.3, 0, 1.7, 0.2, 0.55, lin('#a8764a')); }
+    F.box(0, 4.95, 0, 3.2, 0.4, 0.7, CREAM); F.box(0, 5.35, 0, 1.8, 0.35, 0.6, CREAM); F.ball(0, 5.95, 0, 0.32, 0.38, 0.32, SAFFRON, M.plain, 8, 5);
+  }
+  // the stepped gallery round the south end of the ground
+  {
+    const arc = [W(-55, -52), W(-45, -66), W(-31, -76), W(-15, -83), W(0, -86), W(13, -84)];
+    const c = W(0, -5);
+    for (let k = 0; k < arc.length - 1; k++) {
+      const a = arc[k], b = arc[k + 1], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      let ang = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+      if (Math.sin(ang) * (c[0] - mx) + Math.cos(ang) * (c[1] - mz) < 0) ang += Math.PI;
+      const F = B.frame(mx, mz, ang);
+      for (let t = 0; t < 6; t++) {
+        const z = 2.4 - t * 0.82, h = 0.42 * (t + 1);
+        F.box(0, -0.1, z, len + 0.35, h, 0.84, t % 2 ? lin('#c98d6b') : lin('#d8b48c'), M.plain, { topCol: lin('#a8442c'), seed: t * 0.13 });
+      }
+      F.box(0, -0.1, -2.7, len + 0.4, 3.5, 0.3, lin('#d9c49c')); F.box(0, 3.4, -2.7, len + 0.45, 0.16, 0.45, TERRA);
+    }
+  }
+  const field = B.frame(0, 0, 0);
+  // goalposts, the roller, cricket nets, stumps
+  const at = (e, n, a = 0.30) => B.frame(...W(e, n), a);
+  for (const [e, n, s] of [[-8, 42, 1], [22, -56, -1]]) {
+    const F = at(e, n, s > 0 ? Math.PI - 0.30 : -0.30);
+    for (const x of [-3.66, 3.66]) F.cyl(x, 0, 0, 0.07, 0.07, 2.44, WHITE, M.metal, 8);
+    F.tube([-3.66, 2.44, 0], [3.66, 2.44, 0], 0.07, 0.07, WHITE, M.metal);
+    for (const x of [-3.66, 3.66]) F.tube([x, 2.44, 0], [x, 0.1, -1.6], 0.035, 0.035, WHITE, M.metal);
+  }
+  { const F = at(40, 8, 1.1); F.tube([-0.8, 0.5, 0], [0.8, 0.5, 0], 0.5, 0.5, lin('#7a4326'), M.metal, 14); F.tube([-0.85, 0.5, 0], [0, 1.1, 1.5], 0.04, 0.04, IRON, M.metal); F.tube([0.85, 0.5, 0], [0, 1.1, 1.5], 0.04, 0.04, IRON, M.metal); }
+  {
+    const F = at(-34, 30, 1.87), net = lin('#2f6a4a');
+    for (const x of [-4, 0, 4]) { F.box(x, 0, -7, 0.04, 2.8, 14, net, M.rail, { top: false, uw: 14 }); for (const z of [-14, -7, 0]) F.cyl(x, 0, z, 0.05, 0.05, 2.9, IRON, M.metal, 5); }
+    F.box(0, 0, -14, 8, 2.8, 0.04, net, M.rail, { top: false });
+  }
+  for (const dz of [-9, 9]) { const F = at(-0.5, -4 + dz, 0.3); for (const x of [-0.12, 0, 0.12]) F.cyl(x, 0, 0, 0.022, 0.022, 0.72, lin('#c9a35e'), M.plain, 5); }
+  // floodlight masts at the corners
+  for (const [e, n] of [[-40, 60], [52, 52], [-47, -34], [30, -68]]) {
+    const F = at(e, n, Math.atan2(e, -n));
+    F.cyl(0, 0, 0, 0.16, 0.1, 14, TIN, M.metal, 8);
+    F.box(0, 14, 0, 1.9, 0.55, 0.3, DARK, M.metal);
+    for (const x of [-0.65, 0, 0.65]) F.box(x, 14.08, 0.17, 0.45, 0.38, 0.06, [1.0, 0.95, 0.82], M.lamp);
+  }
+  // the flag mast where Republic Day is held, and a small stage
+  { const F = B.frame(...W(4, 55), Math.PI); F.box(0, 0, 0, 3.2, 0.5, 3.2, STONE, M.stone); F.box(0, 0.5, 0, 1.8, 0.45, 1.8, WHITE); flag(B, F, 0, 0, 0.95, 9.5, 2.6); }
+  { const F = B.frame(...W(53, 30), 2.0 - Math.PI); F.box(0, 0, 0, 9, 0.95, 5, lin('#c9b59a'), M.plain, { topCol: TERRA }); F.box(0, 0.95, -2.2, 9, 3.2, 0.3, CREAM); F.box(0, 4.15, -0.6, 9.6, 0.16, 3.9, TIN, M.tin, { bottom: true }); for (const x of [-4.4, 4.4]) F.cyl(x, 0.95, 1.2, 0.1, 0.1, 3.2, IRON, M.metal, 6); F.sign(0, 2.3, -2.03, 6.2, 6.2 * SH / SW, 'ground'); }
+  // parked two-wheelers along the walk
+  const cols = [DARK, lin('#8c1c14'), lin('#1a3a7a'), DARK, lin('#9aa0a4'), DARK];
+  for (const [e0, n0, e1, n1, num] of [[-38, 64, -14, 65.5, 12], [30, 60, 50, 56, 9], [-54, -20, -51, 10, 11], [60, -4, 68, 14, 8], [-52, -46, -44, -58, 6]]) {
+    const a = W(e0, n0), b = W(e1, n1), dir = Math.atan2(b[0] - a[0], b[1] - a[1]);
+    for (let i = 0; i < num; i++) { if (rnd() < 0.15) continue; const t = (i + 0.5) / num; bike(field, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, dir + 1.57 + (rnd() - 0.5) * 0.35, cols[Math.floor(rnd() * cols.length)]); }
+  }
+  // tea and snack stalls between the north wall and the street, and at the south-west corner
+  const cloth = [lin('#b3261c'), lin('#1c5fa8'), lin('#12804a'), lin('#c2410c'), lin('#7a1d6e')];
+  [['chaha', -33, 73.5], ['juice', -25, 74.4], ['vada', -15, 74.6], ['s7', 38, 69], ['chaha', 46, 67]].forEach(([k, e, n], i) => stall(B.frame(...W(e, n), 0.06 + (e > 10 ? 0.2 : 0)), 0, 0, k, cloth[i % cloth.length], rnd));
+  stall(B.frame(...W(-61, -47), 2.6 - Math.PI), 0, 0, 'vada', cloth[0], rnd);
+  stall(B.frame(...W(-57, -55), 2.9 - Math.PI), 0, 0, 'chaha', cloth[3], rnd);
+  // the Navratri gate with its strings of lamps, on the street outside the entrance side
+  {
+    const F = B.frame(...W(-1, 76), 0.12);
+    for (const s of [-1, 1]) { F.box(s * 5.6, 0, 0, 0.7, 5.2, 0.5, lin('#b00f3c'), M.cloth, { uw: 0.24 }); F.ball(s * 5.6, 5.75, 0, 0.55, 0.65, 0.55, SAFFRON, M.plain, 8, 5); }
+    F.box(0, 5.0, 0, 11.9, 1.6, 0.25, lin('#d4741a'), M.cloth, { uw: 0.5, bottom: true });
+    F.sign(0, 5.2, 0.15, 7.2, 7.2 * SH / SW, 'durga');
+    for (let i = 0; i <= 40; i++) { const x = -5.9 + i * 0.295; for (const y of [6.68, 4.9]) F.box(x, y, 0.16, 0.1, 0.1, 0.08, [[1, 0.25, 0.12], [1, 0.75, 0.15], [0.2, 0.9, 0.4], [0.3, 0.55, 1]][i % 4], M.lamp); }
+    for (let i = 0; i < 17; i++) for (const s of [-1, 1]) F.box(s * 5.6, 0.4 + i * 0.28, 0.3, 0.1, 0.1, 0.08, [[1, 0.75, 0.15], [1, 0.3, 0.6]][i % 2], M.lamp);
+  }
+}
+
+function buildWest(B, rnd) {
+  const L = MAP.lm;
+  const frame = (k) => B.frame(L[k][0], L[k][1], L[k][2]);
+  // Head Post Office: white block, red window frames standing out, a red canopy over the grille door
+  {
+    const F = frame('postoffice'), w = 28, h = 10.6, d = 12;
+    F.box(0, 0, 0, w, h, d, WHITE, M.plain, { topMat: M.roof, topCol: CONC });
+    for (let f = 0; f < 3; f++) for (let i = 0; i < 8; i++) {
+      const x = -w / 2 + 2 + i * 3.45, y = 0.9 + f * 3.25;
+      if (f === 0 && Math.abs(x) < 3) continue;
+      F.box(x, y, d / 2 + 0.02, 1.55, 1.9, 0.06, DARK, M.glass, { top: false });
+      F.box(x, y + 0.9, d / 2 + 0.07, 1.6, 0.08, 0.06, POSTRED); F.box(x, y, d / 2 + 0.07, 0.08, 1.9, 0.06, POSTRED);
+      for (const s of [-1, 1]) F.box(x + s * 0.92, y - 0.25, d / 2 + 0.22, 0.22, 2.5, 0.45, POSTRED);
+      F.box(x, y + 1.95, d / 2 + 0.22, 2.06, 0.22, 0.45, POSTRED, M.plain, { bottom: true });
+    }
+    F.box(0, 2.75, d / 2 + 1.1, 7.2, 0.55, 2.2, POSTRED, M.plain, { bottom: true });
+    for (const s of [-1, 1]) F.box(s * 3.35, 0, d / 2 + 0.35, 0.55, 2.75, 0.7, POSTRED);
+    F.box(0, 0, d / 2 + 0.03, 3.4, 2.5, 0.06, DARK);
+    for (const s of [-1, 1]) F.box(s * 2.4, 0, d / 2 + 0.1, 1.2, 2.45, 0.03, WHITE, M.rail, { top: false });
+    F.sign(0, 3.5, d / 2 + 0.55, 6.6, 6.6 * SH / SW, 'post');
+    F.box(0, 3.4, d / 2 + 0.4, 6.8, 1.45, 0.26, DARK, M.metal);
+    F.box(0, h - 0.1, d / 2 - 0.1, w + 0.3, 0.7, 0.35, POSTRED);
+    F.cyl(5.4, 0, d / 2 + 1.4, 0.27, 0.27, 1.25, POSTRED, M.metal, 12); F.ball(5.4, 1.28, d / 2 + 1.4, 0.34, 0.22, 0.34, POSTRED, M.metal, 10, 3, 0);
+  }
+  { const F = frame('postsup'); F.box(0, 0, 0, 26, 7.3, 10, CREAM, M.gov, { seed: 0.71, topMat: M.roof, topCol: CONC }); F.box(0, 2.9, 5.7, 8, 0.4, 1.6, POSTRED, M.plain, { bottom: true }); F.sign(0, 3.35, 6.45, 5.4, 5.4 * SH / SW, 'post'); }
+  { const F = frame('bsnl'); F.box(0, 0, 0, 20, 10.5, 14, lin('#e9e2d0'), M.gov, { seed: 0.32, topMat: M.roof, topCol: CONC }); F.sign(0, 8.7, 7.2, 6, 6 * SH / SW, 'bsnl');
+    const T = B.frame(L.bsnl[0] + 14, L.bsnl[1] - 6, 0);      // the mobile mast
+    for (let i = 0; i < 12; i++) { const y = i * 3, r = 1.7 - i * 0.115, r2 = 1.7 - (i + 1) * 0.115, col = i % 2 ? WHITE : lin('#c0301c');
+      for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) { T.tube([sx * r, y, sz * r], [sx * r2, y + 3, sz * r2], 0.06, 0.06, col, M.metal, 4); T.tube([sx * r, y, sz * r], [-sz * r2, y + 3, sx * r2], 0.03, 0.03, col, M.metal, 3); } }
+    for (const a of [0, 2.1, 4.2]) T.box(Math.sin(a) * 0.55, 34, Math.cos(a) * 0.55, 0.3, 1.8, 0.18, WHITE, M.metal);
+  }
+  // the Collector Office arch on SH 237, and the office with its green-pillared porch
+  { const F = frame('collgate'); archway(B, F, 8.4, 4.3, 1.25, CREAM, lin('#b3955f'), 'collgate'); gateLeaves(F, 8.3, 2.5); }
+  {
+    const F = frame('collector');
+    const pz = 9 + 3.2;
+    F.box(0, 4.0, pz, 13, 0.9, 6.4, CREAM, M.plain, { bottom: true });
+    for (const x of [-5.6, -1.9, 1.9, 5.6]) F.cyl(x, 0, pz + 2.7, 0.34, 0.3, 4.0, lin('#7f8f52'), M.plain, 12);
+    F.sign(0, 4.05, pz + 3.23, 4.4, 4.4 * SH / SW, 'prashasan');
+    for (let i = -6; i <= 6; i += 2) F.box(i * 5.5, 0, 9.15, 0.6, 10.5, 0.45, lin('#7f8f52'));
+    flag(B, F, -9, 15, 0, 8.5, 1.9);
+  }
+  // the half-round hall with its grey roof, beside SH 237
+  {
+    const F = frame('semi'), R = 19, N = 22;
+    for (let i = 0; i < N; i++) {
+      const a = -Math.PI / 2 + i / N * Math.PI, b = -Math.PI / 2 + (i + 1) / N * Math.PI;
+      const pa = [Math.sin(a) * R, Math.cos(a) * R - 7], pb = [Math.sin(b) * R, Math.cos(b) * R - 7], len = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
+      B.face([F.pt(pa[0], 0, pa[1]), F.pt(pb[0], 0, pb[1]), F.pt(pb[0], 7.4, pb[1]), F.pt(pa[0], 7.4, pa[1])], F.dir(Math.sin((a + b) / 2), 0, Math.cos((a + b) / 2)), CREAM, M.gov, [[i * len, 0], [(i + 1) * len, 0], [(i + 1) * len, 7.4], [i * len, 7.4]], N * len, 7.4, 0.2);
+      B.face([F.pt(pa[0] * 1.07, 7.2, pa[1] + Math.cos(a) * 1.3), F.pt(pb[0] * 1.07, 7.2, pb[1] + Math.cos(b) * 1.3), F.pt(0, 10.4, -7)], F.dir(Math.sin((a + b) / 2) * 0.35, 0.94, Math.cos((a + b) / 2) * 0.35), lin('#9fa6aa'), M.tin, [[0, 0], [len, 0], [len / 2, 20]], 1, 1, 0.1);
+    }
+    F.box(0, 0, -7.2, R * 2, 7.4, 0.5, CREAM, M.gov, { seed: 0.9 });
+  }
+  // District and Sessions Court: a long two-storey front with a columned porch
+  {
+    const F = frame('court');
+    F.box(0, 0, 0, 48, 8.0, 14, lin('#e7d6b4'), M.gov, { seed: 0.12, topMat: M.roof, topCol: CONC });
+    F.box(0, 5.6, 10, 18, 1.0, 6, lin('#efe4c8'), M.plain, { bottom: true });
+    for (let i = 0; i < 6; i++) F.cyl(-8 + i * 3.2, 0, 12.4, 0.36, 0.3, 5.6, lin('#c96f4a'), M.plain, 12);
+    F.sign(0, 6.65, 13.05, 11, 11 * SH / SW, 'court'); F.box(0, 6.6, 12.9, 11.3, 2.2, 0.24, lin('#c96f4a'));
+    F.box(0, 8.0, 6.85, 48.4, 0.5, 0.5, lin('#c96f4a'));
+    flag(B, F, 14, 10, 0, 7.5);
+    const G = frame('court2'); G.box(0, 0, 0, 52, 7.4, 14, lin('#e2cfae'), M.gov, { seed: 0.52, topMat: M.roof, topCol: CONC });
+  }
+  { const F = frame('hospital'); F.sign(0, 7.0, 7.75, 13, 13 * SH / SW, 'hospital'); F.box(0, 3.0, 9.6, 9, 0.4, 4.4, WHITE, M.plain, { bottom: true }); for (const x of [-4, 4]) F.cyl(x, 0, 11.4, 0.2, 0.2, 3, WHITE, M.plain, 8); }
+  // B. N. Rau square garden: hedges, flower beds, the board
+  {
+    const F = frame('garden');
+    hoarding(F, 0, 2.4, 'bnrau', 5.2);
+    for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; F.ball(Math.sin(a) * 6.5, 0.28, Math.cos(a) * 3.2 - 2, 0.5, 0.42, 0.5, lin('#3c6322'), M.leaf, 7, 4); }
+    for (let i = 0; i < 30; i++) F.ball((rnd() - 0.5) * 9, 0.22, (rnd() - 0.5) * 4 - 2, 0.2, 0.16, 0.2, [lin('#d7263d'), lin('#f6c90e'), lin('#f17105')][i % 3], M.leaf, 7, 4);
+  }
+}
+
+// Shivtirth: Chhatrapati Shivaji Maharaj on a rearing horse, sword raised, on a tapering stone plinth
+function buildShivtirth(B, rnd) {
+  const L = MAP.lm;
+  const F = B.frame(L.shivaji[0], L.shivaji[1], L.shivaji[2]);
+  F.cyl(0, 0, 0, 8.2, 8.2, 0.35, STONE, M.stone, 28);
+  F.cyl(0, 0.35, 0, 6.2, 6.0, 0.45, lin('#cbb897'), M.stone, 24);
+  // plinth: three tapered courses
+  const tier = (y, w0, d0, w1, d1, h, col) => {
+    const c = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
+    for (let i = 0; i < 4; i++) {
+      const a = c[i], b = c[(i + 1) % 4], n = [(a[0] + b[0]) / 2, 0.15, (a[1] + b[1]) / 2], nl = Math.hypot(...n);
+      const wid = Math.abs(a[0] - b[0]) ? w0 : d0;
+      B.face([F.pt(a[0] * w0 / 2, y, a[1] * d0 / 2), F.pt(b[0] * w0 / 2, y, b[1] * d0 / 2), F.pt(b[0] * w1 / 2, y + h, b[1] * d1 / 2), F.pt(a[0] * w1 / 2, y + h, a[1] * d1 / 2)], F.dir(n[0] / nl, n[1] / nl, n[2] / nl), col, M.stone, [[0, y], [wid, y], [wid, y + h], [0, y + h]], wid, h, 0.44);
+    }
+    F.box(0, y + h - 0.02, 0, w1 + 0.1, 0.06, d1 + 0.1, col, M.stone);
+  };
+  tier(0.8, 5.4, 7.4, 5.0, 7.0, 0.7, STONE);
+  tier(1.5, 4.2, 6.2, 3.1, 5.0, 4.2, lin('#b79a74'));
+  tier(5.7, 3.6, 5.5, 3.8, 5.7, 0.45, STONE);
+  F.sign(0, 2.9, 3.0, 2.9, 2.9 * SH / SW, 'shiv');
+  // the horse, facing along +z of the statue, rearing on its hind legs
+  const Y = 6.15, br = BRONZE, T = (p, q, r0, r1) => F.tube([p[0], p[1] + Y, p[2]], [q[0], q[1] + Y, q[2]], r0, r1, br, M.bronze, 10);
+  const S = (c, rx, ry, rz) => F.ball(c[0], c[1] + Y, c[2], rx, ry, rz, br, M.bronze, 12, 8);
+  S([0, 1.75, -0.85], 0.62, 0.72, 0.80);                       // haunches
+  T([0, 1.75, -0.85], [0, 2.55, 0.65], 0.62, 0.55);            // barrel, rising to the chest
+  S([0, 2.55, 0.68], 0.56, 0.66, 0.58);
+  T([0, 2.75, 0.85], [0, 4.05, 1.55], 0.40, 0.23);             // neck
+  S([0, 4.10, 1.60], 0.26, 0.28, 0.30);
+  T([0, 4.10, 1.62], [0, 3.62, 2.28], 0.24, 0.11);             // head
+  for (const s of [-1, 1]) T([s * 0.13, 4.28, 1.50], [s * 0.18, 4.62, 1.46], 0.07, 0.015);
+  for (let i = 0; i < 6; i++) T([0, 3.0 + i * 0.23, 0.72 + i * 0.13], [0, 2.8 + i * 0.22, 0.30 + i * 0.13], 0.11, 0.03);      // mane
+  for (const s of [-1, 1]) {
+    // hind legs: planted on the plinth
+    T([s * 0.42, 1.60, -0.95], [s * 0.45, 0.95, -0.55], 0.30, 0.17);
+    T([s * 0.45, 0.95, -0.55], [s * 0.45, 0.42, -1.15], 0.17, 0.10);
+    T([s * 0.45, 0.42, -1.15], [s * 0.45, 0.05, -0.98], 0.10, 0.12);
+  }
+  // forelegs in the air
+  T([-0.36, 2.35, 0.95], [-0.40, 2.25, 1.85], 0.20, 0.12); T([-0.40, 2.25, 1.85], [-0.40, 1.50, 1.95], 0.12, 0.08); T([-0.40, 1.50, 1.95], [-0.40, 1.30, 2.12], 0.08, 0.11);
+  T([0.36, 2.40, 0.95], [0.40, 2.75, 1.80], 0.20, 0.12); T([0.40, 2.75, 1.80], [0.40, 2.15, 2.25], 0.12, 0.08); T([0.40, 2.15, 2.25], [0.40, 2.02, 2.46], 0.08, 0.11);
+  T([0, 1.90, -1.45], [0, 1.35, -2.15], 0.17, 0.13); T([0, 1.35, -2.15], [0, 0.35, -2.35], 0.15, 0.03);      // tail
+  // the saddle cloth and the rider
+  F.box(0, Y + 2.35, -0.15, 1.34, 0.12, 1.0, br, M.bronze);
+  for (const s of [-1, 1]) { T([s * 0.28, 2.75, -0.15], [s * 0.70, 2.30, 0.30], 0.20, 0.14); T([s * 0.70, 2.30, 0.30], [s * 0.70, 1.55, 0.22], 0.13, 0.09); T([s * 0.70, 1.55, 0.18], [s * 0.70, 1.48, 0.45], 0.08, 0.08); }
+  T([0, 2.65, -0.22], [0, 3.72, 0.02], 0.34, 0.30);            // torso
+  S([0, 3.72, 0.02], 0.40, 0.30, 0.28);
+  S([0, 4.22, 0.08], 0.22, 0.25, 0.23);                        // head and the jiretop (crown-like turban)
+  T([0, 4.38, 0.04], [0, 4.68, -0.08], 0.25, 0.10);
+  S([0, 4.72, -0.10], 0.08, 0.10, 0.08);
+  T([0, 4.10, 0.22], [0, 3.88, 0.30], 0.12, 0.03);             // beard
+  T([0, 3.55, -0.30], [0, 2.35, -1.05], 0.28, 0.42);           // cloak
+  T([0.34, 3.70, 0.02], [0.80, 3.98, 0.20], 0.13, 0.10); T([0.80, 3.98, 0.20], [0.92, 4.68, 0.35], 0.10, 0.075);      // sword arm raised
+  T([0.92, 4.62, 0.35], [0.98, 4.92, 0.38], 0.045, 0.045);
+  T([0.98, 4.90, 0.38], [1.22, 6.15, 0.62], 0.05, 0.012);
+  F.box(0.97, Y + 4.86, 0.38, 0.30, 0.06, 0.12, br, M.bronze);
+  T([-0.34, 3.68, 0.02], [-0.58, 3.05, 0.40], 0.13, 0.09); T([-0.58, 3.05, 0.40], [-0.14, 3.02, 0.88], 0.09, 0.07);   // rein hand
+  // saffron flags, lamp posts, red ixora beds round the plinth
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * 6.283 + 0.39, x = Math.sin(a) * 7.4, z = Math.cos(a) * 7.4;
+    F.cyl(x, 0.35, z, 0.06, 0.045, 4.4, TIN, M.metal, 6);
+    B.face([F.pt(x, 4.7, z), F.pt(x + 1.4, 4.3, z), F.pt(x, 3.9, z)], F.dir(0, 0, 1), SAFFRON, M.plain, null);
+    F.ball(x, 4.85, z, 0.14, 0.14, 0.14, [1.0, 0.9, 0.7], M.lamp, 6, 4);
+  }
+  for (let i = 0; i < 90; i++) { const a = rnd() * 6.283, r = 9 + rnd() * 3; const fleur = rnd() < 0.35; F.ball(Math.sin(a) * r, 0.2, Math.cos(a) * r, 0.5, 0.32, 0.5, lin('#35611f'), M.leaf, 9, 5); if (fleur) for (let k = 0; k < 6; k++) F.ball(Math.sin(a) * r + (rnd() - 0.5) * 0.7, 0.45 + rnd() * 0.12, Math.cos(a) * r + (rnd() - 0.5) * 0.7, 0.09, 0.08, 0.09, lin('#d3161d'), M.plain, 6, 4); }
+  // the round hall behind, with its shallow grey dome
+  const H = B.frame(L.shivhall[0], L.shivhall[1], L.shivhall[2]);
+  H.cyl(0, 0, 0, 17, 17, 6.2, CREAM, M.house, 32, false);
+  H.cyl(0, 6.2, 0, 18.4, 18.4, 0.5, WHITE, M.plain, 32);
+  H.ball(0, 6.7, 0, 16.5, 5.4, 16.5, lin('#a8adb0'), M.tin, 32, 6, 0);
+  H.cyl(0, 12.0, 0, 0.5, 0.2, 1.4, SAFFRON, M.metal, 8);
+  hoarding(B.frame(L.shivaji[0] - 22, L.shivaji[1] + 16, L.shivaji[2]), 0, 0, 'shiv', 6.4);
+}
+
+function buildTown(B, rnd) {
+  const L = MAP.lm, frame = (k) => B.frame(L[k][0], L[k][1], L[k][2]);
+  // Sanvidhan chowk: a stepped base, the open book of the Constitution, the Ashoka pillar
+  {
+    const F = frame('sanvidhan');
+    F.cyl(0, 0, 0, 5.4, 5.4, 0.4, STONE, M.stone, 24); F.cyl(0, 0.4, 0, 3.8, 3.6, 0.5, WHITE, M.plain, 24);
+    F.box(0, 0.9, 0.6, 3.0, 1.3, 1.6, lin('#223c8f'), M.stone);
+    for (const s of [-1, 1]) B.face([F.pt(0, 2.25, 1.5), F.pt(s * 2.3, 2.7, 1.5), F.pt(s * 2.3, 4.2, -0.3), F.pt(0, 3.75, -0.3)], F.dir(-s * 0.15, 0.77, 0.62), WHITE, M.plain, null);
+    F.cyl(0, 0.9, -1.8, 0.32, 0.24, 6.0, lin('#d9c7a0'), M.stone, 14);
+    F.ball(0, 7.1, -1.8, 0.5, 0.3, 0.5, lin('#c9a227'), M.metal, 12, 6);
+    F.tube([0, 8.1, -1.95], [0, 8.1, -1.65], 0.75, 0.75, lin('#17307a'), M.metal, 24);
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 3.1416; F.tube([-Math.cos(a) * 0.68, 8.1 - Math.sin(a) * 0.68, -1.62], [Math.cos(a) * 0.68, 8.1 + Math.sin(a) * 0.68, -1.62], 0.03, 0.03, WHITE, M.metal, 3); }
+    hoarding(F, 0, 5.0, 'sanvidhan', 5.6);
+  }
+  // the new ST bus stand: platforms under tin roofs, red buses in their bays
+  {
+    const F = frame('busstand');
+    F.box(0, 0, -14, 62, 4.4, 8, CREAM, M.shop, { seed: 0.6, topMat: M.roof, topCol: CONC });
+    F.box(0, 4.4, -3, 66, 0.22, 15, TIN, M.tin, { bottom: true });
+    for (let x = -30; x <= 30; x += 7.5) F.cyl(x, 0, 3.6, 0.13, 0.13, 4.4, lin('#b3261c'), M.metal, 8);
+    F.sign(0, 4.7, 4.6, 17, 17 * SH / SW, 'bus'); F.box(0, 4.6, 4.45, 17.3, 3.4, 0.2, lin('#b3261c'));
+    for (let i = 0; i < 7; i++) if (i !== 3) stBus(F, -27 + i * 9, 13 + (i % 3) * 0.8, 0);
+    stBus(F, -18, 31, 1.5708); stBus(F, 14, 33, 1.5);
+    hoarding(F, 24, 40, 'cotton', 8);
+  }
+  // City Police Station
+  {
+    const F = frame('police');
+    F.box(0, 0, 0, 26, 7.6, 13, lin('#e3d3ab'), M.gov, { seed: 0.83, topMat: M.roof, topCol: CONC });
+    F.box(0, 3.1, 7.4, 9, 0.35, 2.2, lin('#8a5a30'), M.plain, { bottom: true });
+    F.sign(0, 3.55, 8.52, 8.6, 8.6 * SH / SW, 'police'); F.box(0, 3.5, 8.35, 8.8, 1.75, 0.2, lin('#1b3f8f'));
+    F.box(0, 7.6, 6.4, 26.3, 0.55, 0.4, lin('#1b3f8f'));
+    flag(B, F, 9, 9.5, 0, 7);
+  }
+  { const F = frame('dccbank'); F.box(0, 0, 0, 22, 10.6, 13, lin('#efe3c6'), M.gov, { seed: 0.28, topMat: M.roof, topCol: CONC }); F.sign(0, 8.9, 6.7, 12, 12 * SH / SW, 'bank'); }
+  { const F = frame('sbi'); F.box(0, 0, 0, 24, 10.6, 14, lin('#dfe6ee'), M.gov, { seed: 0.48, topMat: M.roof, topCol: CONC }); F.sign(0, 8.8, 7.2, 10, 10 * SH / SW, 'sbi'); }
+  // the roundabout with its little clock tower and flag
+  {
+    const F = frame('rotary');
+    F.cyl(0, 0, 0, 4.6, 4.6, 0.45, WHITE, M.kerb, 28, false); F.cyl(0, 0, 0, 4.4, 4.4, 0.40, GREEN, M.lawn, 28);
+    F.box(0, 0.4, 0, 1.9, 5.2, 1.9, CREAM); F.box(0, 5.6, 0, 2.3, 0.25, 2.3, TERRA); F.box(0, 5.85, 0, 1.6, 1.7, 1.6, CREAM); F.ball(0, 7.55, 0, 0.9, 0.8, 0.9, TERRA, M.plain, 10, 5, 0);
+    for (let i = 0; i < 4; i++) { const S = B.frame(L.rotary[0], L.rotary[1], L.rotary[2] + i * 1.5708); S.tube([0, 6.7, 0.80], [0, 6.7, 0.86], 0.55, 0.55, WHITE, M.lamp, 16); S.tube([0, 6.7, 0.88], [0.0, 7.1, 0.88], 0.035, 0.035, DARK); S.tube([0, 6.7, 0.88], [0.28, 6.7, 0.88], 0.045, 0.045, DARK); }
+    flag(B, F, 0, 0, 8.2, 3.2, 1.4);
+  }
+  // Kedareshwar Mahadev temple: hall on pillars and a curving shikhara with its kalash and pennant
+  const temple = (key, s, wall, sign) => {
+    const F = B.frame(L[key][0], L[key][1], L[key][2]);
+    F.box(0, 0, 0, 12 * s, 0.8, 18 * s, STONE, M.stone);
+    F.box(0, 0.8, -4.5 * s, 7 * s, 5 * s, 7 * s, wall, M.plain);
+    let y = 0.8 + 5 * s, w = 6.8 * s;
+    for (let i = 0; i < 11; i++) { const h = 0.75 * s; F.box(0, y, -4.5 * s, w, h * 0.78, w, i % 2 ? SAFFRON : wall); F.box(0, y + h * 0.78, -4.5 * s, w * 0.86, h * 0.22, w * 0.86, TERRA); y += h; w *= 0.865; }
+    F.ball(0, y + 0.3 * s, -4.5 * s, w * 0.75, 0.4 * s, w * 0.75, SAFFRON, M.metal, 10, 5); F.ball(0, y + 1.0 * s, -4.5 * s, 0.35 * s, 0.45 * s, 0.35 * s, lin('#e0a526'), M.metal, 10, 6);
+    F.cyl(0, y + 1.2 * s, -4.5 * s, 0.05, 0.04, 2.2 * s, TIN, M.metal, 5);
+    B.face([F.pt(0, y + 3.3 * s, -4.5 * s), F.pt(1.5 * s, y + 2.9 * s, -4.5 * s), F.pt(0, y + 2.5 * s, -4.5 * s)], F.dir(0, 0, 1), SAFFRON, M.plain, null);
+    for (const x of [-4.5, -1.6, 1.6, 4.5]) for (const z of [1.2, 6.6]) F.cyl(x * s, 0.8, z * s, 0.28 * s, 0.24 * s, 3.4 * s, WHITE, M.plain, 10);
+    F.box(0, 0.8 + 3.4 * s, 3.9 * s, 11 * s, 0.5, 7.4 * s, TERRA, M.plain, { bottom: true });
+    if (sign) F.sign(0, 0.8 + 3.4 * s + 0.5, 7.7 * s, 7, 7 * SH / SW, sign);
+  };
+  temple('temple', 1, CREAM, 'mandir');
+  temple('balaji', 0.85, WHITE, null);
+  // Jama Masjid: prayer hall, green dome, two minarets
+  {
+    const F = frame('masjid');
+    F.box(0, 0, 0, 20, 7.5, 16, WHITE, M.gov, { seed: 0.66, topMat: M.roof, topCol: CONC });
+    F.cyl(0, 7.5, 0, 4.2, 4.2, 1.2, WHITE, M.plain, 20); F.ball(0, 8.7, 0, 4.3, 4.8, 4.3, lin('#1e7a4c'), M.metal, 20, 8, 0); F.cyl(0, 13.4, 0, 0.12, 0.05, 1.6, lin('#e0a526'), M.metal, 6);
+    for (const s of [-1, 1]) { F.cyl(s * 10.4, 0, 8.4, 1.0, 0.8, 17, WHITE, M.plain, 12); for (const y of [9, 14]) F.cyl(s * 10.4, y, 8.4, 1.5, 1.5, 0.35, lin('#1e7a4c'), M.plain, 12); F.ball(s * 10.4, 17.4, 8.4, 1.0, 1.35, 1.0, lin('#1e7a4c'), M.metal, 12, 6, 0); F.cyl(s * 10.4, 18.6, 8.4, 0.07, 0.03, 1.0, lin('#e0a526'), M.metal, 5); }
+  }
+  // elevated water tanks
+  for (const [e, n] of [[-295, 95], [215, 40], [250, 190]]) {
+    const F = B.frame(-e, n, 0);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; F.cyl(Math.sin(a) * 4, 0, Math.cos(a) * 4, 0.32, 0.28, 17, CONC, M.plain, 8); }
+    for (const y of [6, 11.5]) F.cyl(0, y, 0, 4.4, 4.4, 0.35, CONC, M.plain, 24, false);
+    F.cyl(0, 17, 0, 3.4, 6.2, 1.6, CONC, M.plain, 24); F.cyl(0, 18.6, 0, 6.2, 6.2, 4.4, lin('#c9d6da'), M.plain, 24); F.ball(0, 23, 0, 6.3, 1.4, 6.3, CONC, M.plain, 24, 4, 0);
+  }
+  // junction boards
+  for (const [k, e, n, a] of [['tiranga', 38, -142, -0.5], ['cotton', -186, -462, 1.65], ['swachh', -186, -190, 1.6], ['sbi', 62, 385, 2.4], ['swachh', 404, -140, -1.5]]) hoarding(B.frame(-e, n, a), 0, 0, k, 5.6);
+}
+
+// electric poles with their sagging wires along the loop, and the hills that ring the plateau town
+function buildStreets(B, rnd) {
+  const R = MAP.route, n = MAP.n, ds = MAP.L / n;
+  for (const side of [-1, 1]) {
+    const poles = [];
+    for (let s = side > 0 ? 9 : 27; s < MAP.L - 10; s += 34) {
+      const i = Math.floor(s / ds) % n, th = R[i * 3 + 2], bit = side < 0 ? 1 : 2;
+      if (+MAP.open[i] & bit) { poles.push(null); continue; }
+      const d = side * 10.55, x = R[i * 3] + Math.cos(th) * d, z = R[i * 3 + 1] - Math.sin(th) * d;
+      const F = B.frame(x, z, th);
+      pole(F, 0, 0, 8.2);
+      F.box(0, 7.7, 0, 1.5, 0.08, 0.1, IRON, M.metal); F.box(0, 7.15, 0, 1.0, 0.07, 0.1, IRON, M.metal);
+      if (rnd() < 0.1) { F.box(0, 4.2, -0.32 * side, 0.9, 1.0, 0.5, lin('#6f7a6a'), M.metal); }
+      poles.push({ x, z, th });
+    }
+    for (let k = 0; k < poles.length - 1; k++) {
+      const a = poles[k], b = poles[k + 1];
+      if (!a || !b || Math.hypot(b.x - a.x, b.z - a.z) > 44) continue;
+      for (const [off, y] of [[-0.68, 7.76], [0.68, 7.76], [0.42, 7.2], [-0.2, 6.2]]) {
+        const A = [a.x + Math.cos(a.th) * off, y, a.z - Math.sin(a.th) * off], C = [b.x + Math.cos(b.th) * off, y, b.z - Math.sin(b.th) * off];
+        let prev = A;
+        for (let j = 1; j <= 5; j++) {
+          const t = j / 5, q = [A[0] + (C[0] - A[0]) * t, y - 1.1 * t * (1 - t) * (off === -0.2 ? 1.8 : 1), A[2] + (C[2] - A[2]) * t];
+          B.tube(prev, q, 0.016, 0.016, DARK, M.plain, 3);
+          prev = q;
+        }
+      }
+    }
+  }
+  // the hills
+  const noise = (t) => Math.sin(t * 3.1) * 0.5 + Math.sin(t * 7.7 + 1.3) * 0.3 + Math.sin(t * 17.3 + 4.1) * 0.2;
+  const N = 150, c = [-60, -90];
+  for (let ring = 0; ring < 2; ring++) {
+    const r0 = 1150 + ring * 520;
+    for (let i = 0; i < N; i++) {
+      const pt = (k, f, up) => { const a = k / N * 6.283, r = r0 + noise(a * 2 + ring) * 120 + f; return [c[0] + Math.sin(a) * r, up ? (34 + ring * 38) * Math.max(0.18, 0.62 + noise(a * (1.6 + ring) + ring * 2) * 0.55) : -1, c[1] + Math.cos(a) * r]; };
+      const A = pt(i, 0, false), C = pt(i + 1, 0, false), D = pt(i + 1, 260, true), E = pt(i, 260, true);
+      const am = (i + 0.5) / N * 6.283;
+      B.face([A, C, D, E], [-Math.sin(am) * 0.5, 0.866, -Math.cos(am) * 0.5], lin(ring ? '#59633a' : '#6a6a38'), M.leaf, [[0, 0], [1, 0], [1, 1], [0, 1]], 1, 1, 0.2);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- tree meshes
+function ico(sub) {
+  const t = (1 + Math.sqrt(5)) / 2;
+  const V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(p => { const l = Math.hypot(...p); return p.map(v => v / l); });
+  let F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  for (let s = 0; s < sub; s++) {
+    const mid = new Map(), m = (a, b) => { const k = a < b ? a + ',' + b : b + ',' + a; if (!mid.has(k)) { const p = [0, 1, 2].map(i => V[a][i] + V[b][i]), l = Math.hypot(...p); mid.set(k, V.push(p.map(v => v / l)) - 1); } return mid.get(k); };
+    F = F.flatMap(([a, b, c]) => { const ab = m(a, b), bc = m(b, c), ca = m(c, a); return [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]; });
+  }
+  return { V, F };
+}
+function treeMesh(species, far) {
+  const v = [], idx = [], rnd = rng32(77 + species * 13);
+  const push = (p, n, k) => { v.push(p[0], p[1], p[2], n[0], n[1], n[2], k); return v.length / 7 - 1; };
+  const trunk = (a, b, r0, r1, segs) => {
+    const base = v.length / 7;
+    for (const [p, r] of [[a, r0], [b, r1]]) for (let i = 0; i < segs; i++) { const t = i / segs * 6.283; push([p[0] + Math.cos(t) * r, p[1], p[2] + Math.sin(t) * r], [Math.cos(t), 0.1, Math.sin(t)], 0); }
+    for (let i = 0; i < segs; i++) { const j = (i + 1) % segs; idx.push(base + i, base + j, base + segs + i, base + j, base + segs + j, base + segs + i); }
+  };
+  const clump = (c, rx, ry, rz, sub) => {
+    const S = ico(sub), base = v.length / 7;
+    for (const p of S.V) {
+      const j = 0.74 + rnd() * 0.52;
+      push([c[0] + p[0] * rx * j, c[1] + p[1] * ry * j, c[2] + p[2] * rz * j], p, species === 2 ? 2 : 1);
+    }
+    for (const f of S.F) idx.push(base + f[0], base + f[1], base + f[2]);
+  };
+  if (species === 3) {          // coconut palm
+    trunk([0, 0, 0], [0.35, 4.6, 0.1], 0.24, 0.17, far ? 4 : 7); trunk([0.35, 4.6, 0.1], [0.5, 9.0, 0.2], 0.17, 0.13, far ? 4 : 7);
+    const nf = far ? 8 : 15;
+    for (let i = 0; i < nf; i++) {
+      const a = i * 2.4, up = 0.9 - (i / nf) * 1.2, L = 3.4 + rnd();
+      let prev = [0.5, 9.0, 0.2], w0 = 0.12;
+      for (let j = 1; j <= 4; j++) {
+        const u = j / 4, p = [0.5 + Math.cos(a) * L * u * Math.cos(up), 9.0 + L * u * Math.sin(up) - 1.9 * u * u, 0.2 + Math.sin(a) * L * u * Math.cos(up)];
+        const w = 0.62 * Math.sin(Math.PI * Math.min(0.97, u * 0.85 + 0.1)), sx = -Math.sin(a), sz = Math.cos(a);
+        const b = v.length / 7;
+        push([prev[0] + sx * w0, prev[1] - w0 * 0.3, prev[2] + sz * w0], [0, 1, 0], 1); push([prev[0] - sx * w0, prev[1] - w0 * 0.3, prev[2] - sz * w0], [0, 1, 0], 1);
+        push([p[0] - sx * w, p[1] - w * 0.3, p[2] - sz * w], [0, 1, 0], 1); push([p[0] + sx * w, p[1] - w * 0.3, p[2] + sz * w], [0, 1, 0], 1);
+        idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+        prev = p; w0 = w;
+      }
+    }
+  } else if (species === 4) {   // bush
+    for (let i = 0; i < (far ? 1 : 4); i++) clump([(rnd() - 0.5) * 1.6, 0.7 + rnd() * 0.4, (rnd() - 0.5) * 1.6], far ? 1.5 : 1.0, 0.85, far ? 1.5 : 1.0, far ? 0 : 1);
+  } else {
+    // neem (round and dense), peepal (broad and tall), gulmohar (flat and spreading)
+    const P = species === 0 ? { th: 3.2, cy: 5.4, R: 3.0, Ry: 2.1, n: 11, r: 1.55 } : species === 1 ? { th: 3.6, cy: 6.6, R: 3.9, Ry: 2.7, n: 15, r: 1.8 } : { th: 3.0, cy: 4.9, R: 4.0, Ry: 1.0, n: 12, r: 1.55 };
+    trunk([0, 0, 0], [0.1, P.th, 0], 0.34, 0.22, far ? 4 : 8);
+    if (far) {
+      clump([0, P.cy, 0], P.R * 1.12, P.Ry * 1.1, P.R * 1.12, 1);
+    } else {
+      for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.4; trunk([0.1, P.th - 0.2, 0], [Math.cos(a) * P.R * 0.62, P.cy - 0.2 + rnd(), Math.sin(a) * P.R * 0.62], 0.18, 0.05, 5); }
+      for (let i = 0; i < P.n; i++) {
+        const a = i * 2.39996, f = Math.sqrt((i + 0.4) / P.n), r = P.r * (1.0 - f * 0.28);
+        clump([Math.cos(a) * P.R * f * 0.86, P.cy + (1 - f) * P.Ry * 0.75 + (rnd() - 0.5) * P.Ry * 0.7, Math.sin(a) * P.R * f * 0.86], r, r * (species === 2 ? 0.5 : 0.76), r, 1);
+      }
+    }
+  }
+  return { v: new Float32Array(v), idx: new Uint16Array(idx) };
+}
+
+// ---------------------------------------------------------------- GPU
+const NEAR_TREES = 105, FAR_TREES = 560;
+export class Ville {
+  constructor(gl, opt = {}) {
+    this.gl = gl;
+    this.pr = new Program(gl, TOWN_VS, TOWN_FS, 'town');
+    this.prTree = new Program(gl, TREE_VS, TREE_FS, 'trees');
+    this.prDepth = new Program(gl, TOWN_DEPTH_VS, TOWN_DEPTH_FS, 'town-depth');
+    this.prTreeDepth = new Program(gl, TREE_DEPTH_VS, TREE_DEPTH_FS, 'tree-depth');
+    this.shift = [0, 0, 0];
+    this.buildStatic();
+    this.buildTrees();
+    this.buildSigns();
+    this.buildShadow(opt.shadowSize || 3072);
+  }
+  buildStatic() {
+    const gl = this.gl, B = new Builder(), rnd = rng32(29);
+    buildGround(B);
+    buildHouses(B);
+    buildWalls(B);
+    buildMaidan(B, rnd);
+    buildWest(B, rnd);
+    buildShivtirth(B, rnd);
+    buildTown(B, rnd);
+    buildStreets(B, rnd);
+    this.chunks = [];
+    let tris = 0;
+    for (const c of B.chunks.values()) {
+      const va = gl.createVertexArray();
+      gl.bindVertexArray(va);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(c.v), gl.STATIC_DRAW);
+      let o = 0;
+      for (const [loc, size] of [[0, 3], [1, 3], [2, 3], [3, 2], [4, 4]]) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 60, o); o += size * 4; }
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(c.i), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      tris += c.i.length / 3;
+      const cx = (c.lo[0] + c.hi[0]) / 2, cy = (c.lo[1] + c.hi[1]) / 2, cz = (c.lo[2] + c.hi[2]) / 2;
+      this.chunks.push({ va, n: c.i.length, c: [cx, cy, cz], r: Math.hypot(c.hi[0] - cx, c.hi[1] - cy, c.hi[2] - cz) });
+    }
+    this.tris = tris;
+  }
+  buildTrees() {
+    const gl = this.gl;
+    this.trees = [];
+    this.lots = [];
+    for (let sp = 0; sp < 5; sp++) {
+      const list = MAP.trees.filter(t => t[2] === sp).map((t, i) => [t[0], 0, t[1], t[3], (i * 2.39996) % 6.283, ((i * 0.6180339) % 1), sp, 0]);
+      for (const far of [false, true]) {
+        const m = treeMesh(sp, far), va = gl.createVertexArray();
+        gl.bindVertexArray(va);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 24);
+        const ib = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, ib); gl.bufferData(gl.ARRAY_BUFFER, list.length * 32 + 32, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(3, 1);
+        gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(4, 1);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
+        gl.bindVertexArray(null);
+        this.lots.push({ sp, far, va, ib, n: m.idx.length, list, data: new Float32Array(list.length * 8 + 8), count: 0 });
+      }
+    }
+  }
+  buildSigns() {
+    const gl = this.gl;
+    this.signTex = gl.createTexture();
+    const upload = () => {
+      gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, this.signTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, drawSigns());
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const an = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+      gl.activeTexture(gl.TEXTURE0);
+    };
+    upload();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(upload);
+  }
+  buildShadow(size) {
+    const gl = this.gl;
+    this.shSize = size;
+    this.shTex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, this.shTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    this.shFb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shFb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shTex, 0);
+    gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    this.shOk = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE0);
+    this.shWorld = new Float32Array(16); this.shMat = new Float32Array(16); this.shAt = null;
+  }
+  // Redraws the shadow map when the player has moved on or the sun has turned; fills this.shMat (from render space).
+  updateShadow(focus, sun, origin, time) {
+    if (!this.shOk) return;
+    const gl = this.gl, R = 150;
+    const A = this.shAt;
+    const moved = !A || Math.hypot(focus[0] - A.x, focus[1] - A.z) > 34;
+    const turned = !A || Math.abs(sun[0] - A.sx) + Math.abs(sun[1] - A.sy) + Math.abs(sun[2] - A.sz) > 0.012;
+    if (moved || (turned && time - A.t > 0.25)) {
+      let [sx, sy, sz] = sun;
+      sy = Math.max(sy, 0.12); const l = Math.hypot(sx, sy, sz); sx /= l; sy /= l; sz /= l;
+      let rx = sz, rz = -sx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;      // light right
+      const ux = sy * rz, uy = sz * rx - sx * rz, uz = -sy * rx;                           // light up = s × r
+      // snap the centre to whole texels so the shadow edges do not crawl
+      const texel = 2 * R / this.shSize;
+      let cu = focus[0] * ux + focus[1] * uz, cr = focus[0] * rx + focus[1] * rz;
+      cu = Math.round(cu / texel) * texel; cr = Math.round(cr / texel) * texel;
+      const D = 700, cs = focus[0] * sx + focus[1] * sz, W = this.shWorld;
+      W.set([rx / R, ux / R, -sx / D, 0, 0, uy / R, -sy / D, 0, rz / R, uz / R, -sz / D, 0, -cr / R, -cu / R, cs / D, 1]);
+      this.shAt = { x: focus[0], z: focus[1], sx: sun[0], sy: sun[1], sz: sun[2], t: time };
+      this.renderShadow(origin);
+    }
+    // from render space: world = render + origin
+    const W = this.shWorld, M = this.shMat, ox = origin.x, oz = origin.z;
+    M.set(W);
+    for (let k = 0; k < 4; k++) M[12 + k] = W[12 + k] + W[k] * ox + W[8 + k] * oz;
+  }
+  renderShadow(origin) {
+    const gl = this.gl, W = this.shWorld, M = new Float32Array(W);
+    for (let k = 0; k < 4; k++) M[12 + k] = W[12 + k] + W[k] * origin.x + W[8 + k] * origin.z;
+    gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shFb);
+    gl.viewport(0, 0, this.shSize, this.shSize);
+    gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, 2.0);
+    const f = this.shAt;
+    this.prDepth.use().set('uViewProj', M).set('uShift', -origin.x, 0, -origin.z);
+    for (const c of this.chunks) {
+      if (Math.hypot(c.c[0] - f.x, c.c[2] - f.z) - c.r > 270 || c.r > 600) continue;
+      gl.bindVertexArray(c.va); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 0);
+    }
+    this.fillTrees(f.x, f.z, null, 70, 220);
+    this.prTreeDepth.use().set('uViewProj', M).set('uShift', -origin.x, 0, -origin.z).set('uTime', f.t);
+    this.drawLots();
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, this.shTex);
+    gl.activeTexture(gl.TEXTURE0);
+    this.draws = (this.draws || 0) + 1;
+  }
+  bind() {
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, this.signTex);
+    gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, this.shTex);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+  // choose the trees to draw around (x, z); view = [fx, fz, cos] culls those behind
+  fillTrees(x, z, view, near, farR) {
+    const gl = this.gl;
+    for (const L of this.lots) {
+      let n = 0;
+      const D = L.data;
+      for (const t of L.list) {
+        const dx = t[0] - x, dz = t[2] - z, d2 = dx * dx + dz * dz;
+        if (L.far ? (d2 < near * near || d2 > farR * farR) : d2 >= near * near) continue;
+        if (view && d2 > 900 && dx * view[0] + dz * view[1] < view[2] * Math.sqrt(d2) - 9) continue;
+        D.set(t, n++ * 8);
+      }
+      L.count = n;
+      if (n) { gl.bindBuffer(gl.ARRAY_BUFFER, L.ib); gl.bufferSubData(gl.ARRAY_BUFFER, 0, D, 0, n * 8); }
+    }
+  }
+  drawLots() {
+    const gl = this.gl;
+    for (const L of this.lots) if (L.count) { gl.bindVertexArray(L.va); gl.drawElementsInstanced(gl.TRIANGLES, L.n, gl.UNSIGNED_SHORT, 0, L.count); }
+  }
+  // view: the camera ({ pos, f, tanX } in render space); light: true for the faces of the reflection cube
+  draw(setCommon, view, origin, light) {
+    const gl = this.gl;
+    const cx = view.pos[0] + origin.x, cy = view.pos[1], cz = view.pos[2] + origin.z, f = view.f;
+    const half = Math.atan(Math.hypot(view.tanX, view.tanY));
+    setCommon(this.pr);
+    this.pr.set('uShift', -origin.x, 0, -origin.z).set('uSign', 9);
+    this.drawn = 0;
+    for (const c of this.chunks) {
+      const dx = c.c[0] - cx, dy = c.c[1] - cy, dz = c.c[2] - cz, d = Math.hypot(dx, dy, dz);
+      if (light && d - c.r > 150 && c.r < 600) continue;
+      if (d > c.r) {
+        const along = (dx * f[0] + dy * f[1] + dz * f[2]) / d;
+        if (Math.acos(Math.max(-1, Math.min(1, along))) > half + Math.asin(Math.min(1, c.r / d))) continue;
+        if (d - c.r > 750 && c.r < 600) continue;
+      }
+      gl.bindVertexArray(c.va); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 0);
+      this.drawn += c.n / 3;
+    }
+    const fl = Math.hypot(f[0], f[2]);
+    const flat = !light && fl > 0.5 ? [f[0] / fl, f[2] / fl, Math.cos(Math.min(1.45, Math.atan(view.tanX) + 0.12))] : null;
+    this.fillTrees(cx, cz, flat, light ? 25 : NEAR_TREES, light ? 110 : FAR_TREES);
+    setCommon(this.prTree);
+    this.prTree.set('uShift', -origin.x, 0, -origin.z);
+    this.drawLots();
+    gl.bindVertexArray(null);
+  }
+}
