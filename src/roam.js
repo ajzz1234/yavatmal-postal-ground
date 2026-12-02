@@ -7,6 +7,7 @@ import { genre, LONGUEUR } from './world.js';
 import { ASSISE, RECUL, BruitRx, MoteurRx } from './rx100.js';
 import { ECHELLES, FUSEES, PREMACHA } from './ville.js';
 import { OEUF } from './oeuf.js';
+import { Gunship } from './gunship.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -17,8 +18,8 @@ const R = MAP.route, N = MAP.n, DS = MAP.L / MAP.n, L = MAP.L;
 // ---------- les obstacles ----------
 const CASE = 6;
 class Obstacles {
-  constructor(solides) {
-    this.g = new Map();
+  constructor(solides, tops) {
+    this.g = new Map(); this.tops = tops || null;
     for (const s of solides) {
       const [x, z, a, hw, hd] = s, r = a === null ? hw : Math.hypot(hw, hd);
       for (let i = Math.floor((x - r) / CASE); i <= Math.floor((x + r) / CASE); i++) for (let j = Math.floor((z - r) / CASE); j <= Math.floor((z + r) / CASE); j++) {
@@ -27,8 +28,17 @@ class Obstacles {
     }
   }
   // Le sommet le plus haut des obstacles qui touchent le disque (x, z, r) et ne dépassent pas ymax ; 0 s'il n'y en a pas.
-  haut(x, z, r, ymax = 99) {
+  haut(x, z, r, ymax = 99, solo = false) {
     let h = 0;
+    // les dessus où l'on se tient debout (toits en pente, terrasses, auvents) : grille de 1 m construite avec la ville ; solo = seulement les murs et blocs
+    if (!solo && this.tops) {
+      for (let i = Math.floor(x - r); i <= Math.floor(x + r); i++) for (let j = Math.floor(z - r); j <= Math.floor(z + r); j++) {
+        const e = this.tops.get(i * 8192 + j);
+        if (e === undefined) continue;
+        if (typeof e === 'number') { if (e <= ymax && e > h) h = e; }
+        else for (let q = 0; q < e.length; q++) if (e[q] <= ymax && e[q] > h) h = e[q];
+      }
+    }
     for (let i = Math.floor((x - r) / CASE); i <= Math.floor((x + r) / CASE); i++) for (let j = Math.floor((z - r) / CASE); j <= Math.floor((z + r) / CASE); j++) for (const s of this.g.get(i * 4096 + j) || []) {
       const [sx, sz, a, hw, hd, top] = s;
       if (top > ymax || top <= h) continue;
@@ -46,8 +56,8 @@ class Obstacles {
       let bouge = false;
       for (let i = Math.floor((x - r) / CASE); i <= Math.floor((x + r) / CASE); i++) for (let j = Math.floor((z - r) / CASE); j <= Math.floor((z + r) / CASE); j++) {
         for (const s of this.g.get(i * 4096 + j) || []) {
-          const [sx, sz, a, hw, hd, haut] = s;
-          if (haut < y + 0.35) continue;
+          const [sx, sz, a, hw, hd, haut, base = 0] = s;
+          if (haut < y + 0.35 || base > y + 2.0) continue;      // sous les pieds, ou au-dessus de la tête : pas un mur
           let px = 0, pz = 0;
           if (a === null) {
             const dx = x - sx, dz = z - sz, d = Math.hypot(dx, dz), m = r + hw;
@@ -108,6 +118,7 @@ export class Roam {
     this.recherche = 0; this.delit = 99; this.argent = 0; this.message = null; this.zoom = 1;
     this.manette = { x: 0, y: 0 };
     this.dom();
+    this.gun = new Gunship(this, proche);      // l'hélicoptère armé du toit de l'académie Natraj
     this.souris();
     addEventListener('keydown', (e) => this.touche(e));
   }
@@ -117,7 +128,7 @@ export class Roam {
     if (this.crash && this.crash.playerDyn) return;
     this.acteurs.charger().catch((e) => console.error(e));
     this.rx100.construire();
-    if (!this.obst) this.obst = new Obstacles(this.ville.solids);
+    if (!this.obst) this.obst = new Obstacles(this.ville.solids, this.ville.tops);
     if (!this.actif) {
       const w = this.world, p = w.p, a = w.road.at(p.s, {}), th = a.th + p.yaw;
       const ax = a.x + Math.cos(a.th) * p.d, az = a.z - Math.sin(a.th) * p.d;
@@ -150,6 +161,8 @@ export class Roam {
   }
   sortir() {
     if (!this.actif) return;
+    if (this.mode === 'heli') this.gun.sortie(true);
+    this.gun.afficher(false);
     const w = this.world, p = w.p, v = this.mode === 'moto' ? this.moto : this.mode === 'auto' ? this.auto : this.j;
     const q = proche(v.x, v.z, this.indice);
     let s = this.recaler(q.s);
@@ -165,7 +178,7 @@ export class Roam {
   recaler(s) { return s + Math.round((this.sCourant - s) / L) * L; }
   // le monde (décor cassable, passants, circulation) suit le héros le long de la boucle
   synchro() {
-    const v = this.mode === 'moto' ? this.moto : this.mode === 'auto' ? this.auto : this.j;
+    const v = this.mode === 'moto' ? this.moto : this.mode === 'auto' ? this.auto : this.j;      // (en hélicoptère, le héros suit la machine : voir gunship.js)
     const q = proche(v.x, v.z, this.indice);
     this.indice = q.i; this.sCourant = this.recaler(q.s); this.ou = q;
     const p = this.world.p;
@@ -179,6 +192,10 @@ export class Roam {
     if (k === 'g') { this.actif ? this.sortir() : this.entrer(); return; }
     if (k === 'b') { this.entrer('moto'); return; }
     if (!this.actif) return;
+    if (this.mode === 'heli') {      // aux commandes du gunship : F descend, K lance une roquette ; J (maintenu) tire à la mitrailleuse
+      if (k === 'f' || k === 'enter') this.gun.sortie(); else if (k === 'k') this.gun.roquette();
+      return;
+    }
     if (k === 'f' || k === 'enter') this.monter();
     else if (k === 'j') this.frapper('poing');
     else if (k === 'k') this.frapper('pied');
@@ -189,7 +206,8 @@ export class Roam {
     let p = null;
     c.addEventListener('pointerdown', (e) => {
       if (!this.actif) return;
-      if (e.button === 2) { this.frapper('pied'); return; }
+      if (this.mode === 'heli') { if (e.button === 2) { this.gun.roquette(); return; } if (e.pointerType !== 'touch') this.gun.feu = true; }      // le bouton maintenu : la mitrailleuse
+      else if (e.button === 2) { this.frapper('pied'); return; }
       p = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), tactile: e.pointerType === 'touch' };
     });
     addEventListener('pointermove', (e) => {
@@ -199,6 +217,7 @@ export class Roam {
       this.cam.yaw -= dx * 0.0065; this.cam.pitch = clamp(this.cam.pitch + dy * 0.0042, -0.10, 1.25); this.cam.libre = 1.8;
     });
     addEventListener('pointerup', (e) => {
+      if (e.pointerType !== 'touch' && this.gun.feu) this.gun.feu = false;
       if (!p || e.pointerId !== p.id) return;
       if (this.actif && !p.tactile && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 6 && performance.now() - p.t < 280) this.frapper('poing');
       p = null;
@@ -223,13 +242,13 @@ export class Roam {
     const j = this.j, fx = Math.sin(j.th), fz = Math.cos(j.th);
     let top = -1, dist = 0;
     for (const d of [0.5, 0.8, 1.1]) {
-      const t = this.obst.haut(j.x + fx * d, j.z + fz * d, 0.3, j.y + 4.2);
+      const t = this.obst.haut(j.x + fx * d, j.z + fz * d, 0.3, j.y + 4.2, true);
       if (t > top + 0.05) { top = t; dist = d; }
     }
     // l'épaisseur du dessus (sondée finement) : on se rétablit au milieu, sur le mur lui-même quand il est assez large
     let d0 = -1, d1 = -1;
     if (top - j.y > 0.2) for (let d = 0.2; d <= 2.2; d += 0.1) {
-      const t = this.obst.haut(j.x + fx * d, j.z + fz * d, 0.1, j.y + 4.2);
+      const t = this.obst.haut(j.x + fx * d, j.z + fz * d, 0.1, j.y + 4.2, true);
       if (t >= top - 0.12) { if (d0 < 0) d0 = d; d1 = d; } else if (d0 >= 0) break;
     }
     return { h: top - j.y, dist, fx, fz, mid: d0 < 0 ? dist + 0.35 : (d0 + d1) * 0.5 };
@@ -350,7 +369,8 @@ export class Roam {
     const j = this.j;
     this.message = { type, t: 0 };
     j.action = { type: 'chute', t: 0, dur: 0.7, fait: true };
-    if (this.mode !== 'pied') this.descendre(true);
+    if (this.mode === 'heli') this.gun.sortie(true);
+    else if (this.mode !== 'pied') this.descendre(true);
     this.gros.innerHTML = type === 'wasted' ? '<b>खल्लास!</b><span>WASTED · District Hospital</span>' : '<b>पकडला!</b><span>BUSTED · City Police Station</span>';
     this.gros.classList.add('on');
   }
@@ -360,6 +380,7 @@ export class Roam {
     Object.assign(j, { x: q.x, z: q.z, th: a, y: 0, vy: 0, pv: 100, action: null, invul: 3, glisse: null });
     this.cam.yaw = a; this.recherche = 0; this.pnj = []; this.argent = Math.max(0, this.argent - (police ? 200 : 100));
     this.message = null; this.mode = 'pied'; this.gros.classList.remove('on'); this.indice = -1;
+    this.gun.reparer();      // un hélicoptère détruit revient sur son toit
     this.sCourant = proche(j.x, j.z).s;
   }
 
@@ -402,6 +423,7 @@ export class Roam {
   }
   monter() {
     if (this.message) return;
+    if (this.mode === 'heli') { this.gun.sortie(); return; }
     if (this.mode !== 'pied') {
       const v = this.mode === 'moto' ? this.moto : this.auto;
       if (Math.abs(v.v) > 4) return;
@@ -409,11 +431,7 @@ export class Roam {
       return;
     }
     if (this.horsJeu() || this.grimpe || this.escalade) return;
-    const hl = OEUF.heli;
-    if (hl && Math.hypot(hl.x - this.j.x, hl.z - this.j.z) < 4.2 && Math.abs(this.j.y - hl.y) < 2.6) {
-      this.jet = { t: 180, turbo: true }; this.jetCool = 0; this.argent += 1000;
-      this.dire(['EASTER EGG! Natraj Music Academy ka helicopter! 3 minute ka turbo flight, ₹1000 bonus!']); this.fx('demarrage', { gain: 0.9 }); return;
-    }
+    if (this.gun.monter()) return;      // l'hélicoptère de l'académie Natraj, sur son toit (ou là où on l'a posé)
     const lad = this.echelleProche();
     if (lad) { this.grimpe = { l: lad }; this.j.action = null; this.j.vy = 0; return; }
     const j = this.j, dm = Math.hypot(this.moto.x - j.x, this.moto.z - j.z), da = Math.hypot(this.auto.x - j.x, this.auto.z - j.z), vol = this.vehiculeProche();
@@ -441,7 +459,8 @@ export class Roam {
     if (this.message) { this.message.t += dt; if (this.message.t > 3.4) this.renaitre(); }
     const e = this.message ? { av: 0, cote: 0, vite: false, frein: true } : this.entrees();
     if (this.mode === 'pied') this.pasPied(dt, e);
-    else this.pasVehicule(dt, e, this.mode === 'moto' ? this.moto : this.auto);
+    else if (this.mode !== 'heli') this.pasVehicule(dt, e, this.mode === 'moto' ? this.moto : this.auto);
+    this.gun.step(dt, e);      // l'hélicoptère (piloté ou posé), ses roquettes et ses traçantes
     // la moto et la voiture laissées là continuent de rouler un peu, puis s'arrêtent
     for (const [nom, v] of [['moto', this.moto], ['auto', this.auto]]) if (this.mode !== nom && Math.abs(v.v) > 0.05) { v.x += Math.sin(v.th) * v.v * dt; v.z += Math.cos(v.th) * v.v * dt; v.v *= Math.exp(-dt * 2.4); const q = this.obst.pousser(v.x, v.z, 0.6); if (q.choc) { v.x = q.x; v.z = q.z; v.v = 0; } }
     this.pasPnj(dt);
@@ -653,7 +672,7 @@ export class Roam {
         if (d < 1.35 && n.cool <= 0 && this.mode === 'pied' && !this.horsJeu()) { n.etat = 'frappe'; n.t = 0; n.fait = false; n.bras ^= 1; }
         if (n.type === 'police' && voulu === 0) { n.etat = 'flane'; n.t = 0; }
         if (n.type === 'dada' && d > 24) { n.etat = 'flane'; n.t = 0; n.provoque = false; }
-        if (n.type === 'police' && this.mode !== 'pied' && d < 2.2 && Math.abs(j.v) < 1.5) this.meBlesser(40 * dt, true);
+        if (n.type === 'police' && this.mode !== 'pied' && this.mode !== 'heli' && d < 2.2 && Math.abs(j.v) < 1.5) this.meBlesser(40 * dt, true);
       } else if (n.etat === 'frappe') {
         n.th = vers(n.th, versLui, 1 - Math.exp(-dt * 8));
         if (!n.fait && n.t > 0.26) { n.fait = true; if (d < 1.55 && j.y < 0.4) this.meBlesser(n.type === 'police' ? 11 : 8, n.type === 'police', -dx / (d || 1), -dz / (d || 1)); }
@@ -688,8 +707,9 @@ export class Roam {
     const w = this.world, a = {};
     const obst = w.obstacles = [];
     const noter = (v, marge, lat, lim = 7.8) => { const q = proche(v.x, v.z, this.indice); if (Math.abs(q.d) < lim) obst.push({ s: this.recaler(q.s), d: q.d, marge, lat }); };
-    if (this.mode === 'pied') { if (this.j.y < 2) noter(this.j, 5, 3.6, 10.2); } else noter(this.mode === 'moto' ? this.moto : this.auto, 5.5);
+    if (this.mode === 'pied') { if (this.j.y < 2) noter(this.j, 5, 3.6, 10.2); } else if (this.mode !== 'heli') noter(this.mode === 'moto' ? this.moto : this.auto, 5.5);
     if (this.mode !== 'auto') noter(this.auto, 6);
+    if (this.mode === 'heli') return;      // l'hélicoptère passe au-dessus de la circulation
     // en mode crash, la RX100 et la Padmini ne rebondissent plus : elles percutent pour de bon la circulation, les garées, les épaves et le mobilier
     if (this.mode !== 'pied' && this.crash.on) { this.chocs(); return; }
     for (const c of w.traffic) {
@@ -737,6 +757,7 @@ export class Roam {
 
   // ---------- ce que le rendu demande ----------
   camera(dt) {
+    if (this.mode === 'heli') return this.gun.camera(dt);
     const c = this.cam, v = this.mode === 'moto' ? this.moto : this.mode === 'auto' ? this.auto : this.j;
     // dès qu'on monte dans un véhicule, la caméra pivote d'elle-même derrière lui, même à l'arrêt, et le suit jusqu'à ce qu'on en descende
     if (this.mode !== this.modeCam) {
@@ -750,7 +771,8 @@ export class Roam {
         c.pitch = lerp(c.pitch, this.mode === 'auto' ? 0.17 : 0.2, 1 - Math.exp(-dt * (this.centrer > 0 ? 5 : 1.4)));
       }
     } else if (c.libre <= 0 && v.v > 0.6 && Math.abs(ecartAngle(v.th - c.yaw)) < 2.2) c.yaw = vers(c.yaw, v.th, 1 - Math.exp(-dt * 0.9));
-    const sol = hauteurSol(this.world, this.ou || proche(v.x, v.z)), y = sol + (this.j.y || 0) * 0.6 + (v.hy || 0) * 0.6;
+    // la caméra suit le héros en hauteur : à moitié pour un saut (elle reste calme), en plein dès qu'il est sur un toit, une échelle ou en vol
+    const hj = this.mode === 'pied' ? (this.j.y || 0) : 0, sol = hauteurSol(this.world, this.ou || proche(v.x, v.z)), y = sol + (hj < 1 ? hj * 0.6 : 0.6 + (hj - 1)) + (v.hy || 0) * 0.6;
     this.solY = lerp(this.solY === undefined ? sol : this.solY, sol, 1 - Math.exp(-dt * 14));
     const D = (this.mode === 'auto' ? 7.2 : this.mode === 'moto' ? 4.9 : 4.2) * this.zoom, cible = [v.x, y + (this.mode === 'pied' ? 1.45 : this.mode === 'moto' ? 1.35 : 1.45), v.z];
     const cp = Math.cos(c.pitch), dir = [-Math.sin(c.yaw) * cp, Math.sin(c.pitch), -Math.cos(c.yaw) * cp];
@@ -798,6 +820,7 @@ export class Roam {
   son(dt) {
     const s = this.sound;
     if (!s || !s.ctx || !s.master) return;
+    this.gun.sons();      // le rotor de l'hélicoptère
     if (!this.actif) { if (this.bruit) this.bruit.regler(false, 0, false, dt); if (s.monde) s.monde.gain.setTargetAtTime(1, s.ctx.currentTime, 0.2); return; }
     if (!this.bruit) { if (!s.fxPret) return; this.bruit = MoteurRx.possible(s) ? new MoteurRx(s) : new BruitRx(s.ctx, s.master); }
     const e = this.mode === 'moto' ? this.entrees() : null;
@@ -845,18 +868,19 @@ export class Roam {
     const et = H.querySelector('.etoiles'); if (et.dataset.n !== String(n)) { et.dataset.n = n; et.innerHTML = n ? Array.from({ length: 5 }, (_, i) => `<span class="ms${i < n ? ' on' : ''}">star</span>`).join('') : ''; }
     H.querySelector('.argent').textContent = '₹ ' + this.argent.toLocaleString('en-IN');
     let t = '';
-    if (this.jet && this.jet.t > 0) t = '<kbd>Space</kbd> Jetpack · ' + Math.ceil(this.jet.t) + ' s';
+    this.gun.ecran();
+    if (this.mode === 'heli') t = this.gun.indice();
+    else if (this.jet && this.jet.t > 0) t = '<kbd>Space</kbd> Jetpack · ' + Math.ceil(this.jet.t) + ' s';
     else if (this.grimpe) t = '<kbd>S</kbd> Let go';
     else if (this.escalade) t = 'Climbing…';
     else if (this.mode === 'pied' && !this.message) {
       const dm = Math.hypot(this.moto.x - j.x, this.moto.z - j.z), da = Math.hypot(this.auto.x - j.x, this.auto.z - j.z);
       const vol = this.cibleVol, lad = this.echelleProche();
-      const hl = OEUF.heli;
-      if (hl && Math.hypot(hl.x - j.x, hl.z - j.z) < 4.2 && Math.abs(j.y - hl.y) < 2.6) t = '<kbd>F</kbd> Start the helicopter · easter egg';
+      if (this.gun.pres()) t = '<kbd>F</kbd> Board the Natraj gunship · gun + rockets';
       else if (lad && !this.grimpe) t = '<kbd>F</kbd> Climb the ladder to the roof';      else if (vol && vol.d < Math.min(dm - 0.6, da) + 0.5) t = '<kbd>F</kbd> Pull the driver out · take the ' + vol.asp.nom;
       else if (dm < 2.6 && dm - 0.6 < da) t = '<kbd>F</kbd> Ride the RX100'; else if (da < 3.6) t = '<kbd>F</kbd> Drive the Padmini';
       else if (j.y < (this.sup || 0) + 0.05 && j.v < 2.4 && (() => { const m = this.devant(); return m.h > 1.0 && m.h <= 2.7; })()) t = '<kbd>Space</kbd> Climb over the wall';
-    } else if (this.mode !== 'pied' && Math.abs(j.v) < 4) t = '<kbd>F</kbd> Get off';
+    } else if (this.mode !== 'pied' && this.mode !== 'heli' && Math.abs(j.v) < 4) t = '<kbd>F</kbd> Get off';
     if (this.invite.dataset.t !== t) { this.invite.dataset.t = t; this.invite.innerHTML = t; }
     this.invite.classList.toggle('on', !!t);
   }

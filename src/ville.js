@@ -140,7 +140,33 @@ const SANS_POI = /^(r_|natraj[012]$|parking$|cotton$|swachh$|durga$|welcome)/;
 export const nomEnseigne = (key) => SIGNS[key];
 export const ECHELLES = [], FUSEES = [];      // échelles vers les toits { x, z, a, top } ; bornes de jetpack { x, z }      // where the NATRAJ MUSIC ACADEMY boards stand: { kind, s }
 export class Builder {
-  constructor() { this.chunks = new Map(); this.solids = []; }      // solids : [x, z, angle, demi-largeur, demi-profondeur, haut] ; angle null = rond de rayon demi-largeur
+  constructor() { this.chunks = new Map(); this.solids = []; this.tops = new Map(); this.sansDalle = false; }      // solids : [x, z, angle, demi-largeur, demi-profondeur, haut, base] ; angle null = rond de rayon demi-largeur
+  // Les dessus où l'on peut se tenir debout (toits en pente, terrasses, auvents) : une grille de 1 m, la hauteur du dessus en chaque case.
+  // Les boîtes ont déjà leur solide ; tout le reste (faces inclinées, dalles) passe par là.
+  dalle(P, N, tris) {
+    const n = Array.isArray(N[0]) ? N[0] : N;
+    if (n[1] < 0.25) return;
+    let ymin = 1e9; for (const p of P) if (p[1] < ymin) ymin = p[1];
+    if (ymin < 0.45) return;
+    const T = tris || [];
+    if (!tris) for (let k = 1; k < P.length - 1; k++) T.push(0, k, k + 1);
+    for (let t = 0; t < T.length; t += 3) {
+      const A = P[T[t]], B = P[T[t + 1]], C = P[T[t + 2]];
+      const det = (B[0] - A[0]) * (C[2] - A[2]) - (C[0] - A[0]) * (B[2] - A[2]);
+      if (Math.abs(det) < 0.8) continue;      // moins de 0,4 m² vus d'en haut
+      const x0 = Math.floor(Math.min(A[0], B[0], C[0])), x1 = Math.floor(Math.max(A[0], B[0], C[0])), z0 = Math.floor(Math.min(A[2], B[2], C[2])), z1 = Math.floor(Math.max(A[2], B[2], C[2]));
+      if ((x1 - x0 + 1) * (z1 - z0 + 1) > 40000) continue;
+      for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+        const px = i + 0.5, pz = j + 0.5;
+        const u = ((px - A[0]) * (C[2] - A[2]) - (C[0] - A[0]) * (pz - A[2])) / det, v = ((B[0] - A[0]) * (pz - A[2]) - (px - A[0]) * (B[2] - A[2])) / det;
+        if (u < -0.35 || v < -0.35 || u + v > 1.35) continue;      // un peu de marge : on tient sur le bord
+        const h = A[1] + (B[1] - A[1]) * u + (C[1] - A[1]) * v, k = i * 8192 + j, e = this.tops.get(k);
+        if (e === undefined) this.tops.set(k, h);
+        else if (typeof e === 'number') { if (Math.abs(e - h) < 0.2) { if (h > e) this.tops.set(k, h); } else this.tops.set(k, [e, h]); }
+        else { let m = false; for (let q = 0; q < e.length; q++) if (Math.abs(e[q] - h) < 0.2) { if (h > e[q]) e[q] = h; m = true; break; } if (!m && e.length < 6) e.push(h); }
+      }
+    }
+  }
   chunk(x, z) {
     const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
     let c = this.chunks.get(k);
@@ -159,6 +185,7 @@ export class Builder {
     }
     if (tris) for (const t of tris) c.i.push(base + t);
     else for (let k = 1; k < P.length - 1; k++) c.i.push(base, base + k, base + k + 1);
+    if (!this.sansDalle) this.dalle(P, N, tris);
   }
   // a local frame at (x, z) whose front looks along angle a
   frame(x, z, a, y = 0) { return new Frame(this, x, z, a, y); }
@@ -241,19 +268,25 @@ class Frame {
   dir(nx, ny, nz) { return [this.r[0] * nx + this.f[0] * nz, ny, this.r[1] * nx + this.f[1] * nz]; }
   // box standing on y0: centre (cx, cz), size w (right) h (up) d (front)
   box(cx, y0, cz, w, h, d, col, mat = M.plain, o = {}) {
-    if (!o.noSolid && y0 < 1.3 && y0 + h > 0.45 && h > 0.35) { const p = this.pt(cx, 0, cz); this.b.solids.push([p[0], p[2], this.a, w / 2, d / 2, y0 + h]); }
+    // solids : [x, z, angle, half-width, half-depth, top, base]. Upper tiers, stair heads and rooftop blocks count too (a solid whose base is
+    // above head height never blocks someone on the ground) : you can land on a roof with the jetpack and stand on any tier of a building
+    if (!o.noSolid && y0 + h > 0.45 && h > 0.35 && (y0 < 1.3 || (h >= 0.5 && w >= 0.5 && d >= 0.5))) { const p = this.pt(cx, 0, cz); this.b.solids.push([p[0], p[2], this.a, w / 2, d / 2, y0 + h, y0]); }
     const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2, y1 = y0 + h, seed = o.seed === undefined ? 0.37 : o.seed;
     const front = o.front === undefined ? mat : o.front, sides = [
       [[x0, z1], [x1, z1], [0, 0, 1], w, front], [[x1, z0], [x0, z0], [0, 0, -1], w, mat],
       [[x1, z1], [x1, z0], [1, 0, 0], d, mat], [[x0, z0], [x0, z1], [-1, 0, 0], d, mat]];
     for (const [A, B, n, fw, m] of sides) this.b.face([this.pt(A[0], y0, A[1]), this.pt(B[0], y0, B[1]), this.pt(B[0], y1, B[1]), this.pt(A[0], y1, A[1])],
       this.dir(...n), col, m, [[0, 0], [fw, 0], [fw, h], [0, h]], o.uw || fw, h, seed);
-    if (o.top !== false) this.b.face([this.pt(x0, y1, z1), this.pt(x1, y1, z1), this.pt(x1, y1, z0), this.pt(x0, y1, z0)], [0, 1, 0], o.topCol || col, o.topMat === undefined ? (mat <= 3 && mat > 0 ? M.roof : mat) : o.topMat,
-      [[0, 0], [w, 0], [w, d], [0, d]], w, d, seed);
+    if (o.top !== false) {
+      this.b.sansDalle = true;      // le dessus d'une boîte est déjà un solide (voir plus haut)
+      this.b.face([this.pt(x0, y1, z1), this.pt(x1, y1, z1), this.pt(x1, y1, z0), this.pt(x0, y1, z0)], [0, 1, 0], o.topCol || col, o.topMat === undefined ? (mat <= 3 && mat > 0 ? M.roof : mat) : o.topMat,
+        [[0, 0], [w, 0], [w, d], [0, d]], w, d, seed);
+      this.b.sansDalle = false;
+    }
     if (o.bottom) this.b.face([this.pt(x0, y0, z0), this.pt(x1, y0, z0), this.pt(x1, y0, z1), this.pt(x0, y0, z1)], [0, -1, 0], col, mat, [[0, 0], [w, 0], [w, d], [0, d]], w, d, seed);
   }
   cyl(cx, y0, cz, r0, r1, h, col, mat = M.plain, segs = 12, cap = true) {
-    if (y0 < 1.3 && h > 0.6 && r0 >= 0.06) { const p = this.pt(cx, 0, cz); this.b.solids.push([p[0], p[2], null, r0, r0, y0 + h]); }
+    if (h > 0.6 && ((y0 < 1.3 && r0 >= 0.06) || r0 >= 0.4)) { const p = this.pt(cx, 0, cz); this.b.solids.push([p[0], p[2], null, r0, r0, y0 + h, y0]); }
     this.b.tube(this.pt(cx, y0, cz), this.pt(cx, y0 + h, cz), r0, r1, col, mat, segs, false, cap);
   }
   tube(p, q, r0, r1, col, mat = M.plain, segs = 6) { this.b.tube(this.pt(...p), this.pt(...q), r0, r1, col, mat, segs, true, true); }
@@ -484,18 +517,9 @@ function buildAcademie(B) {
   {
     const F = Rc.F, top = roof, P = F.pt(Rc.lx(441), top, -3.0);
     OEUF.heli = { x: P[0], z: P[2], y: P[1] };
-    const G = B.frame(P[0], P[2], 0.4), ROUGE = lin('#c4161c'), BLANC = lin('#ece9e0'), NOIR = lin('#1b1b1e');
+    // (l'hélicoptère lui-même n'est plus dessiné ici : c'est une vraie machine, voir helico.js et gunship.js, qui se pose sur cette plate-forme)
+    const G = B.frame(P[0], P[2], 0.4);
     G.cyl(0, P[1] - 0.02, 0, 2.7, 2.7, 0.06, lin('#2a2a30'), M.plain, 24); G.cyl(0, P[1] + 0.04, 0, 2.2, 2.2, 0.02, lin('#e0b020'), M.plain, 24);
-    const y0 = P[1] + 0.3;
-    G.ball(0, y0 + 0.95, 0, 0.95, 0.82, 1.55, ROUGE, M.plain, 14, 8);
-    G.ball(0, y0 + 0.82, 1.05, 0.78, 0.6, 0.85, lin('#7fb4d8'), M.glass, 12, 6);
-    G.ball(0, y0 + 1.5, -0.2, 0.5, 0.28, 0.8, BLANC, M.plain, 10, 5);
-    G.tube([0, y0 + 1.0, -1.2], [0, y0 + 1.25, -4.3], 0.28, 0.12, BLANC, M.plain, 8);
-    G.box(0, y0 + 1.05, -4.15, 0.07, 1.0, 0.6, ROUGE, M.plain, { noSolid: true });
-    G.tube([0.12, y0 + 1.55, -4.2], [0.13, y0 + 1.55, -4.2], 0.45, 0.45, NOIR, M.plain, 10);
-    for (const sx of [-0.7, 0.7]) { G.tube([sx, y0 + 0.05, -1.0], [sx, y0 + 0.05, 1.4], 0.05, 0.05, NOIR, M.metal, 5); for (const z of [-0.6, 0.9]) G.tube([sx * 0.8, y0 + 0.2, z], [sx, y0 + 0.05, z], 0.04, 0.04, NOIR, M.metal, 4); }
-    G.cyl(0, y0 + 1.7, 0, 0.1, 0.1, 0.55, NOIR, M.metal, 6);
-    G.box(0, y0 + 2.25, 0, 6.2, 0.06, 0.3, NOIR, M.plain, { noSolid: true }); G.box(0, y0 + 2.25, 0, 0.3, 0.06, 6.2, NOIR, M.plain, { noSolid: true });
     G.cyl(0, P[1], 0, 0.1, 0.1, 70, [1.0, 0.85, 0.3], M.lamp, 6);
     for (let k = 0; k < 9; k++) { const a = k * 2.4, r = 1.6 + (k % 3) * 0.7; G.box(Math.cos(a) * r, P[1] + 4 + k * 1.7, Math.sin(a) * r, 0.5, 0.5, 0.5, [1.0, 0.82, 0.25], M.lamp, { noSolid: true }); }
     // a steel ladder up the front of the block at its west end, from the pavement
@@ -1512,7 +1536,7 @@ export class Ville {
     buildStreets(B, rnd);
     for (const [k, r] of [['shivaji', 3.6], ['semi', 15]]) { const p = MAP.lm[k]; B.solids.push([p[0], p[1], null, r, r, 6]); }
     for (const [x, z, sp, sc] of MAP.trees) if (sp !== 4) B.solids.push([x, z, null, 0.28 * sc, 0.28 * sc, 4]);
-    this.solids = B.solids;
+    this.solids = B.solids; this.tops = B.tops;
     this.chunks = [];
     let tris = 0;
     for (const c of B.chunks.values()) {

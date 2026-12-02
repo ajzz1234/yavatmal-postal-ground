@@ -4,6 +4,7 @@ import { STRIP_VS, ROAD_FS, FOOT_FS, GROUND_VS, GROUND_FS, SKY_VS, SKY_FS } from
 import { Ville, NATRAJ } from './ville.js';
 import { Acteurs } from './acteurs.js';
 import { Rx100 } from './rx100.js';
+import { Helico } from './helico.js';
 import { Roam } from './roam.js';
 import { BOX_VS, BOX_FS, PALM_VS, PALM_FS, PEOPLE_VS, PEOPLE_FS, CARD_VS, CARD_FS, BIRD_VS, BIRD_FS } from './sh_objects.js';
 import { CAR_VS, CAR_FS, MONU_FS } from './sh_car.js';
@@ -571,7 +572,7 @@ if (Q.get('mesh') === '1') heroMesh.load(Q.get('glb') || 'car/coupe.glb').then((
 // >>> PIETONS passants en volume près de la caméra ; sans leurs fichiers (ou avec ?pietons=0), les silhouettes plates restent partout
 const pietons = new Pietons3d(gl);
 // YAVATMAL : le mode libre, ses personnages et la RX100
-const acteurs = new Acteurs(gl), rx100 = new Rx100(gl);
+const acteurs = new Acteurs(gl), rx100 = new Rx100(gl), helico = new Helico(gl);
 const roam = new Roam({ world, ville, acteurs, rx100, sound, canvas, keys, crash });
 // les véhicules de la circulation que l'on peut voler, et à quoi ils ressemblent une fois au volant
 roam.aspectDe = (c) => {
@@ -754,6 +755,7 @@ function drawWorld(principal) {
     pietons.draw(setCommon);
     if (scene) acteurs.draw(setCommon, scene.gens, world.origin);
     { const lm = scene ? scene.motos.concat(motosCasse) : motosCasse; if (lm.length) rx100.draw(setCommon, lm, world.origin); }
+    helico.draw(setCommon, roam.gun.liste(), world.origin);      // l'hélicoptère de l'académie Natraj : posé sur son toit, ou en vol avec ses roquettes
     // <<< PIETONS
     setCommon(P.people);
     P.people.set('uVolume', pietons.pret ? PORTEE : 0);       // PIETONS : les silhouettes proches laissent la place aux personnages en volume

@@ -207,8 +207,23 @@ body.libre #score, body.libre #fin, body.libre #cambtn, body.libre #crashbtn { d
 #roam-gros.on { opacity: 1; }
 #roam-gros b { font: 900 clamp(48px, 11vw, 120px)/1 var(--font); color: #ffd23d; text-shadow: 0 6px 30px rgba(0,0,0,.7); }
 #roam-gros span { font: 700 18px/1 var(--font); letter-spacing: .16em; color: #fff; }
+/* the Natraj gunship : crosshair, gauges, and (on touch) its own buttons */
+#heli-hud { display: none; position: fixed; inset: 0; z-index: 21; pointer-events: none; }
+body.heli #heli-hud { display: block; }
+#heli-mire { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 2px solid rgba(255, 233, 160, .9); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.4), inset 0 0 0 1px rgba(0,0,0,.3); transition: transform .06s, border-color .06s; }
+#heli-mire i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #ffe9a0; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+#heli-mire.tir { transform: scale(1.3); border-color: #ff5d3d; }
+#heli-hud .heli-barre { position: absolute; right: 14px; top: 78px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding: 10px 14px; border-radius: var(--r-l); background: var(--sc-top); box-shadow: var(--rim); font: 700 13px/1 var(--font); letter-spacing: .06em; color: var(--on-surf); white-space: nowrap; }
+#heli-hud .pv { display: flex; align-items: center; gap: 6px; } #heli-hud .pv .ms { font-size: 18px; }
+#heli-hud .pv i { display: block; width: 74px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.2); overflow: hidden; } #heli-hud .pv b { display: block; height: 100%; background: #7fe08a; }
+#heli-hud .pv.bas b { background: #ff5d5d; }
+#heli-btns { display: none; }
 #roam-manche { display: none; }
 @media (pointer: coarse) {
+  body.heli #roam-manche .btns { display: none; }
+  body.heli #heli-btns { position: fixed; right: 16px; bottom: 140px; z-index: 22; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #heli-btns button { width: 64px; height: 64px; border: 0; border-radius: 50%; background: var(--sc-top); color: #fff; font: 800 11px/1 var(--font); box-shadow: var(--rim); touch-action: none; }
+  #heli-btns button.on { background: var(--p); color: var(--on-p); }
   #roam-manche { display: block; }
   #roam-manche .stick { position: fixed; left: 168px; bottom: 28px; width: 112px; height: 112px; border-radius: 50%; background: rgba(255,255,255,.12); box-shadow: var(--rim); pointer-events: none; touch-action: none; display: grid; place-items: center; }
   #roam-manche .stick.actif { background: rgba(255,255,255,.22); }

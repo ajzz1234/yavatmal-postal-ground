@@ -2043,6 +2043,77 @@ export class Crash {
     }
   }
 
+  // >>> HELICOPTERE
+  // Une déflagration en un point quelconque du monde (la roquette de l'hélicoptère, sur un toit, un mur, un passant) : l'éclair, l'onde de choc, la boule de
+  // feu, les braises, les gravats, puis le souffle. Les voitures à moins de 5 m sautent à leur tour, celles de la zone prennent feu.
+  // (x, y, z) : le point dans le monde ; (s, d) : le même dans le repère de la route ; g : le sol juste dessous ; R : la portée ; k : la taille de la boule.
+  blast(x, y, z, s, d, g, R = 9, k = 1) {
+    const w = this.world, o = w.origin, cam = this.camRef, fr = () => this.fr();
+    this.stats.explosions++;
+    this.gNow = g;
+    const X = this._bX || (this._bX = { s: 0, d: 0 }); X.s = s; X.d = d;
+    // le souffle d'abord : épaves, voitures, passants, mobilier
+    this.souffle(X, R * 1.35);
+    // les voitures : tout près, elles explosent ; plus loin, elles prennent feu. Au plus six touchées, pour ne pas figer l'image.
+    let n = 0, boum = 0;
+    const sauter = (b, dist) => {
+      if (b.explose || n >= 6) return;
+      n++;
+      if (dist < 5.2 && boum < 3) { boum++; b.age = 0.3; this.explosion(b); }
+      else if (dist < R * 0.8 && !(b.feuDur > 0 || b.feuT > 0)) { b.age = 0.3; b.dm.front = Math.max(b.dm.front, 0.6); b.dm.any = true; b.feuZ = 1; b.feuT = 0.3 + fr() * 1.0; b.smoke = Math.max(b.smoke, 8); if (dist < R * 0.45) b.meche = 0.6 + fr() * 1.6; }
+    };
+    for (const b of this.bodies.slice()) { const dist = Math.hypot(b.s - s, b.d - d); if (dist < R * 0.8 && y - g < 6) sauter(b, dist); }
+    for (const c of w.traffic) { if (c.body || n >= 6) continue; const dist = Math.hypot(c.s - s, c.d - d); if (dist < R * 0.8 && y - g < 6) sauter(this.bodyOf(c), dist); }
+    for (const c of w.cross || []) { if (c.body || n >= 6) continue; const dist = Math.hypot(c.s - s, c.d - d); if (dist < R * 0.8 && y - g < 6) sauter(this.bodyOfCross(c), dist); }
+    for (const p of this.parked().slice()) {
+      if (n >= 6 || this.parkedGone.has(Math.round((p.s - 3.3) / 6.6))) continue;
+      const dist = Math.hypot(p.s - s, p.d - d); if (dist < R * 0.8 && y - g < 6) sauter(this.bodyOfParked(p), dist);
+    }
+    // la distance à l'écran règle le fracas et les secousses
+    const cd = cam && cam.pos ? Math.hypot(x - (cam.pos[0] + o.x), y - cam.pos[1], z - (cam.pos[2] + o.z)) : 30;
+    if (cd > 260) return;
+    const pres = clamp(1.25 - cd / 90, 0.2, 1);
+    const crx = cam && cam.r ? cam.r[0] : 1, crz = cam && cam.r ? cam.r[2] : 0, haut = y - g, sol = haut < 3.5;
+    // l'éclair, et sa lumière sur tout ce qui est autour
+    this.fx(6, 0, x, y + 0.4, z, 0, 0, 0, 0.05, 4.4 * k, 30, 24, 13, 1, fr() * 6.283);
+    this.lueur(x, y + 1.0, z, 30 * k, 60, 34, 12, 0.22);
+    // l'onde de choc ras du sol, et la poussière qu'elle chasse
+    if (sol) {
+      this.fx(7, 0, x, g + 0.04, z, 0, 0, 0, 0.42, 1.2, 0.60, 0.56, 0.50, 0.42, 0, 0, 58);
+      for (let i = 0; i < 10; i++) {
+        const an = (i + fr()) / 10 * 6.283, sp = 8 + fr() * 6, c = 0.50 + fr() * 0.1;
+        this.fum(2, 1, x + Math.cos(an) * 1.4, g + 0.3, z + Math.sin(an) * 1.4, Math.cos(an) * sp, 0.3 + fr() * 0.5, Math.sin(an) * sp, 1.0 + fr() * 0.6, 0.4 + fr() * 0.25, c * 1.05, c * 0.96, c * 0.84, 0.24, 2.2);
+      }
+    }
+    // la boule de feu : des volutes brûlantes jetées en tous sens, que leur chaleur fait monter
+    for (let i = 0; i < 15; i++) {
+      const an = fr() * 6.283, el = (sol ? 0.25 : -0.5) + fr() * 1.3, sp = (3.5 + fr() * 5) * k, dx = Math.cos(an) * Math.cos(el), dy = Math.sin(el), dz = Math.sin(an) * Math.cos(el), c = 0.028 + fr() * 0.03;
+      const j = this.fum(3, 3, x + dx * 0.8, y + dy * 0.6, z + dz * 0.8, dx * sp, dy * sp * 0.75 + 1.2, dz * sp, 2.5 + fr() * 1.5, (0.55 + fr() * 0.25) * k, c * 1.1, c, c * 0.92, 1.2, 0.30 + fr() * 0.2, 0.85 + fr() * 0.25);
+      if (j >= 0) this.P.vrot[j] = (dx * crx + dz * crz >= 0 ? -1 : 1) * (0.7 + fr() * 1.1);
+    }
+    // la gerbe d'étincelles, les braises qui retombent
+    for (let i = 0; i < 60; i++) {
+      const an = fr() * 6.283, el = fr() * 1.4, sp = 6 + fr() * 14;
+      this.etinc(x + Math.cos(an) * 0.6, y + 0.3, z + Math.sin(an) * 0.6, Math.cos(an) * Math.cos(el) * sp, Math.sin(el) * sp, Math.sin(an) * Math.cos(el) * sp);
+    }
+    for (let i = 0; i < 20; i++) {
+      const an = fr() * 6.283, sp = 2 + fr() * 7, hot = 0.6 + fr() * 0.4;
+      this.fx(0, 3, x + Math.cos(an), y + 0.6 + fr(), z + Math.sin(an), Math.cos(an) * sp, 4 + fr() * 7, Math.sin(an) * sp, 1.6 + fr() * 2.2, 0.012 + fr() * 0.014, 15 * hot, 5 * hot * hot, 0.7 * hot);
+    }
+    // les gravats : des éclats de crépi et de brique qui retombent en rebondissant (pas de tôle noircie : c'est le mur qui part)
+    for (let i = 0; i < 14; i++) {
+      const an = fr() * 6.283, sp = 3 + fr() * 8, gris = 0.24 + fr() * 0.18, brique = fr() < 0.4;
+      this.piece(0, s + Math.cos(an) * 0.8, d + Math.sin(an) * 0.8, y + 0.3 + fr() * 0.4, Math.cos(an) * sp, 4 + fr() * 8, Math.sin(an) * sp,
+        0.04 + fr() * 0.09, 0.03 + fr() * 0.06, 0.04 + fr() * 0.09, brique ? gris * 1.5 : gris * 1.1, brique ? gris * 0.55 : gris, brique ? gris * 0.42 : gris * 0.88, 0, 14 + fr() * 8);
+    }
+    this.glassBurst(x, y + 0.2, z, 0, 0, 40, 9);
+    // la brûlure sur le sol
+    if (sol) { const r = 2.6 + fr() * 0.8, an = fr() * 6.283; this.addSkid(x - Math.cos(an) * r, z - Math.sin(an) * r, x + Math.cos(an) * r, z + Math.sin(an) * r, r * 2, 0.85, 3); }
+    this.shakeReq = Math.max(this.shakeReq, 0.5 * pres);
+    this.noise('explosion', pres);
+  }
+  // <<< HELICOPTERE
+
   // Dessin de toutes les particules et des lueurs, en cinq groupes : opaques (verre, écailles, gouttes), lueurs portées sur le décor, ondes au sol,
   // fumées et flammes (triées de la plus lointaine à la plus proche, recouvrement borné), étincelles et éclairs.
   drawFx(setCommon, ox, oz) {
