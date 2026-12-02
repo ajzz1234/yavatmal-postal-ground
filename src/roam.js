@@ -291,7 +291,7 @@ export class Roam {
   horsJeu() { const a = this.j.action; return !!a && (a.type === 'chute' || a.type === 'releve'); }
   frapper(type) {
     const j = this.j;
-    if (this.mode !== 'pied' || this.horsJeu() || j.y > 0.05) return;
+    if (this.mode !== 'pied' || this.horsJeu() || j.y > (this.sup || 0) + 0.05) return;
     if (j.action && j.action.t < j.action.dur * 0.72) return;
     if (type === 'poing') j.bras ^= 1;
     j.action = { type, t: 0, dur: type === 'poing' ? 0.46 : 0.70, fait: false, v: Math.floor(Math.random() * 3) };
@@ -536,13 +536,15 @@ export class Roam {
     // les véhicules arrêtés sont des obstacles
     for (const [veh, rl, rw] of [[this.auto, 2.1, 0.95], [this.moto, 1.0, 0.35]]) this.ecarterDe(j, veh, rl, rw);
     j.phase += dt * (j.v > 3 ? 3.0 + j.v * 1.35 : 2.2 + j.v * 2.6);
-    if (j.y < 0.02 && j.v > 0.5 && !(j.action && j.action.type === 'chute')) {
+    // « au sol » se mesure par rapport à ce qui porte le pied (rue, toit, marche), pas à l'altitude absolue : sur un toit, on marche
+    const auSol = j.y <= sup + 0.06 || (j.y <= sup + 0.3 && j.vy <= 0.5 && !vole);
+    if (auSol && j.v > 0.5 && !(j.action && j.action.type === 'chute')) {
       j.pas = (j.pas || 0) + j.v * dt;
       const foulee = j.v > 3.2 ? 1.2 : 0.82;
       if (j.pas > foulee) { j.pas = 0; this.fx(Math.abs(proche(j.x, j.z, this.indice).d) < 9 ? 'pas' : 'pas_terre', { gain: j.v > 3.2 ? 0.42 : 0.26, rate: 0.9 + Math.random() * 0.2 }); }
     }
     const act = j.action;
-    j.anim = act ? { mode: act.type, t: clamp(act.t / act.dur, 0, 1), bras: j.bras, var: act.v } : j.y > 0.02 ? { mode: 'saut' } : j.v > 3.2 ? { mode: 'course', phase: j.phase } : j.v > 0.25 ? { mode: 'marche', phase: j.phase, allure: 1 } : this.pnj.some((n) => (n.etat === 'poursuit' || n.etat === 'frappe') && Math.hypot(n.x - j.x, n.z - j.z) < 3.5) ? { mode: 'garde' } : { mode: 'repos' };
+    j.anim = act ? { mode: act.type, t: clamp(act.t / act.dur, 0, 1), bras: j.bras, var: act.v } : !auSol ? { mode: 'saut' } : j.v > 3.2 ? { mode: 'course', phase: j.phase } : j.v > 0.25 ? { mode: 'marche', phase: j.phase, allure: 1 } : this.pnj.some((n) => (n.etat === 'poursuit' || n.etat === 'frappe') && Math.hypot(n.x - j.x, n.z - j.z) < 3.5) ? { mode: 'garde' } : { mode: 'repos' };
   }
   ecarterDe(o, v, demiL, demiW) {
     const c = Math.cos(v.th), s = Math.sin(v.th), dx = o.x - v.x, dz = o.z - v.z, u = dx * c - dz * s, w = dx * s + dz * c;
