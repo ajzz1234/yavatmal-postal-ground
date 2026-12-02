@@ -2003,6 +2003,7 @@ export class Crash {
   // ou arrêtées toutes proches, envoie valser les passants (registre burlesque : des pantins) et casse le mobilier léger.
   souffle(X, R) {
     const pb = this.pb, w = this.world;
+    if (this.fixes) { const a = this.toWorld(X.s, X.d, this._bf || (this._bf = {})); this.fixes.souffle(a.x, a.z, R); }      // les deux-roues garés du décor sont jetés à terre
     const pousse = (b) => {
       const ds = b.s - X.s, dd = b.d - X.d, l = Math.hypot(ds, dd);
       if (l > R || b === X) return;

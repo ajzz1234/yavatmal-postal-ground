@@ -139,6 +139,7 @@ export const EMPREINTES = [];      // footprints [x, z, w, d] of the hand-built 
 const SANS_POI = /^(r_|natraj[012]$|parking$|cotton$|swachh$|durga$|welcome)/;
 export const nomEnseigne = (key) => SIGNS[key];
 export const ECHELLES = [], FUSEES = [];      // échelles vers les toits { x, z, a, top } ; bornes de jetpack { x, z }      // where the NATRAJ MUSIC ACADEMY boards stand: { kind, s }
+export const MOTOS_STAT = [];      // les deux-roues garés du décor { x, y, z, th, couleur } : ils ne sont plus dessinés dans le décor mais par motosfixes.js, pour pouvoir tomber
 export class Builder {
   constructor() { this.chunks = new Map(); this.solids = []; this.tops = new Map(); this.sansDalle = false; }      // solids : [x, z, angle, demi-largeur, demi-profondeur, haut, base] ; angle null = rond de rayon demi-largeur
   // Les dessus où l'on peut se tenir debout (toits en pente, terrasses, auvents) : une grille de 1 m, la hauteur du dessus en chaque case.
@@ -572,7 +573,7 @@ function buildAcademie(B) {
     F.box(0, 5.0, R.front + 0.04, R.W - 1.0, 1.7, 0.06, lin('#5d7288'), M.glass, { noSolid: true });
     plein(R, 7.4);
     const bk = B.frame(0, 0, 0);
-    for (let k = 0; k < 4; k++) bike(bk, -(494.6 + k * 1.1), ZN + 1.6 + (k % 2) * 0.15, 1.57 + (k % 2) * 0.1, lin(['#161618', '#8c1c14', '#16306a', '#9aa0a4'][k]));
+    for (let k = 0; k < 4; k++) bike(bk, -(494.6 + k * 1.1), ZN - 1.3 - (k % 2) * 0.15, 0.05 + (k % 2) * 0.12, lin(['#161618', '#8c1c14', '#16306a', '#9aa0a4'][k]));
   }
   // ---- the great tree at the north-east corner of the road
   { const T = B.frame(-505.5, ZN + 0.9, 0); T.cyl(0, 0, 0, 0.55, 0.38, 5.2, lin('#5a4030'), M.plain, 8); T.ball(0, 7.2, 0, 6.4, 3.6, 6.4, lin('#3f6b2e'), M.leaf, 10, 6); T.ball(-3, 6.4, 1.2, 4, 2.6, 4, lin('#456f33'), M.leaf, 9, 5); }
@@ -614,7 +615,7 @@ function buildAcademie(B) {
     ['#6a3a6a', '#7a2a3a', '#6a3a6a'].forEach((c, i) => volet(R, 460.0 + i * 3.2, 2.9, 2.8, c)); board(R, 463.2, 3.1, 4.8, 'husain', 0.35);
     auvent(R, 463.4, 9.6, 3.0, '#8d969c', 0.9);
     const bk = B.frame(0, 0, 0);
-    for (const [e, dz, ya, c] of [[459.6, 1.6, 1.5, '#161618'], [462.0, 2.0, 1.7, '#8c1c14'], [466.0, 1.7, 1.4, '#9aa0a4']]) bike(bk, -e, ZS - 0.0 - dz + 0.8, ya, lin(c));
+    for (const [e, dz, ya, c] of [[459.6, 1.6, 1.5, '#161618'], [462.0, 2.0, 1.7, '#8c1c14'], [466.0, 1.7, 1.4, '#9aa0a4']]) bike(bk, -e, ZS + 0.8 + (dz - 1.6) * 0.5, ya, lin(c));
   }
   // ---- Shri Balaji Traders (pink shutters, tarpaulin awning, the blue kiosk) and the Shoe Street board
   {
@@ -844,7 +845,7 @@ function buildPremacha(B) {
   assis(1.9, 2.4, 6);
   // ---- scooters on the road edge, a neem, and the roof ladder on the left wall
   const bk = B.frame(0, 0, 0);
-  [[-5.4, 6.7, '#161618'], [-4.2, 6.4, '#8c1c14'], [-2.9, 6.8, '#16306a'], [-1.6, 6.5, '#9aa0a4']].forEach(([lx, lz, c], i) => { const p = F.pt(lx, 0, lz); bike(bk, p[0], p[2], a + Math.PI / 2 + 0.1 * i, lin(c)); });
+  [[-5.4, 6.7, '#161618'], [-4.2, 6.4, '#8c1c14'], [-2.9, 6.8, '#16306a'], [-1.6, 6.5, '#9aa0a4']].forEach(([lx, lz, c], i) => { const p = F.pt(lx, 0, lz); bike(bk, p[0], p[2], a + 0.1 * i, lin(c)); });
   F.cyl(10.5, 0, 8.5, 0.36, 0.26, 4.6, lin('#5a4030'), M.plain, 8); F.ball(10.5, 6.8, 8.5, 4.4, 2.8, 4.4, lin('#3f6b2e'), M.leaf, 10, 6);
   {
     const w0 = F.pt(-W / 2, 0, -D / 2), G = B.frame(w0[0], w0[2], a - Math.PI / 2);
@@ -873,21 +874,12 @@ function buildWalls(B) {
   }
 }
 
-// two-wheeler: wheels, tank, seat, bars (parked or ridden)
+// two-wheeler parked in the scenery. It is no longer baked into the town mesh: it is a real RX100 (rx100.js) kept by motosfixes.js, which
+// draws it on its stand and lets it topple, slide and take its neighbours down when something hits it.
 export function bike(F, x, z, yaw, col) {
-  const c = Math.cos(yaw), s = Math.sin(yaw), P = (f, h, side = 0) => [x + s * f + c * side, h, z + c * f - s * side];
-  for (const f of [0.62, -0.62]) {
-    F.tube(P(f, 0.30, -0.07), P(f, 0.30, 0.07), 0.30, 0.30, DARK, M.plain, 10);
-    F.tube(P(f, 0.30, -0.085), P(f, 0.30, 0.085), 0.12, 0.12, TIN, M.metal, 8);
-  }
-  F.tube(P(0.55, 0.62), P(-0.05, 0.50), 0.07, 0.10, col, M.metal);
-  F.tube(P(0.28, 0.66), P(-0.02, 0.72), 0.13, 0.15, col, M.metal);
-  F.tube(P(-0.02, 0.68), P(-0.62, 0.66), 0.12, 0.08, DARK);
-  F.tube(P(-0.5, 0.60), P(-0.82, 0.55), 0.10, 0.07, col, M.metal);
-  F.tube(P(0.62, 0.32), P(0.48, 0.98), 0.035, 0.035, TIN, M.metal);
-  F.tube(P(0.46, 0.98, -0.34), P(0.46, 0.98, 0.34), 0.025, 0.025, DARK);
-  F.tube(P(-0.12, 0.34), P(0.22, 0.38), 0.15, 0.13, IRON, M.metal);
-  F.ball(P(0.58, 0.90)[0], 0.90, P(0.58, 0.90)[2], 0.11, 0.11, 0.09, col, M.metal, 8, 4);
+  const p = F.pt(x, 0, z), r = col[0], g = col[1], b = col[2];
+  const couleur = Math.max(r, g, b) < 0.02 ? 'noir' : r > 0.15 && g < 0.1 ? 'rouge' : b > 2 * r && b > 0.06 ? 'bleu' : 'gris';
+  MOTOS_STAT.push({ x: p[0], y: Number.isFinite(p[1]) ? p[1] : 0, z: p[2], th: F.a + yaw, couleur });
 }
 
 // the red-and-cream state transport bus (MSRTC)

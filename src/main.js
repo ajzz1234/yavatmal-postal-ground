@@ -6,6 +6,7 @@ import { Acteurs } from './acteurs.js';
 import { Rx100 } from './rx100.js';
 import { Helico } from './helico.js';
 import { Roam } from './roam.js';
+import { MotosFixes } from './motosfixes.js';
 import { BOX_VS, BOX_FS, PALM_VS, PALM_FS, PEOPLE_VS, PEOPLE_FS, CARD_VS, CARD_FS, BIRD_VS, BIRD_FS } from './sh_objects.js';
 import { CAR_VS, CAR_FS, MONU_FS } from './sh_car.js';
 import { FS_VS, DOWN_FS, UP_FS, COMPOSITE_FS, FINAL_FS } from './sh_post.js';
@@ -573,7 +574,11 @@ if (Q.get('mesh') === '1') heroMesh.load(Q.get('glb') || 'car/coupe.glb').then((
 const pietons = new Pietons3d(gl);
 // YAVATMAL : le mode libre, ses personnages et la RX100
 const acteurs = new Acteurs(gl), rx100 = new Rx100(gl), helico = new Helico(gl);
-const roam = new Roam({ world, ville, acteurs, rx100, sound, canvas, keys, crash });
+// les deux-roues garés du décor : de vraies RX100 qui tombent, glissent et se renversent en dominos (motosfixes.js)
+const fixes = new MotosFixes();
+crash.fixes = fixes;      // le souffle des explosions les jette à terre
+fixes.ctx = { crash, son: (nom, gain) => { if (sound.pret) sound.play(nom, { gain }); }, etincelles: (x, y, z, vx, vz, s) => { for (let i = 0; i < 3; i++) crash.spark(x, y, z, vx, vz, s); } };
+const roam = new Roam({ world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes });
 // les véhicules de la circulation que l'on peut voler, et à quoi ils ressemblent une fois au volant
 roam.aspectDe = (c) => {
   const g = G(c);
@@ -754,7 +759,7 @@ function drawWorld(principal) {
     // >>> PIETONS
     pietons.draw(setCommon);
     if (scene) acteurs.draw(setCommon, scene.gens, world.origin);
-    { const lm = scene ? scene.motos.concat(motosCasse) : motosCasse; if (lm.length) rx100.draw(setCommon, lm, world.origin); }
+    { const fixe = fixes.liste(cam.pos[0] + world.origin.x, cam.pos[2] + world.origin.z, cam.f[0], cam.f[2]), lm = (scene ? scene.motos.concat(motosCasse) : motosCasse).concat(fixe); if (lm.length) rx100.draw(setCommon, lm, world.origin); }
     helico.draw(setCommon, roam.gun.liste(), world.origin);      // l'hélicoptère de l'académie Natraj : posé sur son toit, ou en vol avec ses roquettes
     // <<< PIETONS
     setCommon(P.people);
@@ -1121,6 +1126,13 @@ function majVisarjan(dt) {
     if (VIS.phase) { dispatchEvent(new CustomEvent('visarjan', { detail: { etat: 'fin' } })); sound.radioSuivant(); }
   }
 }
+// au volant sur la route (hors mode libre) : la voiture du joueur renverse aussi les deux-roues garés qu'elle touche
+const routeA = {}, routeO = { x: 0, z: 0 }, routeActeurs = [{ o: routeO, kind: 'auto', th: 0, v: 0, hl: 2.1, hw: 0.95, frein: (f) => { world.p.v *= f; } }];
+function stepFixesRoute(h) {
+  const p = world.p, a = world.road.at(p.s, routeA), A = routeActeurs[0];
+  routeO.x = a.x + Math.cos(a.th) * p.d; routeO.z = a.z - Math.sin(a.th) * p.d; A.th = a.th + p.yaw; A.v = p.v;
+  fixes.step(h, Math.abs(p.d) > 3.5 ? routeActeurs : []);      // au milieu de la chaussée, il n'y a rien à toucher
+}
 function tick(dt) {
   resize();
   // >>> CRASH ralenti : le temps du jeu ralentit, pas l'horloge
@@ -1131,7 +1143,7 @@ function tick(dt) {
   while (left > 1e-5) {
     const h = Math.min(left, 1 / 120);
     if (roam.actif) { world.stepLibre(h); roam.step(h); /* >>> LIBRE les épaves continuent de vivre */ crash.stepLibre(h); casse.stepLibre(h, time); /* <<< LIBRE */ }
-    else { world.step(h, input); /* >>> CRASH */ crash.step(h, input); /* <<< CRASH */ /* >>> CASSE */ casse.step(h, input, time); /* <<< CASSE */ }
+    else { world.step(h, input); /* >>> CRASH */ crash.step(h, input); /* <<< CRASH */ /* >>> CASSE */ casse.step(h, input, time); /* <<< CASSE */ stepFixesRoute(h); }
     left -= h;
   }
   time += dt;

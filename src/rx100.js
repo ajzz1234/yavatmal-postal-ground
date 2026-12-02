@@ -6,7 +6,7 @@ import { HEAD, COMMON } from './sh_common.js';
 import { Builder } from './ville.js';
 
 export const ASSISE = 0.86, RECUL = -0.24;      // où se place le bassin du pilote
-export const COULEURS = { rouge: [0.34, 0.006, 0.010], noir: [0.010, 0.010, 0.012], blanc: [0.74, 0.73, 0.70] };
+export const COULEURS = { rouge: [0.34, 0.006, 0.010], noir: [0.010, 0.010, 0.012], blanc: [0.74, 0.73, 0.70], bleu: [0.012, 0.040, 0.20], gris: [0.30, 0.31, 0.33] };
 const lin = (h) => [0, 2, 4].map(i => Math.pow(parseInt(h.slice(i + 1, i + 3), 16) / 255, 2.2));
 const NOIR = lin('#141416'), CAOUT = lin('#101011'), CHROME = lin('#cfd3d6'), ALU = lin('#8d9093'), FONTE = lin('#3b3d40'),
   OR = lin('#d8a62a'), BLANC = lin('#f1eee6'), ROUGE = lin('#c0121a'), AMBRE = [1.0, 0.45, 0.03], VERRE = [1.0, 0.92, 0.72];

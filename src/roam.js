@@ -110,8 +110,8 @@ const VOL = ['Ae bhau, gaadi maazi aahe! Thamb re!', 'Arre chhod re, EMI pan bha
 const SARC = ['Yavatmal me train kab banegi re?', 'Fight ke sapne na dekh Yavatmal me, bhau.', 'Budhicha chiwda khalla ka? Nahi? Mag jeevnaat kay kela?', 'Road nahi, Yavatmal cha khadda aahe ha, bawa!', 'Light gayi? Vidarbha me normal hai, bhau.', 'Nagpur 90 km, Mumbai door, Yavatmal wale yahin khush!', 'Goli vada pav khaaya, to dil maange more!', 'Cotton cha bhav padla, sagla mood padla re.', 'Natraj Music Academy mein gaana sikh, fight nahi!']
 
 export class Roam {
-  constructor({ world, ville, acteurs, rx100, sound, canvas, keys, crash }) {
-    Object.assign(this, { world, ville, acteurs, rx100, sound, canvas, keys, crash });
+  constructor({ world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes }) {
+    Object.assign(this, { world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes });
     this.actif = false; this.temps = 0; this.obst = null;
     this.j = null; this.moto = null; this.auto = null; this.pnj = []; this.mode = 'pied';
     this.cam = { yaw: 0, pitch: 0.20, dist: 4.4, libre: 0, pos: [0, 0, 0], f: [0, 0, 1] };
@@ -168,6 +168,7 @@ export class Roam {
     let s = this.recaler(q.s);
     p.s = s; p.d = 1.95; p.yaw = 0; p.v = 4; p.brake = 0; p.steer = 0;
     this.actif = false; w.libre = false; w.obstacles = null;
+    if (this.fixes) { this.fixes.ctx.gagner = null; this.fixes.ctx.chuter = null; this.fixes.ctx.obst = null; }
     w.builtS = -1e9; w.traffic = w.traffic.filter((c) => Math.abs(c.s - s) > 14 || c.d < 0);
     if (this.bruit) this.bruit.regler(false, 0, false, 0.1);
     this.hud.classList.remove('on'); this.gros.classList.remove('on');
@@ -469,6 +470,7 @@ export class Roam {
     this.cibleVol = this.mode === 'pied' && !this.message ? this.vehiculeProche() : null;
     this.sarc = (this.sarc === undefined ? 14 : this.sarc) - dt;
     if (this.sarc < 0) { this.sarc = 24 + Math.random() * 18; if (!this.message) this.dire(SARC); }
+    this.motosFixes(dt);
     this.circulation(dt);
     this.recherche = this.delit > 14 ? Math.max(0, this.recherche - dt * 0.12) : this.recherche;
     const j = this.j;
@@ -702,6 +704,18 @@ export class Roam {
       n.anim = n.etat === 'ko' ? { mode: 'chute', t: clamp(n.t / 0.55, 0, 1) } : n.etat === 'releve' ? { mode: 'releve', t: n.t } : n.etat === 'frappe' ? { mode: 'poing', t: clamp(n.t / 0.52, 0, 1), bras: n.bras } : n.etat === 'touche' ? { mode: 'touche', t: clamp(n.t / 0.34, 0, 1), bras: n.bras }
         : v > 3 ? { mode: 'course', phase: n.phase } : v > 0.2 ? { mode: 'marche', phase: n.phase, allure: n.type === 'dada' ? 1 : 0 } : n.etat === 'poursuit' ? { mode: 'garde' } : { mode: 'repos' };
     }
+  }
+
+  // Les deux-roues garés du décor (motosfixes.js) : le héros qui court, la RX100 et la Padmini les heurtent et les renversent.
+  motosFixes(dt) {
+    const F = this.fixes; if (!F) return;
+    const c = F.ctx, A = this._actFixes || (this._actFixes = []);
+    c.obst = this.obst; c.gagner = (n) => this.gagner(n); c.chuter = (f) => { if (this.mode === 'moto' && !this.moto.tombee) this.chuter(f); };
+    A.length = 0;
+    if (this.mode === 'pied') { const j = this.j; A.push({ o: j, kind: 'pied', th: j.th, v: j.v, hl: 0.3, hw: 0.3 }); }
+    else if (this.mode === 'moto') { const m = this.moto; A.push({ o: m, kind: 'moto', th: m.th, v: m.v, hl: 0.95, hw: 0.32, frein: (f) => { m.v *= f; } }); }
+    else if (this.mode === 'auto') { const m = this.auto; A.push({ o: m, kind: 'auto', th: m.th, v: m.v, hl: 2.1, hw: 0.95, frein: (f) => { m.v *= f; } }); }
+    F.step(dt, A);
   }
 
   // ---------- la circulation de la boucle ----------
