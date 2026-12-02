@@ -269,7 +269,7 @@ function minicarte() {
   for (const [h, k, f] of MAP.roads) { trace(f); g.strokeStyle = k < 2 ? '#cdbb9a' : '#97886f'; g.lineWidth = Math.max(1, h * 1.5 * K); g.stroke(); }
   const boucle = []; for (let i = 0; i < MAP.n; i += 2) boucle.push(MAP.route[i * 3], MAP.route[i * 3 + 1]);
   trace(boucle, true); g.strokeStyle = '#ffc93d'; g.lineWidth = 9 * K; g.stroke();
-  const noms = [['Samata Maidan', -4, 0], ['Collector Office', 240, 42], ['Shivtirth', 222, -352], ['ST Stand', 88, -575], ['City Police', -358, -452], ['State Bank Chowk', -75, 390], ['खाऊ गल्ली', -12, -90]];
+  const noms = [['Samata Maidan', -4, 0], ['Collector Office', 240, 42], ['Shivtirth', 222, -352], ['ST Stand', 88, -575], ['City Police', -358, -452], ['State Bank Chowk', -75, 390], ['खाऊ गल्ली', -12, -90], ['प्रेमाचा चहा', -49, -127]];
 
   const ctx = cv.getContext('2d'), a = {};
   let dernier = '', t0 = 0;

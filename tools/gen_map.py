@@ -459,6 +459,10 @@ def shop_fits(c):
     return all(route_dist(p, 13) >= 11.0 and road_clear(p, 0.2) for p in samples(c, 2.0))
 
 
+# Premacha Chaha at Tiranga Chowk: the old building, its footpath, the sunken yard and the neem (src/ville.js buildPremacha); reserved before the
+# shops are placed so no generated shop lands on it
+reserve(corners(-51.0, -127.5, 1.17, 20, 18))
+
 for key, e, n, w, d, floors in SHOPS:
     pin = P(e, n)
     near = []
@@ -515,6 +519,7 @@ reserve(corners(EGG[0], EGG[1], 0.0, 46, 62))
 
 # the Khau Galli food lane behind the Postal Ground steps (built by hand in src/ville.js)
 reserve(corners(-12.0, -89.5, 0.0, 80, 34))
+
 
 # institution blocks first (kind 2: government / hospital)
 for k, w, d, fl, col in (('collector', 74, 18, 3, 0), ('collector2', 46, 14, 2, 1), ('collector3', 40, 14, 2, 1),
@@ -807,7 +812,7 @@ data = {
     'field': flat(FIELD), 'ground': flat(GROUND_OUT),
     'walls': [[rnd(a[0]), rnd(a[1]), rnd(b[0]), rnd(b[1]), h, st] for a, b, h, st in walls],
     'buildings': [[rnd(x), rnd(z), rnd(a, 3), rnd(w), rnd(d), f, k, c, rnd(s, 3)] for x, z, a, w, d, f, k, c, s in buildings],
-    'trees': [[rnd(x), rnd(z), t, rnd(s, 2)] for x, z, t, s in trees if not (abs(x - EGG[0]) < 24 and abs(z - EGG[1]) < 32) and not (abs(x + 12.0) < 42 and abs(z + 89.5) < 18)],
+    'trees': [[rnd(x), rnd(z), t, rnd(s, 2)] for x, z, t, s in trees if not (abs(x - EGG[0]) < 24 and abs(z - EGG[1]) < 32) and not (abs(x + 12.0) < 42 and abs(z + 89.5) < 18) and not (math.hypot(x + 51.0, z + 127.5) < 15)],
     'shops': [[k, rnd(x), rnd(z), rnd(a, 3), w, d, f] for k, x, z, a, w, d, f in shops],
     'lm': {k: [rnd(v[0]), rnd(v[1]), rnd(v[2], 3)] for k, v in LM.items()},
     'bounds': [XMIN, XMAX, ZMIN, ZMAX],

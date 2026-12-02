@@ -97,7 +97,7 @@ Object.assign(SIGNS, {
   momog: ['MOMO G', 'Steamed · Fried · Tandoori', '#7b2d8e', '#ffffff'],
   chaat: ['CHAAT KHAZANA', 'चाट खजाना', '#e8731c', '#ffffff'],
   mh29: ['MH29 चहा', 'Postal Ground', '#2a7f3a', '#ffffff'],
-  premacha: ['प्रेमाचा चहा', 'Premacha Chaha', '#6b3a1a', '#ffd36b'],
+  premacha: ['प्रेमाचा चहा', 'Premacha Chaha · Tiranga Chowk', '#f6f1e6', '#b3231c'],      // the real fascia: white board, red lettering
   pizzapuz: ['PIZZA PUZZLE', 'Pizza · Burger · Sandwich', '#c4161c', '#ffe9a0'],
 });
 const SHOP_SIGNS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 'chaha', 'vada'];
@@ -512,14 +512,17 @@ export const GALLI = { x: -12, z: -89.5 };
 function buildKhauGalli(B) {
   const rnd = rng32(7711), CX = GALLI.x, ZA = -84, ZB = -95;
   const TIN2 = lin('#9aa0a4'), STEEL = lin('#c9ccd0'), PLAST = [lin('#e6b422'), lin('#2f5fa0'), lin('#c4161c'), lin('#2e8b57'), lin('#e9e5dc')];
-  // the paved forecourt
-  B.frame(CX, GALLI.z, 0).box(0, -0.03, 0, 76, 0.1, 24, lin('#8d8a84'), M.pavers, { noSolid: true });
+  // the paved forecourt: warm beige tiles under the sheds (Street View 360, Aug 2022)
+  B.frame(CX, GALLI.z, 0).box(0, -0.03, 0, 76, 0.1, 24, lin('#b4a487'), M.pavers, { noSolid: true });
   const stall = (x, z, face, key, wall, w = 4.6, chai = false) => {
-    const F = B.frame(x, z, face > 0 ? Math.PI : 0), D = 2.6, ET = 1.3;
+    // the stalls stand on a stone plinth, a few wide steps above the tiled aisle (the Rio Foods 360 photo): two treads, 0.17 m each
+    const rot = face > 0 ? Math.PI : 0, LIFT = 0.34, F0 = B.frame(x, z, rot), F = B.frame(x, z, rot, LIFT), D = 2.6, ET = 1.3;
+    const blk = (cx, cz, bw, bd, top) => { F0.box(cx, 0, cz, bw, top, bd, lin('#a9a59c'), M.stone, { noSolid: true }); const p = F0.pt(cx, 0, cz); B.solids.push([p[0], p[2], F0.a, bw / 2, bd / 2, top]); };
+    blk(0, 0.58, w + 1.0, 3.7, LIFT); blk(0, 2.65, w + 1.0, 0.4, LIFT / 2);
     F.box(0, 0, 0, w, 2.5, D, wall, M.house, { front: M.shop, topMat: M.roof, topCol: CONC });
     F.box(0, 0, ET + 0.25, w - 0.5, 0.95, 0.65, lin('#cfc8b8'), M.plain);                                  // the counter
     F.box(0, 2.55, ET + 1.0, w + 0.8, 0.09, 2.7, TIN2, M.tin, { noSolid: true });                           // the tin canopy over the seats
-    for (const sx of [-w / 2 - 0.25, w / 2 + 0.25]) F.cyl(sx, 0, ET + 2.2, 0.05, 0.05, 2.55, IRON, M.metal, 5);
+    for (const sx of [-w / 2 - 0.25, w / 2 + 0.25]) F.cyl(sx, -LIFT, ET + 2.2, 0.05, 0.05, 2.55 + LIFT, IRON, M.metal, 5);
     F.sign(0, 2.0, ET + 2.4, w + 0.2, (w + 0.2) * SH / SW, key);
     for (let k = -1; k <= 1; k++) F.ball(k * (w / 3), 2.35, ET + 1.6, 0.09, 0.12, 0.09, [1.0, 0.86, 0.5], M.lamp, 6, 4);   // bare bulbs
     // a steel stove, pans and glasses on the counter
@@ -533,7 +536,8 @@ function buildKhauGalli(B) {
   };
   const MUR = [lin('#d9d2c2'), lin('#c9bba0'), lin('#b8c4cc'), lin('#d9c8a0'), lin('#c6b0a0')];
   // row A (north, faces south) and row B (south, faces north)
-  [['wahmomos', 9], ['rolls', 3], ['mh29', -4, true], ['premacha', -11, true], ['chaat', -19], ['pizzapuz', -27]].forEach(([k, x, chai], i) => stall(x, ZA, 1, k, MUR[i % MUR.length], 4.6, !!chai));
+  // (Premacha Chaha is NOT in the lane: Google Maps and Street View put it across the road at Tiranga Chowk, see buildPremacha)
+  [['wahmomos', 9], ['rolls', 3], ['mh29', -4, true], ['chaat', -19], ['pizzapuz', -27]].forEach(([k, x, chai], i) => stall(x, ZA, 1, k, MUR[i % MUR.length], 4.6, !!chai));
   [['riofoods', 9], ['momog', 3]].forEach(([k, x], i) => stall(x, ZB, -1, k, MUR[(i + 2) % MUR.length]));
   // carts along row B: fruit (papaya, mango), a paan kiosk, a tea cart
   const chariot = (x, couleur, fruit) => {
@@ -547,6 +551,14 @@ function buildKhauGalli(B) {
   chariot(-5, lin('#6a4a22'), [lin('#e8b820'), lin('#e08a10'), lin('#c4161c')]);
   chariot(-12, lin('#2a7f3a'), [lin('#e8b820'), lin('#7ab030')]);
   chariot(-19, lin('#c4161c'), null);
+  {      // a snack cart under a red-and-white umbrella at the far end of the aisle (Rio Foods 360 photo)
+    const F = B.frame(-28, GALLI.z - 1.7, 0.3);
+    F.box(0, 0.5, 0, 1.6, 0.8, 0.9, lin('#c9ccd0'), M.metal);
+    for (const s of [-0.6, 0.6]) F.cyl(s, 0, 0.5, 0.26, 0.26, 0.06, lin('#2a2a2a'), M.metal, 10);
+    F.cyl(0, 1.3, 0, 0.03, 0.03, 1.15, IRON, M.metal, 5);
+    F.cyl(0, 2.05, 0, 1.45, 0.08, 0.45, lin('#c4161c'), M.cloth, 12);
+    F.cyl(0, 1.86, 0, 1.5, 1.45, 0.2, lin('#f1ede2'), M.cloth, 12);
+  }
   // the tables and chairs in the aisle, with people eating and drinking chai
   const couleursGens = ['#c4161c', '#2f5fa0', '#e6e0d0', '#2a2a30', '#6a3a6a', '#e8a31c', '#2e8b57', '#8c5a30'].map(lin);
   let n = 0;
@@ -585,6 +597,106 @@ function buildKhauGalli(B) {
   // scooters parked at the edge of the forecourt, towards the road
   const bk = B.frame(0, 0, 0);
   for (let k = 0; k < 9; k++) bike(bk, 12 - k * 5.6, -100.5, 1.6 + 0.2 * (k % 3), lin(['#161618', '#8c1c14', '#16306a', '#9aa0a4'][k % 4]));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// PREMACHA CHAHA (प्रेमाचा चहा), Tiranga Chowk. Google Maps pins it on the east side of the chowk, across the road from the Postal Ground
+// (20.39318 N, 78.12933 E; the photo spots put the yard a few metres further east). Street View (Nov 2025) and the shop's own photos:
+// an open-air tea stall under a long white fascia (Marathi title in red, a yellow end panel with a teacup and a teapot) at the foot of an
+// old four-storey building with stained cream plaster, lattice balconies and a roller-shutter shop beside it. The stall sits in a yard
+// sunk BELOW the footpath: you climb the footpath steps from the road, then go down a couple of steps into a paved yard with a low
+// white parapet on the road side, black metal benches, a black wall painted with a blue kettle, a steel counter on an orange brick wall.
+// Local frame: the building front is the plane z = 0 and looks at the road (+z); x runs along the front. Nothing may go below y = 0 in the
+// engine, so the yard stays at road level and the footpath (and the stair up to the first floor) is the raised part.
+export const PREMACHA = { x: -49, z: -124.5, a: 1.17 };
+function buildPremacha(B) {
+  const { x, z, a } = PREMACHA, F = B.frame(x, z, a), rnd = rng32(4321);
+  const WALL = lin('#d6cab0'), STEEL = lin('#c9ccd0'), WHITE2 = lin('#f3efe6'), PAVE = lin('#a3958b'), BLACK = lin('#17171a'), STONEC = lin('#b4ada1'), BLUE = lin('#1d5fbd'), SLAB = lin('#cdc2a8');
+  const W = 14, D = 11, H = 14.1, ZP = 4.66, FOOT = 0.54;
+  const block = (cx, cz, w, d, top, col, mat = M.stone) => { F.box(cx, 0, cz, w, top, d, col, mat, { noSolid: true }); const p = F.pt(cx, 0, cz); B.solids.push([p[0], p[2], F.a, w / 2, d / 2, top]); };
+  const peau = [lin('#8a5a3c'), lin('#a06a48'), lin('#7a4a30')], chemises = ['#c4161c', '#2f5fa0', '#e6e0d0', '#2a2a30', '#6a3a6a', '#e8a31c', '#2e8b57', '#8c5a30'].map(lin);
+  const debout = (cx, cz, k) => {
+    for (const s of [-0.12, 0.12]) F.box(cx + s, 0, cz, 0.16, 0.85, 0.2, lin('#2a3a5a'), M.plain, { noSolid: true });
+    F.box(cx, 0.85, cz, 0.46, 0.62, 0.26, chemises[k % 8], M.plain, { noSolid: true }); F.ball(cx, 1.62, cz, 0.12, 0.14, 0.12, peau[k % 3], M.plain, 6, 4);
+  };
+  const assis = (cx, cz, k) => {
+    F.box(cx, 0.46, cz, 0.38, 0.58, 0.24, chemises[k % 8], M.plain, { noSolid: true }); F.ball(cx, 1.2, cz, 0.12, 0.14, 0.12, peau[k % 3], M.plain, 6, 4);
+    F.box(cx, 0.44, cz + 0.2, 0.3, 0.14, 0.34, lin('#2a3a5a'), M.plain, { noSolid: true });
+  };
+  // ---- the old building: four floors of stained plaster, a parapet, tanks on the roof, chajja slabs, lattice and grilled balconies
+  F.box(0, 0, -D / 2, W, H, D, WALL, M.house, { topMat: M.roof, topCol: CONC, seed: 0.62 });
+  for (const [px, pz, w, d] of [[0, -0.1, W, 0.2], [-W / 2 + 0.1, -D / 2, 0.2, D], [W / 2 - 0.1, -D / 2, 0.2, D], [0, -D + 0.1, W, 0.2]]) F.box(px, H, pz, w, 0.9, d, lin('#cfc4aa'), M.plain, { noSolid: true });
+  F.box(-3, H, -7, 2.8, 2.6, 2.8, WALL, M.plain, { topMat: M.roof, topCol: CONC, noSolid: true });
+  for (const tx of [2.2, 4.6]) { F.cyl(tx, H, -6, 0.6, 0.6, 1.3, BLACK, M.metal, 8); F.ball(tx, H + 1.3, -6, 0.6, 0.22, 0.6, BLACK, M.metal, 8, 2, 0); }
+  for (let f = 1; f < 4; f++) F.box(0, f * 3.4 - 0.14, 0.5, W - 0.1, 0.16, 1.0, SLAB, M.plain, { bottom: true, noSolid: true });
+  F.box(1.6, 3.55, 1.05, 9.6, 1.25, 0.06, lin('#6a4a2c'), M.rail, { top: false, noSolid: true });                 // the brown lattice balcony of the first floor
+  for (const f of [2, 3]) {
+    F.box(2.2, f * 3.4 - 0.1, 0.62, 8.4, 0.14, 1.2, SLAB, M.plain, { bottom: true, noSolid: true });
+    F.box(2.2, f * 3.4 + 0.04, 1.2, 8.4, 1.0, 0.04, IRON, M.rail, { top: false, noSolid: true });
+    F.box(-4.6, f * 3.4 + 0.8, 0.45, 0.9, 0.6, 0.5, lin('#e4e1da'), M.plain, { noSolid: true });                       // an air conditioner
+  }
+  // the roller-shutter shop to the left of the stall (grey shutter under a blue board)
+  F.box(-3.4, 0, 0.06, 5.0, 3.0, 0.12, lin('#7d8287'), M.metal, { noSolid: true });
+  F.box(-3.4, 3.0, 0.08, 5.4, 0.5, 0.1, lin('#1f4d9c'), M.plain, { noSolid: true }); F.sign(-3.4, 3.0, 0.14, 5.2, 5.2 * SH / SW, 's9');
+  // ---- the footpath platform in front of the old building, with two steps up from the road
+  block(-3.9, ZP / 2, 8.2, ZP, FOOT, STONEC, M.pavers);
+  block(-4.2, ZP + 0.18, 4.0, 0.36, 0.36, STONEC); block(-4.2, ZP + 0.54, 4.0, 0.36, 0.18, STONEC);
+  F.box(-3.9, FOOT - 0.01, ZP - 0.1, 8.2, 0.04, 0.2, lin('#e0b020'), M.kerb, { noSolid: true });                       // yellow-and-black kerb edge
+  // the outside stair (orange rail) to the first floor, climbed from the footpath
+  for (let k = 0; k < 11; k++) block(-7.2, 4.15 - 0.3 * k, 1.4, 0.3, FOOT + 0.255 * (k + 1), lin('#b9b1a2'));
+  block(-7.2, 0.45, 1.4, 1.1, 3.6, lin('#b9b1a2'));
+  F.box(-7.2, 3.6, 0.07, 1.0, 2.1, 0.1, lin('#3a2a1e'), M.plain, { noSolid: true });
+  for (const sx of [-7.85, -6.55]) F.tube([sx, FOOT + 0.95, 4.35], [sx, 3.6 + 0.95, 0.9], 0.03, 0.03, lin('#e8731c'), M.metal, 5);
+  // ---- the sunken yard: pavers at road level, two steps down from the footpath, a white parapet along the road
+  F.box(4.0, -0.03, ZP / 2, 7.6, 0.08, ZP, PAVE, M.pavers, { noSolid: true });
+  block(0.38, 1.65, 0.36, 1.9, 0.36, STONEC); block(0.74, 1.65, 0.36, 1.9, 0.18, STONEC);
+  F.box(0.12, FOOT, 0.35, 0.06, 0.9, 0.7, IRON, M.rail, { top: false }); F.box(0.12, FOOT, 3.63, 0.06, 0.9, 2.06, IRON, M.rail, { top: false });
+  block(4.0, ZP - 0.12, 7.6, 0.28, 1.0, WHITE2, M.plain);
+  F.box(4.0, 1.0, ZP - 0.12, 7.9, 0.1, 0.4, BLACK, M.plain, { noSolid: true });
+  block(7.95, ZP / 2, 0.3, ZP, 3.0, BLACK, M.plain);
+  F.ball(7.72, 1.45, 2.3, 0.07, 0.5, 0.62, BLUE, M.plain, 10, 6); F.ball(7.72, 2.0, 2.3, 0.05, 0.14, 0.24, BLUE, M.plain, 8, 4);      // the blue kettle painted on the black wall
+  F.tube([7.7, 1.5, 1.72], [7.7, 2.05, 1.25], 0.05, 0.035, BLUE, M.plain, 5); F.tube([7.7, 1.85, 2.88], [7.7, 1.3, 3.1], 0.04, 0.04, BLUE, M.plain, 5);
+  // ---- the slab canopy, the long fascia with its sign, the yellow end panel, and the NATRAJ hoarding above it
+  F.box(4.0, 3.25, 1.6, 7.8, 0.3, 3.2, lin('#cfcac0'), M.plain, { bottom: true, noSolid: true });
+  for (const px of [0.35, 7.65]) block(px, 3.05, 0.34, 0.34, 3.25, lin('#e8e3d8'), M.plain);
+  F.box(4.0, 2.5, 3.2, 7.8, 1.25, 0.18, WHITE2, M.plain, { noSolid: true });
+  F.sign(3.0, 2.56, 3.3, 5.5, 5.5 * SH / SW, 'premacha');
+  F.box(6.88, 2.5, 3.3, 1.9, 1.25, 0.1, lin('#f2c230'), M.plain, { noSolid: true });
+  F.ball(6.6, 3.0, 3.38, 0.4, 0.34, 0.05, WHITE2, M.plain, 10, 6); F.ball(6.6, 3.1, 3.4, 0.29, 0.2, 0.05, lin('#b8742c'), M.plain, 10, 6);
+  F.ball(7.38, 3.0, 3.38, 0.22, 0.26, 0.05, lin('#e8731c'), M.plain, 8, 5);
+  F.box(4.0, 3.55, 3.1, 7.8, 1.6, 0.14, lin('#2a0a12'), M.plain, { noSolid: true }); F.sign(4.0, 3.68, 3.19, 7.4, 7.4 * SH / SW, 'natraj1');
+  for (const px of [0.6, 7.4]) F.box(px, 3.55, 2.95, 0.1, 1.5, 0.1, IRON, M.metal, { noSolid: true });
+  // ---- inside: an orange brick wall with notes pinned on it, shelves of jars, the steel counter, stove, kettles and glasses
+  F.box(4.0, 0.1, 0.07, 7.4, 2.9, 0.12, lin('#a9532a'), M.plain, { noSolid: true });
+  for (let k = 0; k < 11; k++) F.box(0.9 + rnd() * 6.2, 1.2 + rnd() * 1.4, 0.15, 0.3, 0.4, 0.02, WHITE2, M.plain, { noSolid: true });
+  F.box(4.0, 1.55, 0.3, 5.0, 0.05, 0.4, lin('#6a4a2c'), M.plain, { noSolid: true });
+  for (let k = 0; k < 9; k++) F.cyl(1.7 + k * 0.55, 1.6, 0.3, 0.13, 0.13, 0.28, [lin('#e8b030'), lin('#c4361c'), lin('#2f8f4f')][k % 3], M.plain, 7);
+  F.box(4.2, 0, 1.15, 5.2, 0.95, 0.8, STEEL, M.metal);
+  F.box(4.2, 0.95, 1.15, 5.3, 0.05, 0.9, lin('#8d9196'), M.metal, { noSolid: true });
+  F.cyl(2.7, 1.0, 1.15, 0.34, 0.3, 0.3, lin('#3a3a3a'), M.metal, 10);
+  for (const k of [0, 1]) { const kx = 2.5 + k * 0.7; F.ball(kx, 1.55, 1.15, 0.28, 0.24, 0.28, STEEL, M.metal, 8, 5); F.tube([kx + 0.22, 1.58, 1.15], [kx + 0.5, 1.82, 1.15], 0.05, 0.035, STEEL, M.metal, 5); }
+  for (let k = 0; k < 9; k++) F.cyl(4.2 + k * 0.2, 1.0, 1.4, 0.045, 0.04, 0.11, lin('#efe7d6'), M.plain, 6);
+  for (const bx of [1.6, 4.0, 6.4]) F.ball(bx, 3.0, 2.2, 0.09, 0.12, 0.09, [1.0, 0.86, 0.5], M.lamp, 6, 4);       // bare bulbs under the slab
+  debout(3.4, 0.55, 3);
+  // ---- black metal benches, plastic stools and the people having chai in the yard
+  for (const [bx, bz, len] of [[3.6, 2.75, 1.9], [6.3, 3.35, 1.5]]) {
+    F.box(bx, 0.4, bz, len, 0.05, 0.4, BLACK, M.metal, { noSolid: true });
+    for (const s of [-1, 1]) F.box(bx + s * (len / 2 - 0.12), 0, bz, 0.05, 0.4, 0.38, BLACK, M.metal, { noSolid: true });
+  }
+  assis(3.1, 2.62, 0); assis(4.0, 2.62, 5); assis(6.1, 3.22, 2);
+  for (const [sx, sz, c] of [[1.9, 2.4, '#2f5fa0'], [2.2, 3.1, '#c4161c']]) F.cyl(sx, 0, sz, 0.2, 0.18, 0.42, lin(c), M.plain, 8);
+  assis(1.9, 2.4, 6);
+  // ---- scooters on the road edge, a neem, and the roof ladder on the left wall
+  const bk = B.frame(0, 0, 0);
+  [[-5.4, 6.7, '#161618'], [-4.2, 6.4, '#8c1c14'], [-2.9, 6.8, '#16306a'], [-1.6, 6.5, '#9aa0a4']].forEach(([lx, lz, c], i) => { const p = F.pt(lx, 0, lz); bike(bk, p[0], p[2], a + Math.PI / 2 + 0.1 * i, lin(c)); });
+  F.cyl(10.5, 0, 8.5, 0.36, 0.26, 4.6, lin('#5a4030'), M.plain, 8); F.ball(10.5, 6.8, 8.5, 4.4, 2.8, 4.4, lin('#3f6b2e'), M.leaf, 10, 6);
+  {
+    const w0 = F.pt(-W / 2, 0, -D / 2), G = B.frame(w0[0], w0[2], a - Math.PI / 2);
+    for (const s of [-0.28, 0.28]) G.box(s, 0, 0.3, 0.05, H + 1.0, 0.05, IRON, M.metal, { noSolid: true });
+    for (let y = 0.35; y < H + 0.9; y += 0.42) G.box(0, y, 0.3, 0.56, 0.04, 0.05, IRON, M.metal, { noSolid: true });
+    G.box(0, H + 0.9, 0.3, 0.7, 0.06, 0.06, lin('#e0b020'), M.metal, { noSolid: true });
+    const p = G.pt(0, 0, 0.75); ECHELLES.push({ x: p[0], z: p[2], a: G.a, top: H });
+  }
 }
 
 function buildWalls(B) {
@@ -1259,7 +1371,7 @@ export class Ville {
   buildStatic() {
     const gl = this.gl, B = new Builder(), rnd = rng32(29);
     buildGround(B);
-    buildHouses(B); buildEchelles(B); buildAcademie(B); buildKhauGalli(B);
+    buildHouses(B); buildEchelles(B); buildAcademie(B); buildKhauGalli(B); buildPremacha(B);
     buildWalls(B);
     buildMaidan(B, rnd);
     buildWest(B, rnd);

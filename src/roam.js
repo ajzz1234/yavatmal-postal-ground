@@ -5,7 +5,7 @@
 import { MAP } from './mapdata.js';
 import { genre, LONGUEUR } from './world.js';
 import { ASSISE, RECUL, BruitRx, MoteurRx } from './rx100.js';
-import { ECHELLES, FUSEES } from './ville.js';
+import { ECHELLES, FUSEES, PREMACHA } from './ville.js';
 import { OEUF } from './oeuf.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -91,6 +91,8 @@ function proche(x, z, indice = -1) {
   return { i: bi, s: bi * DS + dx * Math.sin(th) + dz * Math.cos(th), d: dx * Math.cos(th) - dz * Math.sin(th), th };
 }
 const hauteurSol = (world, p) => (Math.abs(p.d) < 10.92 ? world.sol(p.s, p.d) : 0);
+// le terre-plein s'interrompt aux carrefours : on ne le franchit « avec un choc » qu'entre deux carrefours
+const loinDeCarrefour = (s) => MAP.junctions.every((j) => Math.abs(((s - j[0] + L / 2 + L) % L) - L / 2) > 16);
 
 const DEFIS = ['Kay re bhau, kay bagtos? Phodto tuyi!', 'Fight ke sapne na dekh Yavatmal me, bhau!', 'Lay shaana zhalaas ka re?', 'Ae, Postal Ground cha hero banto kay?', 'Aaya re aaya, Vidarbha cha dada aaya!'];
 const VOLEES = ['Aai ga! Bhau ne kaam laga diya!', 'Wachva re wachva!', 'Abe saale, kapus cha bhav pan itka nahi padla!', 'Maar diya re, Yavatmal me!'];
@@ -428,6 +430,7 @@ export class Roam {
       return;
     }
     this.jetCool = (this.jetCool || 0) - dt;
+    if (!this.vuPremacha && Math.hypot(PREMACHA.x - j.x, PREMACHA.z - j.z) < 24) { this.vuPremacha = true; this.dire(['Premacha Chaha! Footpath varun payrya utar, bhau, khali yard madhe kadak chaha pi!']); }
     if (!this.vuOeuf && Math.hypot(OEUF.x - j.x, OEUF.z - j.z) < 60) { this.vuOeuf = true; this.dire(['Natraj Music Academy, Tanga Chowk Road: Yavatmal ka chhupa hua kona! Chhat pe kuch hai...']); }
     if ((!this.jet || this.jet.t < 40) && this.jetCool <= 0) for (const f of FUSEES) if (Math.hypot(f.x - j.x, f.z - j.z) < 1.7 && j.y < 1.0) { this.jet = { t: 120 }; this.dire(['Jetpack mil gaya, full tank! Espace dabake ud, poora Yavatmal upar se dekh!']); this.fx('demarrage', { gain: 0.7 }); break; }
     if (a) {
@@ -522,6 +525,16 @@ export class Roam {
     } else if (frappe > 0.05) v.v *= Math.exp(-dt * 2.5);
     if (this.mode === 'pied') return;
     this.ecarterDe(v, moto ? this.auto : this.moto, moto ? 2.2 : 0.7, moto ? 1.0 : 0.3);
+    // le terre-plein central se franchit (jamais bloqué), mais ça secoue : un choc sec, la vitesse tombe un peu, la caméra tressaute
+    {
+      const q = proche(v.x, v.z, this.indice), cote = q.d > 0 ? 1 : -1;
+      if (v.cotePP !== undefined && cote !== v.cotePP && Math.abs(q.d) < 2.6 && av > 1.5 && loinDeCarrefour(q.s)) {
+        v.v *= moto ? 0.88 : 0.84;
+        this.bosse = Math.min(1, 0.45 + av * 0.035);
+        if (this.sound && this.sound.pret) this.sound.play(av > 14 ? 'choc_moyen_1' : 'choc_leger_1', { gain: clamp(0.35 + av * 0.025, 0.35, 0.8) });
+      }
+      v.cotePP = cote;
+    }
     // la moto est suivie par la caméra, le pilote assis dessus
     Object.assign(this.j, { x: v.x, z: v.z, th: v.th, v: Math.abs(v.v) });
     this.j.anim = { mode: 'moto', allure: clamp((av - 8) / 16, 0, 1) };
@@ -645,9 +658,18 @@ export class Roam {
   // ---------- ce que le rendu demande ----------
   camera(dt) {
     const c = this.cam, v = this.mode === 'moto' ? this.moto : this.mode === 'auto' ? this.auto : this.j;
-    // en véhicule, la caméra se replace derrière ; à pied, doucement quand on avance
-    if (c.libre <= 0 && this.mode !== 'pied' && Math.abs(v.v) > 0.8) c.yaw = vers(c.yaw, v.th + (v.v < -2 ? Math.PI : 0), 1 - Math.exp(-dt * 3.2));
-    else if (c.libre <= 0 && this.mode === 'pied' && v.v > 0.6 && Math.abs(ecartAngle(v.th - c.yaw)) < 2.2) c.yaw = vers(c.yaw, v.th, 1 - Math.exp(-dt * 0.9));
+    // dès qu'on monte dans un véhicule, la caméra pivote d'elle-même derrière lui, même à l'arrêt, et le suit jusqu'à ce qu'on en descende
+    if (this.mode !== this.modeCam) {
+      this.modeCam = this.mode;
+      if (this.mode !== 'pied') { this.centrer = 1.5; c.libre = 0; }
+    }
+    this.centrer = Math.max(0, (this.centrer || 0) - dt);
+    if (this.mode !== 'pied') {
+      if (c.libre <= 0 || this.centrer > 0) {
+        c.yaw = vers(c.yaw, v.th + (v.v < -2 ? Math.PI : 0), 1 - Math.exp(-dt * (this.centrer > 0 ? 7 : 3.6)));
+        c.pitch = lerp(c.pitch, this.mode === 'auto' ? 0.17 : 0.2, 1 - Math.exp(-dt * (this.centrer > 0 ? 5 : 1.4)));
+      }
+    } else if (c.libre <= 0 && v.v > 0.6 && Math.abs(ecartAngle(v.th - c.yaw)) < 2.2) c.yaw = vers(c.yaw, v.th, 1 - Math.exp(-dt * 0.9));
     const sol = hauteurSol(this.world, this.ou || proche(v.x, v.z)), y = sol + (this.j.y || 0) * 0.6;
     this.solY = lerp(this.solY === undefined ? sol : this.solY, sol, 1 - Math.exp(-dt * 14));
     const D = (this.mode === 'auto' ? 7.2 : this.mode === 'moto' ? 4.9 : 4.2) * this.zoom, cible = [v.x, y + (this.mode === 'pied' ? 1.45 : this.mode === 'moto' ? 1.35 : 1.45), v.z];
@@ -659,7 +681,9 @@ export class Roam {
       if (this.obst.pousser(x, z, 0.18, cible[1] + dir[1] * t - 0.35).choc) { l = Math.max(1.1, t - D / 14); break; }
     }
     this.camL = this.camL === undefined || l < this.camL ? l : lerp(this.camL, l, 1 - Math.exp(-dt * 3));
-    c.pos = [cible[0] + dir[0] * this.camL, Math.max(0.35, cible[1] + dir[1] * this.camL + 0.15), cible[2] + dir[2] * this.camL];
+    this.bosse = Math.max(0, (this.bosse || 0) - dt * 2.4);      // la secousse du terre-plein s'éteint vite
+    const sec = this.bosse > 0 ? Math.sin(this.temps * 41) * 0.07 * this.bosse : 0;
+    c.pos = [cible[0] + dir[0] * this.camL, Math.max(0.35, cible[1] + dir[1] * this.camL + 0.15 + sec), cible[2] + dir[2] * this.camL];
     const f = [cible[0] - c.pos[0], cible[1] - c.pos[1] - 0.1, cible[2] - c.pos[2]], m = Math.hypot(...f) || 1;
     c.f = f.map((q) => q / m);
     return c;
@@ -668,7 +692,7 @@ export class Roam {
   voiture() {
     const v = this.auto, q = proche(v.x, v.z, this.mode === 'auto' ? this.indice : -1), s = this.recaler(q.s);
     const L = v.look;      // la voiture volée garde sa peinture et sa forme
-    return Object.assign({ s, d: q.d, heading: v.th, yawRel: v.th - q.th, roll: 0, pitch: 0, wheel: v.tour, brake: this.mode === 'auto' && this.keys.has(' ') ? 1 : 0, steer: v.braquage * 0.8, v: Math.abs(v.v), th: q.th, monde: [v.x, v.z] },
+    return Object.assign({ s, d: q.d, heading: v.th, yawRel: v.th - q.th, roll: this.bosse > 0 ? Math.sin(this.temps * 33) * 0.04 * this.bosse : 0, pitch: this.bosse > 0 ? -0.05 * this.bosse * (0.5 + 0.5 * Math.sin(this.temps * 27)) : 0, wheel: v.tour, brake: this.mode === 'auto' && this.keys.has(' ') ? 1 : 0, steer: v.braquage * 0.8, v: Math.abs(v.v), th: q.th, monde: [v.x, v.z] },
       L ? { paint: L.paint, paint2: L.paint2, stripes: L.stripes || 0, shape: L.shape, len: L.len } : {});
   }
   // les personnages et les motos de cette image
