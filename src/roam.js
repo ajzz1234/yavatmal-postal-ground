@@ -770,6 +770,10 @@ export class Roam {
         c.yaw = vers(c.yaw, v.th + (v.v < -2 ? Math.PI : 0), 1 - Math.exp(-dt * (this.centrer > 0 ? 7 : 3.6)));
         c.pitch = lerp(c.pitch, this.mode === 'auto' ? 0.17 : 0.2, 1 - Math.exp(-dt * (this.centrer > 0 ? 5 : 1.4)));
       }
+    } else if (this.grimpe) {      // sur l'échelle : la caméra se met côté rue, un peu plus bas, pour voir le grimpeur contre le mur et le bord du toit
+      c.yaw = vers(c.yaw, this.grimpe.l.a + Math.PI, 1 - Math.exp(-dt * 6));
+      c.pitch = lerp(c.pitch, 0.2, 1 - Math.exp(-dt * 4));
+      c.libre = 0;
     } else if (c.libre <= 0 && v.v > 0.6 && Math.abs(ecartAngle(v.th - c.yaw)) < 2.2) c.yaw = vers(c.yaw, v.th, 1 - Math.exp(-dt * 0.9));
     // la caméra suit le héros en hauteur : à moitié pour un saut (elle reste calme), en plein dès qu'il est sur un toit, une échelle ou en vol
     const hj = this.mode === 'pied' ? (this.j.y || 0) : 0, sol = hauteurSol(this.world, this.ou || proche(v.x, v.z)), y = sol + (hj < 1 ? hj * 0.6 : 0.6 + (hj - 1)) + (v.hy || 0) * 0.6;

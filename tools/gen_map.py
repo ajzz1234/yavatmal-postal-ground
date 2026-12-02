@@ -178,6 +178,28 @@ KIND = {'primary': 0, 'primary_link': 0, 'secondary': 0, 'tertiary': 1, 'tertiar
         'residential': 2, 'service': 3, 'track': 3}
 roads, segs = [], []
 sgrid = Grid()
+
+# Pieces of the OpenStreetMap road net that Google Maps does not draw. The game has to follow the Google Maps layout, so they are left
+# out. Found by laying the extract over Google Maps tiles (zoom 18, the whole built-up area) and looking for road colour within 3.4 m
+# along every 10 m of every way; each entry is one 10 m piece [x0, z0, x1, z1] in game metres (tools/data/not_on_google.json).
+GONE = json.loads((HERE / 'data' / 'not_on_google.json').read_text(encoding='utf-8'))
+ggrid = Grid(16.0)
+for g in GONE:
+    ggrid.add(min(g[0], g[2]) - 4, min(g[1], g[3]) - 4, max(g[0], g[2]) + 4, max(g[1], g[3]) + 4, tuple(g))
+
+
+def not_on_google(q0, q1):
+    m = ((q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2)
+    ux, uz = q1[0] - q0[0], q1[1] - q0[1]
+    ul = math.hypot(ux, uz) or 1.0
+    for g in ggrid.query(m[0] - 4, m[1] - 4, m[0] + 4, m[1] + 4):
+        vx, vz = g[2] - g[0], g[3] - g[1]
+        vl = math.hypot(vx, vz) or 1.0
+        if seg_dist(m, (g[0], g[1]), (g[2], g[3])) < 3.0 and abs(ux * vx + uz * vz) / (ul * vl) > 0.7:
+            return True
+    return False
+
+
 for e in OSM['elements']:
     t = e.get('tags', {})
     hw = t.get('highway')
@@ -210,7 +232,7 @@ for e in OSM['elements']:
                 th = heading[int(s / DS) % N]
                 dth = math.atan2(q1[0] - q0[0], q1[1] - q0[1]) - th
                 covered = abs(math.cos(dth)) > 0.86
-            if covered:
+            if covered or not_on_google(q0, q1):
                 flush()
                 continue
             if not run:

@@ -54,7 +54,7 @@ Start straight in this mode with `?libre=1` (on foot) or `?libre=moto` (on the b
 
 ## What is modelled
 
-- **The street plan** comes from OpenStreetMap: the loop, the side streets, the compounds, parks and fields are at their real positions and real scale.
+- **The street plan** comes from OpenStreetMap: the loop, the side streets, the compounds, parks and fields are at their real positions and real scale. Roads are then checked against Google Maps: the whole built-up area was compared with Google Maps tiles at zoom 18, and the roughly 5 km of lanes, alleys and compound roads that OpenStreetMap has but Google Maps does not draw (748 pieces of 10 m, listed in `tools/data/not_on_google.json`) are left out, so the town has no streets that are not on the map.
 - **The Postal Ground**: the black-soil field with its football lines and cricket wicket, the curved paver walk, the stepped gallery at the south end, the "समता मैदान" gate, the cream arch on B. C. Mor Marg, floodlights, parked two-wheelers, tea stalls and players.
 - **Shops and malls**: 35 real businesses on their streets, among them Trends at Westend Mall, Reliance Digital, JioMart / Smart Superstore, Tanishq, Titan World, Bank of Baroda, local fashion stores, hotels and cafés.
 - **Landmarks**: Head Post Office, District Collector Office and its arch, District and Sessions Court, the District Women's Hospital, Shivtirth (the equestrian statue of Chhatrapati Shivaji Maharaj), Sanvidhan Chowk, the new ST bus stand, City Police Station, the roundabout, City Park, Kedareshwar temple, Jama Masjid, water towers and the hills around the town.
@@ -110,7 +110,7 @@ then open `http://localhost:8000`.
 python -I tools/gen_map.py
 ```
 
-The loop, the landmark positions and the building rules are at the top of `tools/gen_map.py`; the models are in `src/ville.js`.
+The loop, the landmark positions and the building rules are at the top of `tools/gen_map.py`; the models are in `src/ville.js`. `tools/data/not_on_google.json` lists the 10 m road pieces (`[x0, z0, x1, z1]` in game metres) that the generator skips because Google Maps does not show them; delete an entry to bring that piece back.
 
 ## Credits and licences
 
