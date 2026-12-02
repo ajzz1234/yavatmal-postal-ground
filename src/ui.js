@@ -1,6 +1,7 @@
 import { OEUF } from './oeuf.js';
 import { MAP } from './mapdata.js';
 import { streetAt } from './world.js';
+import { carteGrande, REPERE } from './carte.js';
 // MUMBAI : interface Material 3 Expressive. Menu des vues de caméra, bulle d'information, compteur de vitesse,
 // raccourcis clavier en touches dessinées. Ne touche pas à la logique du jeu : lit window.game et window.__cam.
 
@@ -287,6 +288,11 @@ function minicarte() {
     ctx.rotate(cap);      // le cap en haut : sur la carte, le cap compas vaut -th
     ctx.scale(zoom, zoom);
     ctx.drawImage(fond, -px(x), -py(z));
+    if (REPERE.on) {      // le repère posé sur la grande carte : un point rose, collé au bord quand il est loin
+      let dx = px(REPERE.x) - px(x), dy = py(REPERE.z) - py(z); const dm = Math.hypot(dx, dy), lim = 88 / zoom;
+      if (dm > lim) { dx *= lim / dm; dy *= lim / dm; }
+      ctx.save(); ctx.translate(dx, dy); ctx.rotate(-cap); ctx.fillStyle = '#ff3d8b'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, dm > lim ? 8 : 11, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
     // les noms restent droits
     ctx.font = '700 15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,14,8,.9)'; ctx.fillStyle = '#fff3da';
     for (const [nom, nx, nz] of noms) { ctx.save(); ctx.translate(px(nx) - px(x), py(nz) - py(z)); ctx.rotate(-cap); ctx.strokeText(nom, 0, 0); ctx.fillText(nom, 0, 0); ctx.restore(); }
@@ -313,4 +319,11 @@ function minicarte() {
     if (st[2] !== dernier) { dernier = st[2]; rue.children[0].textContent = st[1]; rue.children[1].textContent = st[2]; }
   };
   requestAnimationFrame(dessiner);
+  // la grande carte : on la rend en touchant la mini-carte
+  const ou = {};
+  carteGrande({ fond, K, px, py }, () => {
+    const { world, roam } = window.game, p = world.p;
+    if (roam && roam.actif) { const r = roam.repere(); return { x: r.x, z: r.z, th: r.cap + r.th }; }
+    world.road.at(p.s, ou); return { x: ou.x + Math.cos(ou.th) * p.d, z: ou.z - Math.sin(ou.th) * p.d, th: ou.th + p.yaw };
+  });
 }

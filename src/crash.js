@@ -629,6 +629,89 @@ export class Crash {
     if (!this.on || this.fadePhase) return 0;
     return this.fixe(this.pb, s, d, rayon, masse);
   }
+  // >>> LIBRE (YAVATMAL) — mode libre : crash.step ne tourne pas quand le joueur marche ou roule en mode libre (la voiture de la route est garée au
+  // loin). Sans lui, une épave resterait figée. stepLibre ne fait que ce dont une épave a besoin : sa physique, ses chocs, le ménage.
+  stepLibre(dt) {
+    this.dtCur = dt;
+    if (!this.on || this.playerDyn) return;
+    this.tSim += dt; this.kinN = 0;
+    const w = this.world, p = w.p, pb = this.pb;
+    pb.s = p.s; pb.d = p.d; pb.y = HC; pb.vs = 0; pb.vd = 0; pb.vy = 0; pb.sleep = false; pb.air = false;      // la voiture de la route reste à l'écart (d = 60)
+    setUpright(pb, 0);
+    for (const b of this.bodies) if (!b.sleep) this.stepBody(b, dt);
+    this.collide();
+    for (const b of this.bodies) if (b.ref) { b.ref.s = b.s; b.ref.d = b.d; b.ref.cur = Math.hypot(b.vs, b.vd); b.ref.wheel = b.wheel; b.ref.yaw = b.yaw - (b.ref.dir < 0 ? Math.PI : 0); }
+    for (let i = this.bodies.length - 1; i >= 0; i--) {
+      const b = this.bodies[i];
+      const bad = !Number.isFinite(b.s + b.d + b.y + b.q[0] + b.w[0] + b.w[1] + b.w[2]);
+      if (bad) this.stats.invalide++;
+      if (bad || (b.ref && w.traffic.indexOf(b.ref) < 0) || b.s < p.s - 170 || b.s > p.s + 1500) { if (b.ref) { const k = w.traffic.indexOf(b.ref); if (k >= 0) w.traffic.splice(k, 1); } this.bodies.splice(i, 1); }
+    }
+    if (this.bodies.length > 44) {
+      let far = -1, fd = 0;
+      for (let i = 0; i < this.bodies.length; i++) { const b = this.bodies[i], dd = Math.abs(b.s - p.s); if (b.sleep && dd > fd) { fd = dd; far = i; } }
+      if (far >= 0) { const b = this.bodies[far]; if (b.ref) { const k = w.traffic.indexOf(b.ref); if (k >= 0) w.traffic.splice(k, 1); } this.bodies.splice(far, 1); }
+    }
+  }
+  // Un véhicule du mode libre (la RX100, la Padmini) fonce dans la ville. Un corps rigide provisoire le représente dans le repère de la route ;
+  // il est confronté à la circulation, aux voitures garées, aux voitures qui traversent et aux épaves avec le même solveur de chocs que la
+  // voiture du joueur, puis au mobilier (lampadaires, motos garées, palmiers : casse.roamHeurts). Ce qu'il touche devient un vrai corps :
+  // il tournoie, se froisse, brûle (motos, car, tracteurs). o : { x, z, th, v, s, d, rth } (rth : cap de la route en s). Renvoie le résultat
+  // du choc (position, vitesse, rotation) ou null s'il n'y a eu aucun contact.
+  roamHit(o, moto) {
+    if (!this.on || this.fadePhase || this.playerDyn) return null;
+    const w = this.world, h = this._hit;
+    let yaw = o.th - o.rth; yaw -= Math.round(yaw / 6.2831853) * 6.2831853;
+    const A = this.mkBody('trafic', 0);
+    mkRigid(A, moto ? 320 : 1100);
+    A.s = o.s; A.d = o.d; A.y = HC; A.vs = o.v * Math.cos(yaw); A.vd = o.v * Math.sin(yaw); A.vy = 0; A.sleep = false;
+    // la RX100 n'a pas l'emprise d'une voiture : on retire du gabarit commun ce qui dépasse (2,5 m de long au lieu de 4,9)
+    if (moto) { A.dm.front = A.crF = 0.6; A.dm.rear = A.crR = 0.34; }
+    setUpright(A, yaw);
+    const vs0 = A.vs, vd0 = A.vd;
+    let hit = 0;
+    for (let bi = 0; bi < this.bodies.length; bi++) {
+      const B = this.bodies[bi];
+      if (Math.abs(A.s - B.s) > 6 || Math.abs(A.d - B.d) > 6 || !this.contact(A, B)) continue;
+      this.impact(A, B, h); hit++;
+    }
+    for (let ci = 0; ci < w.traffic.length; ci++) {
+      const c = w.traffic[ci];
+      if (c.body || Math.abs(c.s - A.s) > 6 || Math.abs(c.d - A.d) > 6) continue;
+      const K = this.kinOf(c); this.kinN--;
+      const petit = genre(c) === 'moto';             // une moto de la circulation : gabarit raccourci au maximum de ce que permet le froissement
+      if (petit) { K.eL = FL - 0.47; K.dm = this.dmMoto || (this.dmMoto = Object.assign(mkDamage(), { front: 0.6, rear: 0.34 })); }
+      const touche = obb(A, K, h) && this.touch(A, K);
+      if (petit) { K.eL = FL; K.dm = this.dm0; }
+      if (!touche) continue;
+      this.impact(A, this.bodyOf(c), h); this.stats.carambolages++; hit++;
+    }
+    for (let ci = 0; ci < w.cross.length; ci++) {
+      const c = w.cross[ci];
+      if (c.body || Math.abs(c.s - A.s) > 6 || Math.abs(c.d - A.d) > 6) continue;
+      const K = this.kin(this.kinN++); this.kinN--;
+      K.cs = K.s = c.s; K.cd = K.d = c.d; K.yaw = c.yaw; K.vs = 0; K.vd = c.cur * c.dir;
+      const touche = obb(A, K, h);
+      K.vd = 0;
+      if (!touche || !this.touch(A, K)) continue;
+      this.impact(A, this.bodyOfCross(c), h); this.stats.carambolages++; hit++;
+    }
+    const park = this.parked();
+    for (let pi = 0; pi < park.length; pi++) {
+      const k = park[pi];
+      if (Math.abs(k.s - A.s) > 6 || Math.abs(k.d - A.d) > 6 || this.parkedGone.has(Math.round((k.s - 3.3) / 6.6))) continue;
+      const K = this.kinOfParked(k); this.kinN--;
+      if (!obb(A, K, h) || !this.touch(A, K)) continue;
+      this.impact(A, this.bodyOfParked(k), h); hit++;
+    }
+    // le mobilier : lampadaires, motos garées au bord, palmiers, kiosques
+    const casse = w.casse, reste = casse && casse.roamHeurts ? casse.roamHeurts(A) : 1;
+    if (reste < 1) { A.vs *= reste; A.vd *= reste; hit++; }
+    if (!hit) return null;
+    const a = this.toWorld(A.s, A.d, this._b), vv = this.velWorld(a.th, A.vs, A.vd, this._v);
+    return { x: a.x, z: a.z, vx: vv.vx, vz: vv.vz, w: A.w[1], dv: Math.hypot(A.vs - vs0, A.vd - vd0), th: a.th + A.yaw };
+  }
+  // <<< LIBRE
   // Une épave sortie de la route rencontre les palmiers des deux rangées.
   palms(b) {
     const w = this.world;

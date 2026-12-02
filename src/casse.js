@@ -594,6 +594,40 @@ export class Casse {
     if (c.playerDyn) une(c.pb);
   }
 
+  // >>> LIBRE (YAVATMAL) mode libre : casse.step ne tourne pas quand le joueur marche ou roule librement. Ce qui doit continuer : les épaves
+  // qui renversent le mobilier. Et la RX100 ou la Padmini (corps provisoire b, voir crash.roamHit) casse ce qu'elle rencontre à vive allure :
+  // lampadaires, motos garées au bord, kiosques, palmiers. Renvoie la part de vitesse qui reste.
+  stepLibre(dt, time) { this.time = time; this.tBloc += dt; this.tFrotte += dt; this.tSec += dt; this.tSon += dt; if (this.aFinir) this.finir(); this.epaves(); }
+  roamHeurts(b) {
+    const c = this.crash;
+    if (!c.on || c.fadePhase) return 1;
+    const v = Math.hypot(b.vs, b.vd);
+    if (!(v >= 3.5)) return 1;
+    if (this.aFinir) this.finir();
+    const cy = Math.cos(b.yaw), sy = Math.sin(b.yaw);
+    let f = 1;
+    for (const o of this.liste) {
+      if (o.parti || o.T.mur || o.T.accroche || v < Math.max(o.T.vMin, 3.5)) continue;
+      if (Math.abs(o.cs - b.s) > o.hs + 3.4 || Math.abs(o.cd - b.d) > o.hd + 3.4) continue;
+      const A = o.bas;
+      for (let k = 0; k < A.length; k += 4) {
+        if (!this.touche(A[k] - b.s, A[k + 1] - b.d, A[k + 2], A[k + 3], cy, sy)) continue;
+        this.casser(o, b.vs, b.vd, b.s, b.d);
+        f *= 1 - Math.min(0.5, o.T.perte * 1.5);
+        break;
+      }
+    }
+    if (v >= TYPES.palmier.vMin + 1) for (const q of this.palms) {
+      if (q.parti) continue;
+      const ds = q.s - b.s, dd = q.d - b.d;
+      if (ds > 4 || ds < -4 || dd > 4 || dd < -4 || !this.touche(ds, dd, 0.26, 0.26, cy, sy)) continue;
+      this.abattre(q, b.vs / v, b.vd / v, v, b);
+      f *= 0.7;
+    }
+    return f;
+  }
+  // <<< LIBRE
+
   // Passants : contact avec la voiture → world.projeter, avec une vitesse cohérente avec le choc.
   pietons(cy, sy) {
     const w = this.world, p = w.p;

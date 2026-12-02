@@ -228,6 +228,30 @@ body.libre #score, body.libre #fin, body.libre #cambtn, body.libre #crashbtn { d
 #street b { font: 700 15px/1.25 var(--font); color: var(--p); }
 #street span { font: 600 11px/1.3 var(--font); letter-spacing: .03em; color: var(--on-surf); }
 
+
+/* ---------- the full-screen map (GTA style) ---------- */
+#map { pointer-events: auto !important; cursor: pointer; }
+body.libre #map { z-index: 24; }
+#mapgrow { position: absolute; top: 6px; right: 6px; z-index: 2; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 9px; background: rgba(20,14,8,.62); color: #ffe9a0; font-size: 17px; pointer-events: none; }
+#bigmap { display: none; position: fixed; inset: 0; z-index: 70; background: #1b140d; touch-action: none; }
+#bigmap.on { display: block; }
+#bigcv { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+#bigtop { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: flex-start; gap: 10px; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); pointer-events: none; }
+#bigtitle { display: grid; gap: 2px; padding: 8px 14px 9px; border-radius: var(--r-l); background: rgba(20,14,8,.72); box-shadow: var(--rim); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+#bigtitle b { font: 800 20px/1.1 var(--font); color: var(--p); }
+#bigtitle span { font: 600 10.5px/1.2 var(--font); letter-spacing: .03em; color: var(--on-surf); max-width: 190px; }
+#bigbox { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 14px; border-radius: var(--r-full); background: rgba(20,14,8,.78); box-shadow: var(--rim); pointer-events: auto; color: var(--on-surf); }
+#bigbox input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #fff3da; font: 600 15px/1 var(--font); }
+#bigbox input::placeholder { color: rgba(255,243,218,.55); }
+#bigfound { display: none; position: absolute; left: 0; right: 0; top: 54px; border-radius: var(--r-l); overflow: hidden; background: rgba(20,14,8,.94); box-shadow: 0 10px 30px rgba(0,0,0,.4), var(--rim); }
+#bigfound.on { display: grid; }
+#bigfound button { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 0; background: transparent; color: #fff3da; font: 600 14px/1.2 var(--font); text-align: left; cursor: pointer; }
+#bigfound button + button { border-top: 1px solid rgba(255,255,255,.08); }
+#bigfound .ms { color: var(--p); font-size: 20px; }
+#bigclose, #bigtools .ib { background: rgba(20,14,8,.78); color: #fff3da; pointer-events: auto; box-shadow: var(--rim); }
+#bigtools { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); display: grid; gap: 10px; }
+body.carte #hint, body.carte #roam-zone, body.carte #roam-manche { visibility: hidden; }
+
 /* ---------- on-board voice subtitles ---------- */
 #sub { position: fixed; left: 50%; bottom: max(80px, calc(env(safe-area-inset-bottom) + 68px)); transform: translate(-50%, 10px); max-width: min(86vw, 720px);
   padding: 12px 18px 13px; border-radius: var(--r-l); background: var(--sc-high); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
@@ -322,6 +346,7 @@ body.libre #score, body.libre #fin, body.libre #cambtn, body.libre #crashbtn { d
 <div id="bar" class="glass" role="toolbar" aria-label="Game controls">
   <button id="walkbtn" class="ib" aria-label="Free roam on foot" title="Walk, roam and fight (G)"><span class="ms">directions_walk</span></button>
   <button id="bikebtn" class="ib" aria-label="Ride the Yamaha RX100" title="Ride the RX100 (B)"><span class="ms">two_wheeler</span></button>
+  <button id="mapbtn" class="ib" aria-label="Open the map" title="Map of Yavatmal (Tab)"><span class="ms">map</span></button>
   <button id="cambtn" class="ib" aria-label="Camera view" aria-haspopup="menu" title="Camera view (V)"><span class="ms">videocam</span></button>
   <button id="meteobtn" class="ib" aria-label="Weather and time of day" aria-haspopup="menu" title="Weather (T)"><span class="ms">wb_sunny</span></button>
   <button id="radiobtn" class="ib" aria-label="Next radio track" title="Next radio track (R)"><span class="ms">radio</span><svg></svg></button>
@@ -344,7 +369,22 @@ body.libre #score, body.libre #fin, body.libre #cambtn, body.libre #crashbtn { d
 <div id="top"></div>
 <!-- <<< POINTS -->
 <div id="speedo" aria-hidden="true"><svg viewBox="0 0 112 112"><circle class="trk" cx="56" cy="56" r="47" pathLength="100" stroke-dasharray="75 100"/><circle class="val" cx="56" cy="56" r="47" pathLength="100" stroke-dasharray="0 100"/></svg><div class="n"><b>0</b><span>KM/H</span></div></div>
-<div id="map" aria-hidden="true"><canvas id="minimap" width="432" height="328"></canvas><div id="street"><b lang="mr"></b><span></span></div></div>
+<div id="map" role="button" aria-label="Open the map" title="Tap for the full map (Tab)"><span class="ms" id="mapgrow">open_in_full</span><canvas id="minimap" width="432" height="328"></canvas><div id="street"><b lang="mr"></b><span></span></div></div>
+<!-- full-screen map (src/carte.js) -->
+<div id="bigmap" role="dialog" aria-label="Map of Yavatmal">
+  <canvas id="bigcv"></canvas>
+  <div id="bigtop">
+    <div id="bigtitle"><b lang="mr">यवतमाळ</b><span>Yavatmal · drag, pinch, tap to drop a marker</span></div>
+    <label id="bigbox"><span class="ms">search</span><input id="bigsearch" type="search" placeholder="Search shops, roads, places" autocomplete="off" spellcheck="false"><div id="bigfound"></div></label>
+    <button id="bigclose" class="ib" aria-label="Close the map"><span class="ms">close</span></button>
+  </div>
+  <div id="bigtools">
+    <button id="bigplus" class="ib" aria-label="Zoom in"><span class="ms">add</span></button>
+    <button id="bigminus" class="ib" aria-label="Zoom out"><span class="ms">remove</span></button>
+    <button id="bigme" class="ib" aria-label="Centre on me"><span class="ms">my_location</span></button>
+    <button id="bigflag" class="ib" aria-label="Clear the marker"><span class="ms">location_off</span></button>
+  </div>
+</div>
 <!-- >>> SONS -->
 <div id="sub"></div>
 <div id="radio"></div>

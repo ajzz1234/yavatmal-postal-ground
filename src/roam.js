@@ -218,13 +218,51 @@ export class Roam {
 
   // ---------- gestes ----------
   fx(famille, o) { const s = this.sound; return s && s.pret && s.fxPret ? s.joue(famille, Object.assign({ sortie: 'film' }, o)) : null; }
+  // Ce qui se dresse devant soi : hauteur du dessus du mur, de la barrière ou du toit le plus haut dans les 1,1 m qui viennent, et jusqu'où on l'atteint.
+  devant() {
+    const j = this.j, fx = Math.sin(j.th), fz = Math.cos(j.th);
+    let top = -1, dist = 0;
+    for (const d of [0.5, 0.8, 1.1]) {
+      const t = this.obst.haut(j.x + fx * d, j.z + fz * d, 0.3, j.y + 4.2);
+      if (t > top + 0.05) { top = t; dist = d; }
+    }
+    // l'épaisseur du dessus (sondée finement) : on se rétablit au milieu, sur le mur lui-même quand il est assez large
+    let d0 = -1, d1 = -1;
+    if (top - j.y > 0.2) for (let d = 0.2; d <= 2.2; d += 0.1) {
+      const t = this.obst.haut(j.x + fx * d, j.z + fz * d, 0.1, j.y + 4.2);
+      if (t >= top - 0.12) { if (d0 < 0) d0 = d; d1 = d; } else if (d0 >= 0) break;
+    }
+    return { h: top - j.y, dist, fx, fz, mid: d0 < 0 ? dist + 0.35 : (d0 + d1) * 0.5 };
+  }
+  // Un vrai saut : on s'accroupit et on se détend (vy 4,4 m/s : un mètre de haut, une seconde de vol). Un muret ou une marche se franchit d'un bond ;
+  // au-delà d'un mètre, on ne saute plus : on s'agrippe au bord, on se hisse, on se rétablit par-dessus (escalade, jusqu'à 2,7 m).
   sauter() {
     const j = this.j;
-    if (this.horsJeu() || this.grimpe || (this.jet && this.jet.t > 0)) return;
+    if (this.horsJeu() || this.grimpe || this.escalade || (this.jet && this.jet.t > 0)) return;
     if (j.y > (this.sup || 0) + 0.04) return;
-    // un mur, une barrière, un toit bas devant soi : on saute juste assez haut pour monter dessus
-    const top = this.obst.haut(j.x + Math.sin(j.th) * 0.75, j.z + Math.cos(j.th) * 0.75, 0.3, j.y + 4.2);
-    j.vy = top - j.y > 0.25 ? Math.sqrt(2 * 9.8 * (top - j.y + 0.6)) : 3.7; j.action = null;
+    const m = this.devant();
+    j.action = null;
+    if (m.h > 1.0 && m.h <= 2.7) {
+      this.escalade = { t: 0, dur: 0.55 + 0.32 * m.h, x0: j.x, z0: j.z, y0: j.y, top: j.y + m.h, fx: m.fx, fz: m.fz, avance: m.mid, son: false };
+      j.v = 0; j.vy = 0; j.th = Math.atan2(m.fx, m.fz);
+      this.fx('grunt', { gain: 0.4, rate: 0.9 + Math.random() * 0.15 });
+      return;
+    }
+    j.vy = m.h > 0.2 && m.h <= 1.0 ? Math.sqrt(2 * 9.8 * (m.h + 0.4)) : 4.4;
+    this.fx('swish', { gain: 0.18, rate: 1.3, dans: 0.02 });
+  }
+  // la montée : les mains sur la paroi, puis le rétablissement par-dessus le bord
+  pasEscalade(dt) {
+    const j = this.j, E = this.escalade;
+    E.t += dt;
+    const u = Math.min(1, E.t / E.dur), u1 = Math.min(1, u / 0.7), u2 = Math.max(0, (u - 0.7) / 0.3);
+    const monte = 1 - (1 - u1) * (1 - u1);
+    j.y = E.y0 + (E.top - 0.25 - E.y0) * monte + 0.25 * u2;
+    j.x = E.x0 + E.fx * E.avance * u2; j.z = E.z0 + E.fz * E.avance * u2;
+    j.vy = 0; j.v = 1.4; j.phase += dt * 8.5; j.action = null;
+    j.anim = { mode: 'marche', phase: j.phase, allure: 1 };
+    if (!E.son && u > 0.7) { E.son = true; this.fx('pas', { gain: 0.45, rate: 0.8 }); }
+    if (u >= 1) { j.y = E.top; this.escalade = null; this.dire(['Deewar chadh gaya, bhau! Ab kon rokega?', 'Kampound ki deewar kya cheez hai, Yavatmalkar sab chadhte!']); }
   }
   echelleProche() {
     let best = null, bd = 1.7;
@@ -370,7 +408,7 @@ export class Roam {
       this.descendre();
       return;
     }
-    if (this.horsJeu() || this.grimpe) return;
+    if (this.horsJeu() || this.grimpe || this.escalade) return;
     const hl = OEUF.heli;
     if (hl && Math.hypot(hl.x - this.j.x, hl.z - this.j.z) < 4.2 && Math.abs(this.j.y - hl.y) < 2.6) {
       this.jet = { t: 180, turbo: true }; this.jetCool = 0; this.argent += 1000;
@@ -421,6 +459,7 @@ export class Roam {
   }
   pasPied(dt, e) {
     const j = this.j, a = j.action;
+    if (this.escalade) { this.pasEscalade(dt); return; }
     if (this.grimpe) {      // à l'échelle : on monte jusqu'au toit, S pour lâcher
       const l = this.grimpe.l;
       if (this.keys.has('s') || this.keys.has('ArrowDown')) { this.grimpe = null; j.vy = 0; return; }
@@ -464,7 +503,10 @@ export class Roam {
       if (this.jet.t <= 0) { this.jet = null; this.jetCool = 8; this.dire(['Jetpack khatam, bhau! Landing dhoondh!']); }
     } else if (j.y > sup) j.vy -= 9.8 * dt;
     j.y = Math.min(260, j.y + j.vy * dt);
-    if (j.y <= sup) { j.y = sup; if (j.vy < 0) j.vy = 0; }
+    if (j.y <= sup) {
+      if (j.vy < -3.2 && !vole) { this.fx(Math.abs(proche(j.x, j.z, this.indice).d) < 9 ? 'pas' : 'pas_terre', { gain: clamp(-j.vy * 0.07, 0.3, 0.7), rate: 0.75 }); j.v *= 0.55; }      // la réception d'un saut
+      j.y = sup; if (j.vy < 0) j.vy = 0;
+    }
     const q = this.obst.pousser(j.x, j.z, 0.30, j.y); j.x = q.x; j.z = q.z;
     // les voitures garées sont des obstacles pleins
     for (const k of this.garees || []) {
@@ -523,17 +565,29 @@ export class Roam {
       if (moto && frappe > 10) this.chuter(frappe);
       else { v.v *= -0.22; if (!moto && frappe > 14) this.j.pv = Math.max(1, this.j.pv - frappe); }
     } else if (frappe > 0.05) v.v *= Math.exp(-dt * 2.5);
-    if (this.mode === 'pied') return;
+    if (this.mode === 'pied') { v.hy = 0; v.hvy = 0; v.tangage = 0; return; }       // un véhicule abandonné en plein saut se pose
+    { const autre = moto ? this.auto : this.moto; if (autre.hy) { autre.hy = 0; autre.hvy = 0; autre.tangage = 0; } }
     this.ecarterDe(v, moto ? this.auto : this.moto, moto ? 2.2 : 0.7, moto ? 1.0 : 0.3);
-    // le terre-plein central se franchit (jamais bloqué), mais ça secoue : un choc sec, la vitesse tombe un peu, la caméra tressaute
+    // le terre-plein central se franchit (jamais bloqué), mais il fait sauter : la bordure soulève le véhicule (un petit saut balistique,
+    // la caméra et le pilote suivent), un choc sec au décollage, un autre à la réception, et la vitesse tombe un peu à chaque fois
     {
       const q = proche(v.x, v.z, this.indice), cote = q.d > 0 ? 1 : -1;
-      if (v.cotePP !== undefined && cote !== v.cotePP && Math.abs(q.d) < 2.6 && av > 1.5 && loinDeCarrefour(q.s)) {
-        v.v *= moto ? 0.88 : 0.84;
-        this.bosse = Math.min(1, 0.45 + av * 0.035);
-        if (this.sound && this.sound.pret) this.sound.play(av > 14 ? 'choc_moyen_1' : 'choc_leger_1', { gain: clamp(0.35 + av * 0.025, 0.35, 0.8) });
+      if (v.cotePP !== undefined && cote !== v.cotePP && Math.abs(q.d) < 2.6 && av > 1.5 && loinDeCarrefour(q.s) && !(v.hy > 0)) {
+        v.v *= moto ? 0.93 : 0.91;
+        v.hvy = clamp(1.0 + av * 0.11, 1.3, 2.8); v.hy = 0.001; v.tangage = 1;
+        this.bosse = Math.min(1, 0.3 + av * 0.02);
+        if (this.sound && this.sound.pret) this.sound.play(av > 14 ? 'choc_moyen_1' : 'choc_leger_1', { gain: clamp(0.3 + av * 0.022, 0.3, 0.75) });
       }
       v.cotePP = cote;
+    }
+    if (v.hy > 0) {
+      v.hvy -= 9.81 * dt; v.hy += v.hvy * dt; v.tangage = clamp(-v.hvy * 0.25, -0.6, 0.6);
+      if (v.hy <= 0) {      // la réception : un second choc, plus sourd
+        const imp = -v.hvy; v.hy = 0; v.hvy = 0; v.tangage = 0;
+        v.v *= moto ? 0.95 : 0.93;
+        this.bosse = Math.min(1, Math.max(this.bosse || 0, 0.35 + imp * 0.14));
+        if (this.sound && this.sound.pret) this.sound.play(imp > 2 ? 'choc_moyen_1' : 'choc_leger_1', { gain: clamp(0.3 + imp * 0.12, 0.3, 0.8) });
+      }
     }
     // la moto est suivie par la caméra, le pilote assis dessus
     Object.assign(this.j, { x: v.x, z: v.z, th: v.th, v: Math.abs(v.v) });
@@ -636,6 +690,8 @@ export class Roam {
     const noter = (v, marge, lat, lim = 7.8) => { const q = proche(v.x, v.z, this.indice); if (Math.abs(q.d) < lim) obst.push({ s: this.recaler(q.s), d: q.d, marge, lat }); };
     if (this.mode === 'pied') { if (this.j.y < 2) noter(this.j, 5, 3.6, 10.2); } else noter(this.mode === 'moto' ? this.moto : this.auto, 5.5);
     if (this.mode !== 'auto') noter(this.auto, 6);
+    // en mode crash, la RX100 et la Padmini ne rebondissent plus : elles percutent pour de bon la circulation, les garées, les épaves et le mobilier
+    if (this.mode !== 'pied' && this.crash.on) { this.chocs(); return; }
     for (const c of w.traffic) {
       if (Math.abs(c.s - this.sCourant) > 40) continue;
       w.road.at(c.s, a);
@@ -655,6 +711,30 @@ export class Roam {
     }
   }
 
+  // Le véhicule du joueur contre la ville : le module de crash calcule le choc (crash.roamHit), on en reprend la vitesse, le cap et la position.
+  chocs() {
+    const o = this.mode === 'moto' ? this.moto : this.auto, moto = o === this.moto;
+    const q = proche(o.x, o.z, this.indice);
+    if (Math.abs(q.d) > 16) return;
+    const r = this.crash.roamHit({ x: o.x, z: o.z, th: o.th, v: o.v, s: this.recaler(q.s), d: q.d, rth: q.th }, moto);
+    if (!r) return;
+    let dx = r.x - o.x, dz = r.z - o.z; const dm = Math.hypot(dx, dz);
+    if (dm > 1.2) { dx *= 1.2 / dm; dz *= 1.2 / dm; }
+    o.x += dx; o.z += dz;
+    const vf = r.vx * Math.sin(o.th) + r.vz * Math.cos(o.th), sp = Math.hypot(r.vx, r.vz);
+    o.v = clamp(vf, moto ? -1.8 : -8, moto ? 24 : 31);
+    // le coup de côté fait pivoter le cap vers la nouvelle direction, la rotation du solveur s'ajoute
+    if (sp > 3) { let d = Math.atan2(r.vx, r.vz) - o.th; d -= Math.round(d / 6.2831853) * 6.2831853; if (Math.abs(d) < 1.5) o.th += clamp(d, -0.6, 0.6) * 0.5; }
+    o.th += clamp(r.w * 0.12, -0.7, 0.7);
+    if (r.dv > 1.5) {
+      this.bosse = Math.max(this.bosse || 0, Math.min(1, r.dv * 0.07));
+      if (this.sound && this.sound.pret) this.sound.play(r.dv > 9 ? 'choc_fort_1' : 'choc_moyen_1', { gain: clamp(r.dv / 16, 0.25, 0.9) });
+      if (r.dv > 8) this.crime(Math.min(1, r.dv * 0.04));
+      if (moto && r.dv > 9 && !o.tombee) this.chuter(r.dv * 1.1);
+      else if (!moto && r.dv > 11) this.j.pv = Math.max(1, this.j.pv - (r.dv - 9) * 1.3);
+    }
+  }
+
   // ---------- ce que le rendu demande ----------
   camera(dt) {
     const c = this.cam, v = this.mode === 'moto' ? this.moto : this.mode === 'auto' ? this.auto : this.j;
@@ -670,7 +750,7 @@ export class Roam {
         c.pitch = lerp(c.pitch, this.mode === 'auto' ? 0.17 : 0.2, 1 - Math.exp(-dt * (this.centrer > 0 ? 5 : 1.4)));
       }
     } else if (c.libre <= 0 && v.v > 0.6 && Math.abs(ecartAngle(v.th - c.yaw)) < 2.2) c.yaw = vers(c.yaw, v.th, 1 - Math.exp(-dt * 0.9));
-    const sol = hauteurSol(this.world, this.ou || proche(v.x, v.z)), y = sol + (this.j.y || 0) * 0.6;
+    const sol = hauteurSol(this.world, this.ou || proche(v.x, v.z)), y = sol + (this.j.y || 0) * 0.6 + (v.hy || 0) * 0.6;
     this.solY = lerp(this.solY === undefined ? sol : this.solY, sol, 1 - Math.exp(-dt * 14));
     const D = (this.mode === 'auto' ? 7.2 : this.mode === 'moto' ? 4.9 : 4.2) * this.zoom, cible = [v.x, y + (this.mode === 'pied' ? 1.45 : this.mode === 'moto' ? 1.35 : 1.45), v.z];
     const cp = Math.cos(c.pitch), dir = [-Math.sin(c.yaw) * cp, Math.sin(c.pitch), -Math.cos(c.yaw) * cp];
@@ -692,7 +772,7 @@ export class Roam {
   voiture() {
     const v = this.auto, q = proche(v.x, v.z, this.mode === 'auto' ? this.indice : -1), s = this.recaler(q.s);
     const L = v.look;      // la voiture volée garde sa peinture et sa forme
-    return Object.assign({ s, d: q.d, heading: v.th, yawRel: v.th - q.th, roll: this.bosse > 0 ? Math.sin(this.temps * 33) * 0.04 * this.bosse : 0, pitch: this.bosse > 0 ? -0.05 * this.bosse * (0.5 + 0.5 * Math.sin(this.temps * 27)) : 0, wheel: v.tour, brake: this.mode === 'auto' && this.keys.has(' ') ? 1 : 0, steer: v.braquage * 0.8, v: Math.abs(v.v), th: q.th, monde: [v.x, v.z] },
+    return Object.assign({ s, d: q.d, heading: v.th, yawRel: v.th - q.th, roll: this.bosse > 0 ? Math.sin(this.temps * 33) * 0.04 * this.bosse : 0, pitch: (this.bosse > 0 ? -0.05 * this.bosse * (0.5 + 0.5 * Math.sin(this.temps * 27)) : 0) + (v.hy > 0 ? (v.tangage || 0) * 0.12 : 0), y: v.hy || 0, wheel: v.tour, brake: this.mode === 'auto' && this.keys.has(' ') ? 1 : 0, steer: v.braquage * 0.8, v: Math.abs(v.v), th: q.th, monde: [v.x, v.z] },
       L ? { paint: L.paint, paint2: L.paint2, stripes: L.stripes || 0, shape: L.shape, len: L.len } : {});
   }
   // les personnages et les motos de cette image
@@ -704,7 +784,7 @@ export class Roam {
         if (this.jet && this.jet.t > 0 && L.jet && L.jetfeu) j.look = (this.keys.has(' ') || this.jetBtn) && Math.random() < 0.85 ? 'jetfeu' : 'jet'; else j.look = 'heros';
         gens.push(j);
       }
-      else if (this.mode === 'moto') gens.push(Object.assign(this.pilote || (this.pilote = {}), { look: 'heros', h: j.h, x: this.moto.x, z: this.moto.z, th: this.moto.th, penche: this.moto.penche, anim: j.anim, assise: ASSISE, recul: RECUL, y: 0 }));
+      else if (this.mode === 'moto') gens.push(Object.assign(this.pilote || (this.pilote = {}), { look: 'heros', h: j.h, x: this.moto.x, z: this.moto.z, th: this.moto.th, penche: this.moto.penche, anim: j.anim, assise: ASSISE, recul: RECUL, y: this.moto.hy || 0 }));
       for (const n of this.pnj) if (Math.hypot(n.x - j.x, n.z - j.z) < 70) gens.push(n);
       for (const g of gens) {
         g.alt = g === this.pilote ? 0 : hauteurSol(this.world, proche(g.x, g.z));      // les trottoirs surélevés
@@ -712,7 +792,7 @@ export class Roam {
       }
     }
     const m = this.moto;
-    motos.push({ x: m.x, z: m.z, y: 0, th: m.th, penche: m.penche, braquage: this.mode === 'moto' ? m.braquage * 0.45 / (1 + Math.abs(m.v) * 0.12) : m.tombee ? 0.5 : 0.35, tour: m.tour, couleur: m.couleur, monte: this.mode === 'moto' });
+    motos.push({ x: m.x, z: m.z, y: m.hy || 0, th: m.th, penche: m.penche, braquage: this.mode === 'moto' ? m.braquage * 0.45 / (1 + Math.abs(m.v) * 0.12) : m.tombee ? 0.5 : 0.35, tour: m.tour, couleur: m.couleur, monte: this.mode === 'moto' });
     return { gens, motos };
   }
   son(dt) {
@@ -767,14 +847,15 @@ export class Roam {
     let t = '';
     if (this.jet && this.jet.t > 0) t = '<kbd>Space</kbd> Jetpack · ' + Math.ceil(this.jet.t) + ' s';
     else if (this.grimpe) t = '<kbd>S</kbd> Let go';
+    else if (this.escalade) t = 'Climbing…';
     else if (this.mode === 'pied' && !this.message) {
       const dm = Math.hypot(this.moto.x - j.x, this.moto.z - j.z), da = Math.hypot(this.auto.x - j.x, this.auto.z - j.z);
       const vol = this.cibleVol, lad = this.echelleProche();
       const hl = OEUF.heli;
       if (hl && Math.hypot(hl.x - j.x, hl.z - j.z) < 4.2 && Math.abs(j.y - hl.y) < 2.6) t = '<kbd>F</kbd> Start the helicopter · easter egg';
-      else if (lad && !this.grimpe) t = '<kbd>F</kbd> Climb the ladder to the roof';
-      else if (vol && vol.d < Math.min(dm - 0.6, da) + 0.5) t = '<kbd>F</kbd> Pull the driver out · take the ' + vol.asp.nom;
+      else if (lad && !this.grimpe) t = '<kbd>F</kbd> Climb the ladder to the roof';      else if (vol && vol.d < Math.min(dm - 0.6, da) + 0.5) t = '<kbd>F</kbd> Pull the driver out · take the ' + vol.asp.nom;
       else if (dm < 2.6 && dm - 0.6 < da) t = '<kbd>F</kbd> Ride the RX100'; else if (da < 3.6) t = '<kbd>F</kbd> Drive the Padmini';
+      else if (j.y < (this.sup || 0) + 0.05 && j.v < 2.4 && (() => { const m = this.devant(); return m.h > 1.0 && m.h <= 2.7; })()) t = '<kbd>Space</kbd> Climb over the wall';
     } else if (this.mode !== 'pied' && Math.abs(j.v) < 4) t = '<kbd>F</kbd> Get off';
     if (this.invite.dataset.t !== t) { this.invite.dataset.t = t; this.invite.innerHTML = t; }
     this.invite.classList.toggle('on', !!t);

@@ -843,7 +843,7 @@ function gatherCars() {
   if (!roam.actif) crash.decorateHero(drawList[0], a);
   // <<< CRASH
   /* >>> CASSE hauteur, tangage et roulis sur le terrain */ casse.decorer(drawList[0]); /* <<< CASSE */
-  if (roam.actif) { const v = roam.voiture(); Object.assign(drawList[0], v, { y: 0, body: null, dynPos: false, hero: roam.mode === 'auto' ? 1 : 0.45 }); }
+  if (roam.actif) { const v = roam.voiture(); Object.assign(drawList[0], v, { y: v.y || 0, body: null, dynPos: false, hero: roam.mode === 'auto' ? 1 : 0.45 }); }
   const autres = [];
   // DÉTAIL : un tirage par voiture (tir), pour que deux berlines de la même couleur n'aient ni la même plaque ni la même sellerie
   for (const c of world.traffic) if (c.s > p.s - 75 && c.s < p.s + 1480) autres.push({ s: c.s, d: c.d, dir: c.dir, wheel: c.wheel, v: c.cur, paint: c.paint, shape: c.shape, g: genre(c), tir: c._tir || (c._tir = (++tirSuite * 0.6180339) % 1 + 0.001) });
@@ -1128,7 +1128,7 @@ function tick(dt) {
   let left = dt;
   while (left > 1e-5) {
     const h = Math.min(left, 1 / 120);
-    if (roam.actif) { world.stepLibre(h); roam.step(h); }
+    if (roam.actif) { world.stepLibre(h); roam.step(h); /* >>> LIBRE les épaves continuent de vivre */ crash.stepLibre(h); casse.stepLibre(h, time); /* <<< LIBRE */ }
     else { world.step(h, input); /* >>> CRASH */ crash.step(h, input); /* <<< CRASH */ /* >>> CASSE */ casse.step(h, input, time); /* <<< CASSE */ }
     left -= h;
   }
