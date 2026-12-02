@@ -5,9 +5,6 @@ node_modules/
 .DS_Store
 .env*
 
-# optional third-party assets kept out of the repository
+# assets kept out of the repository (not used by the game)
 car/
-persos/
-sons/*.mp3
 sons/radio/
-sons/sons.json

@@ -122,3 +122,7 @@ SOFTWARE.
 - **Swishes**: *Swishes Sound Pack* by artisticdude (https://opengameart.org/content/swishes-sound-pack), CC0 1.0.
 - **Grunts and shouts**: *Male Grunt/Yelling sounds* by HaelDB (https://opengameart.org/content/male-gruntyelling-sounds), CC0 1.0.
 - **Yamaha-style motorbike engine, start-up and kick-stand** (`sons/moto`): *Engines - Startup, Idle & Rev* by **dklon** (https://opengameart.org/content/engines-startup-idle-rev), licensed **CC BY-SA 3.0**. The files in `sons/moto` are trimmed, looped and re-encoded from those recordings, and are shared under the same CC BY-SA 3.0 licence (https://creativecommons.org/licenses/by-sa/3.0/). The rest of the repository keeps its own licences.
+
+## Low Sun sounds and scanned characters, Lovis Odin
+
+The car, crash, glass, skid, horn and explosion sounds in `sons/*.mp3` and the eight scanned characters in `persos/` are from Low Sun by Lovis Odin (https://github.com/lovisdotio). He gave permission to use them in this project. They are not under this repository's MIT licence; ask him before reusing them elsewhere.
