@@ -89,6 +89,16 @@ Object.assign(SIGNS, {
   adarsh: ['ADARSH SPORTS & TOYS', '', '#1b1b1b', '#ffffff'],
   natrajstudio: ['NATRAJ MUSIC ACADEMY', 'Recording / Production Studio', '#4a0f1c', '#ffd36b'],
   husain: ['गुलाम हुसैन', 'Kirana & General Stores', '#a81c1c', '#ffffff'],
+  // the Khau Galli behind the Postal Ground steps (Google Maps names, Street View Feb 2023)
+  khau: ['खाऊ गल्ली', 'Postal Ground · Food Street', '#b3151c', '#ffe9a0'],
+  wahmomos: ['WAH MOMOS', 'Fast Food', '#f2c200', '#2a1500'],
+  rolls: ['ROLLS NATION', 'Fast Food', '#b3151c', '#ffffff'],
+  riofoods: ['RIO FOODS', 'Fast Food', '#1d4e89', '#ffffff'],
+  momog: ['MOMO G', 'Steamed · Fried · Tandoori', '#7b2d8e', '#ffffff'],
+  chaat: ['CHAAT KHAZANA', 'चाट खजाना', '#e8731c', '#ffffff'],
+  mh29: ['MH29 चहा', 'Postal Ground', '#2a7f3a', '#ffffff'],
+  premacha: ['प्रेमाचा चहा', 'Premacha Chaha', '#6b3a1a', '#ffd36b'],
+  pizzapuz: ['PIZZA PUZZLE', 'Pizza · Burger · Sandwich', '#c4161c', '#ffe9a0'],
 });
 const SHOP_SIGNS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 'chaha', 'vada'];
 const KEYS = Object.keys(SIGNS);
@@ -491,6 +501,90 @@ function buildAcademie(B) {
     const bk = B.frame(0, 0, 0);
     for (const [dx, dz, ya, c] of [[3.9, -3.5, 1.5, '#161618'], [4.2, 2.5, 1.7, '#8c1c14'], [-3.9, -1.0, 1.4, '#16306a'], [-4.0, 5.0, 1.6, '#9aa0a4']]) bike(bk, X + dx, Z + dz, ya, lin(c));
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// KHAU GALLI: the food lane behind the steps at the south end of the Postal Ground. Two rows of tin-roofed stalls face an aisle full
+// of plastic tables and chairs under strings of bulbs (Street View, Feb 2023: Wah Momos' yellow board, the fruit carts, the blue
+// stools, the tree over the shed; Google Maps names: Wah Momos, Rolls Nation, Rio Foods, Momo G, Chaat Khazana, MH29 Chaha, Premacha
+// Chaha, Pizza Puzzle). Row A (north) faces south, row B (south) faces north; x runs west, z north.
+export const GALLI = { x: -12, z: -89.5 };
+function buildKhauGalli(B) {
+  const rnd = rng32(7711), CX = GALLI.x, ZA = -84, ZB = -95;
+  const TIN2 = lin('#9aa0a4'), STEEL = lin('#c9ccd0'), PLAST = [lin('#e6b422'), lin('#2f5fa0'), lin('#c4161c'), lin('#2e8b57'), lin('#e9e5dc')];
+  // the paved forecourt
+  B.frame(CX, GALLI.z, 0).box(0, -0.03, 0, 76, 0.1, 24, lin('#8d8a84'), M.pavers, { noSolid: true });
+  const stall = (x, z, face, key, wall, w = 4.6, chai = false) => {
+    const F = B.frame(x, z, face > 0 ? Math.PI : 0), D = 2.6, ET = 1.3;
+    F.box(0, 0, 0, w, 2.5, D, wall, M.house, { front: M.shop, topMat: M.roof, topCol: CONC });
+    F.box(0, 0, ET + 0.25, w - 0.5, 0.95, 0.65, lin('#cfc8b8'), M.plain);                                  // the counter
+    F.box(0, 2.55, ET + 1.0, w + 0.8, 0.09, 2.7, TIN2, M.tin, { noSolid: true });                           // the tin canopy over the seats
+    for (const sx of [-w / 2 - 0.25, w / 2 + 0.25]) F.cyl(sx, 0, ET + 2.2, 0.05, 0.05, 2.55, IRON, M.metal, 5);
+    F.sign(0, 2.0, ET + 2.4, w + 0.2, (w + 0.2) * SH / SW, key);
+    for (let k = -1; k <= 1; k++) F.ball(k * (w / 3), 2.35, ET + 1.6, 0.09, 0.12, 0.09, [1.0, 0.86, 0.5], M.lamp, 6, 4);   // bare bulbs
+    // a steel stove, pans and glasses on the counter
+    F.cyl(-w * 0.28, 0.95, ET + 0.25, 0.3, 0.28, 0.45, STEEL, M.metal, 8);
+    F.cyl(-w * 0.28, 1.4, ET + 0.25, 0.26, 0.2, 0.14, lin('#4a4a4a'), M.metal, 8);
+    if (chai) {      // big kettles on the fire and a row of glasses
+      for (const k of [0, 1]) { F.ball(-w * 0.12 + k * 0.7, 1.65, ET + 0.25, 0.3, 0.26, 0.3, STEEL, M.metal, 8, 5); F.tube([-w * 0.12 + k * 0.7 + 0.25, 1.7, ET + 0.25], [-w * 0.12 + k * 0.7 + 0.5, 1.95, ET + 0.25], 0.05, 0.04, STEEL, M.metal, 5); }
+      for (let k = 0; k < 7; k++) F.cyl(w * 0.05 + k * 0.2, 0.95, ET + 0.45, 0.045, 0.04, 0.12, lin('#e8e0d0'), M.plain, 6);
+    } else for (let k = 0; k < 4; k++) F.box(w * 0.12 + k * 0.45, 0.95, ET + 0.35, 0.34, 0.28 + 0.05 * (k % 2), 0.34, lin(k % 2 ? '#cfc9bd' : '#b9402a'), M.plain, { noSolid: true });
+    return F;
+  };
+  const MUR = [lin('#d9d2c2'), lin('#c9bba0'), lin('#b8c4cc'), lin('#d9c8a0'), lin('#c6b0a0')];
+  // row A (north, faces south) and row B (south, faces north)
+  [['wahmomos', 9], ['rolls', 3], ['mh29', -4, true], ['premacha', -11, true], ['chaat', -19], ['pizzapuz', -27]].forEach(([k, x, chai], i) => stall(x, ZA, 1, k, MUR[i % MUR.length], 4.6, !!chai));
+  [['riofoods', 9], ['momog', 3]].forEach(([k, x], i) => stall(x, ZB, -1, k, MUR[(i + 2) % MUR.length]));
+  // carts along row B: fruit (papaya, mango), a paan kiosk, a tea cart
+  const chariot = (x, couleur, fruit) => {
+    const F = B.frame(x, ZB + 0.2, 0);
+    F.box(0, 0.62, 0, 2.2, 0.12, 1.1, lin('#8a6a3c'), M.plain, { noSolid: true });
+    for (const s of [-1, 1]) F.cyl(s * 1.0, 0.0, 0.62, 0.3, 0.3, 0.07, lin('#2a2a2a'), M.metal, 10);
+    F.box(0, 0.74, 0, 2.0, 0.34, 0.9, couleur, M.plain, { noSolid: true });
+    if (fruit) for (let k = 0; k < 12; k++) F.ball(-0.8 + (k % 6) * 0.32, 1.02, -0.2 + Math.floor(k / 6) * 0.4, 0.15, 0.13, 0.15, fruit[k % fruit.length], M.plain, 6, 4);
+    F.cyl(0.9, 0.7, -0.4, 0.04, 0.04, 1.8, IRON, M.metal, 5); F.cyl(0, 2.45, -0.4, 1.3, 1.3, 0.05, lin('#e8731c'), M.cloth, 10);
+  };
+  chariot(-5, lin('#6a4a22'), [lin('#e8b820'), lin('#e08a10'), lin('#c4161c')]);
+  chariot(-12, lin('#2a7f3a'), [lin('#e8b820'), lin('#7ab030')]);
+  chariot(-19, lin('#c4161c'), null);
+  // the tables and chairs in the aisle, with people eating and drinking chai
+  const couleursGens = ['#c4161c', '#2f5fa0', '#e6e0d0', '#2a2a30', '#6a3a6a', '#e8a31c', '#2e8b57', '#8c5a30'].map(lin);
+  let n = 0;
+  for (let t = 0; t < 9; t++) {
+    const tx = 10 - t * 4.1 + (t % 2) * 0.4, tz = GALLI.z + (t % 2 ? 1.1 : -1.3), F = B.frame(tx, tz, 0);
+    F.cyl(0, 0, 0, 0.5, 0.5, 0.72, lin('#e9e5dc'), M.plain, 10);
+    F.cyl(0, 0.72, 0, 0.5, 0.5, 0.04, lin('#d8d2c4'), M.plain, 10);
+    for (let c = 0; c < 4; c++) {
+      const a = c * Math.PI / 2 + t * 0.7, cx = Math.sin(a) * 0.85, cz = Math.cos(a) * 0.85, col = PLAST[(t + c) % PLAST.length];
+      F.box(cx, 0, cz, 0.42, 0.44, 0.42, col, M.plain, { noSolid: true });
+      F.box(cx + Math.sin(a) * 0.2, 0.44, cz + Math.cos(a) * 0.2, 0.42, 0.42, 0.05, col, M.plain, { noSolid: true });
+      if (rnd() < 0.62) {      // somebody sitting there
+        const shirt = couleursGens[(n++) % couleursGens.length];
+        F.box(cx, 0.46, cz, 0.38, 0.58, 0.24, shirt, M.plain, { noSolid: true });
+        F.ball(cx, 1.2, cz, 0.12, 0.14, 0.12, lin(['#8a5a3c', '#a06a48', '#7a4a30'][n % 3]), M.plain, 6, 4);
+        F.box(cx - Math.sin(a) * 0.22, 0.46, cz - Math.cos(a) * 0.22, 0.3, 0.14, 0.34, lin('#2a3a5a'), M.plain, { noSolid: true });
+      }
+    }
+    F.cyl(0.12, 0.76, 0.1, 0.03, 0.03, 0.12, lin('#e8e0d0'), M.plain, 5);
+  }
+  // string lights across the aisle, a banner over the entrance, the old shed with its water tank, a neem
+  for (let x = 12; x > -30; x -= 3.2) { const F = B.frame(x, GALLI.z, 0); for (let k = -4; k <= 4; k++) F.ball(0, 3.45 - 0.06 * (4 - Math.abs(k)) * 0.5, k * 1.0, 0.06, 0.08, 0.06, [1.0, 0.8, 0.4], M.lamp, 5, 3); }
+  {
+    const F = B.frame(14, GALLI.z, Math.PI / 2);      // across the aisle at the east entrance
+    for (const s of [-1, 1]) F.cyl(s * 5.2, 0, 0, 0.08, 0.08, 4.4, IRON, M.metal, 6);
+    F.box(0, 3.8, 0, 11, 0.9, 0.1, lin('#b3151c'), M.plain, { noSolid: true });
+    F.sign(0, 3.72, 0.12, 10.4, 10.4 * SH / SW, 'khau'); F.sign(0, 3.72, -0.12, 10.4, 10.4 * SH / SW, 'khau', true);
+  }
+  {
+    const S = B.frame(CX - 38, GALLI.z - 4, 0);
+    S.box(0, 0, 0, 7, 3.1, 5, lin('#cdbf9e'), M.house, { front: M.shop, topMat: M.roof, topCol: CONC });
+    S.cyl(1.5, 3.1, 0.5, 1.0, 1.0, 1.4, lin('#e9e5dc'), M.plain, 14);
+    const N = B.frame(CX - 20, GALLI.z + 9, 0);
+    N.cyl(0, 0, 0, 0.34, 0.24, 4.2, lin('#5a4030'), M.plain, 8); N.ball(0, 6.0, 0, 4.4, 2.6, 4.4, lin('#3f6b2e'), M.leaf, 10, 6);
+  }
+  // scooters parked at the edge of the forecourt, towards the road
+  const bk = B.frame(0, 0, 0);
+  for (let k = 0; k < 9; k++) bike(bk, 12 - k * 5.6, -100.5, 1.6 + 0.2 * (k % 3), lin(['#161618', '#8c1c14', '#16306a', '#9aa0a4'][k % 4]));
 }
 
 function buildWalls(B) {
@@ -1165,7 +1259,7 @@ export class Ville {
   buildStatic() {
     const gl = this.gl, B = new Builder(), rnd = rng32(29);
     buildGround(B);
-    buildHouses(B); buildEchelles(B); buildAcademie(B);
+    buildHouses(B); buildEchelles(B); buildAcademie(B); buildKhauGalli(B);
     buildWalls(B);
     buildMaidan(B, rnd);
     buildWest(B, rnd);
