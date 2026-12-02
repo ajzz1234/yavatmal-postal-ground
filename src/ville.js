@@ -748,6 +748,15 @@ function buildTown(B, rnd) {
     for (const x of [-1.5, 1.5]) F.cyl(x, 0, 0, 0.05, 0.05, 3.4, IRON, M.metal, 6);
     F.sign(0, 2.75, 0.06, 3.6, 3.6 * SH / SW, k); F.sign(0, 2.75, -0.06, 3.6, 3.6 * SH / SW, k, true);
   }
+  // Street View: Dhamangaon Road is a dual carriageway with a planted median, yellow-and-black kerb and a clipped hedge, from the Head Post Office chowk to State Bank Chowk
+  {
+    const R = MAP.route, ds = MAP.L / MAP.n, HEDGE = lin('#2f6b2a'), KY = lin('#e0b020'), KB = lin('#1b1b1b');
+    for (let i = Math.ceil(975 / ds), k = 0; i * ds < 1232; i += 3, k++) {
+      const F = B.frame(R[i * 3], R[i * 3 + 1], R[i * 3 + 2]), L = ds * 3;
+      F.box(0, 0, 0, 1.3, 0.26, L - 0.04, k % 2 ? KB : KY, M.kerb, { noSolid: true });
+      F.ball(0, 0.62, 0, 0.55, 0.42, L * 0.5, HEDGE, M.leaf, 8, 5);
+    }
+  }
   // NATRAJ MUSIC ACADEMY, YAVATMAL ( MAIN LINE ): the huge median hoarding ahead of the start, then more of them all along the loop
   // (about one every 235 m, i.e. every twenty seconds or so): median giants, roadside hoardings, banners strung across the street
   {

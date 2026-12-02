@@ -2,7 +2,7 @@
 // Les noms appartiennent à leurs propriétaires ; les façades sont un décor, dessiné d'après leur allure, sans logos.
 // info : [ligne marathi, ligne anglaise, fond de l'enseigne, lettres, mur, style]
 export const BOUTIQUES = {
-  westend: ['ट्रेंड्स  TRENDS', 'वेस्टएंड मॉल · Westend Mall', '#17171b', '#ffffff', '#33333a', 'trends'],
+  westend: ['ट्रेंड्स  TRENDS', 'वेस्टएंड मॉल · Westend Mall', '#17171b', '#ffffff', '#bdb8ae', 'trends'],      // Street View: a light grey and cream block, glazed ground floor, jali panels above
   digital: ['रिलायन्स डिजिटल', 'Reliance Digital', '#c4161c', '#ffffff', '#e9e6e0', 'grande'],
   jockey: ['JOCKEY', 'Exclusive Store', '#101014', '#ffffff', '#d9d5cd', 'simple'],
   mistore: ['मी स्टोअर', 'Mi Store', '#f06a12', '#ffffff', '#e8e2d6', 'simple'],
@@ -77,11 +77,11 @@ export function bati(T, F, key, w, d, floors, rnd) {
     for (let f = 1; f < floors; f++) {
       F.box(0, f * 3.4 + 0.25, front + 0.04, w - 1.2, 2.3, 0.05, [0.9, 0.82, 0.66].map(v => v * (f === 1 ? 0.30 : 0.10)), f === 1 ? M.lamp : M.glass, { noSolid: true });
       for (let x = -w / 2 + 1.9; x < w / 2 - 1; x += 2.2) F.box(x, f * 3.4 + 0.2, front + 0.1, 0.09, 2.4, 0.06, lin('#101014'), M.metal, { noSolid: true });
-      F.box(0, f * 3.4 - 0.15, front + 0.3, w + 0.1, 0.26, 0.6, lin('#17171b'), M.metal, { noSolid: true, bottom: true });
+      F.box(0, f * 3.4 - 0.15, front + 0.3, w + 0.1, 0.26, 0.6, lin('#8f8b84'), M.metal, { noSolid: true, bottom: true });
     }
     board(3.55, 10.5, front + 0.68);
     board(2 * 3.4 + 0.55, 14, front + 0.68);
-    F.box(0, H - 0.1, front - 0.2, w + 0.3, 1.5, 0.35, lin('#17171b'), M.metal, { noSolid: true });
+    F.box(0, H - 0.1, front - 0.2, w + 0.3, 1.5, 0.35, lin('#a29e96'), M.metal, { noSolid: true });
     F.sign(0, H + 0.1, front, sw(12), sw(12) * SH / SW, 'mall');
   } else if (style === 'bazaar') {
     // le superstore rouge : grande enseigne blanche sur rouge, affiches, l'étal des légumes devant, le panneau du parking
