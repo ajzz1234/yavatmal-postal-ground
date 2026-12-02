@@ -5,7 +5,7 @@
 import { MAP } from './mapdata.js';
 import { genre, LONGUEUR } from './world.js';
 import { ASSISE, RECUL, BruitRx, MoteurRx } from './rx100.js';
-import { ECHELLES, FUSEES, PREMACHA } from './ville.js';
+import { ECHELLES, FUSEES, PREMACHA, GALLI } from './ville.js';
 import { OEUF } from './oeuf.js';
 import { Gunship } from './gunship.js';
 
@@ -639,10 +639,11 @@ export class Roam {
   }
 
   // ---------- les gens du mode libre ----------
-  naitre(type) {
+  naitre(type, dansLaGalli = false) {
     const j = this.j;
     for (let k = 0; k < 14; k++) {
-      const a = Math.random() * 6.2832, r = type === 'police' ? 22 + Math.random() * 16 : 13 + Math.random() * 38, x = j.x + Math.sin(a) * r, z = j.z + Math.cos(a) * r;
+      let a = Math.random() * 6.2832, r = type === 'police' ? 22 + Math.random() * 16 : 13 + Math.random() * 38, x = j.x + Math.sin(a) * r, z = j.z + Math.cos(a) * r;
+      if (dansLaGalli) { x = GALLI.x + 22 - Math.random() * 46; z = -91 + (Math.random() - 0.5) * 6.2; if (Math.hypot(x - j.x, z - j.z) < 3.5) continue; }      // l'allée entre les deux rangées de gargotes
       const q = this.obst.pousser(x, z, 0.5);
       if (q.choc) continue;
       const ou = proche(x, z);
@@ -655,7 +656,9 @@ export class Roam {
   }
   pasPnj(dt) {
     const j = this.j, P = this.pnj, civils = P.filter((n) => n.type !== 'police').length, police = P.filter((n) => n.type === 'police' && n.etat !== 'ko').length;
-    if (civils < 13 && Math.random() < dt * 5) this.naitre(Math.random() < 0.22 ? 'dada' : 'civil');
+    // près du Khau Galli, la ruelle des gargotes est noire de monde : plus de passants, et ils naissent dans l'allée
+    const galli = Math.hypot(j.x - GALLI.x, j.z - GALLI.z) < 62;
+    if (civils < (galli ? 30 : 13) && Math.random() < dt * (galli ? 9 : 5)) this.naitre(Math.random() < (galli ? 0.07 : 0.22) ? 'dada' : 'civil', galli && Math.random() < 0.85);
     const voulu = this.recherche >= 1 ? Math.min(4, Math.floor(this.recherche)) : 0;
     if (police < voulu && Math.random() < dt * 0.7) this.naitre('police');
     for (let i = P.length - 1; i >= 0; i--) {

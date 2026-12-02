@@ -105,10 +105,16 @@ Object.assign(SIGNS, {
   mh29: ['MH29 चहा', 'Postal Ground', '#2a7f3a', '#ffffff'],
   premacha: ['प्रेमाचा चहा', 'Premacha Chaha · Tiranga Chowk', '#f6f1e6', '#b3231c'],      // the real fascia: white board, red lettering
   pizzapuz: ['PIZZA PUZZLE', 'Pizza · Burger · Sandwich', '#c4161c', '#ffe9a0'],
+  dosa: ['डोसा कॉर्नर', 'Dosa · Idli · Uttapam', '#f6efe0', '#8a2a14'],
+  pavbhaji: ['पावभाजी सेंटर', 'Pav Bhaji · Pulav', '#c93a1a', '#fff3c4'],
+  chinese: ['चायनीज भेल', 'Noodles · Manchurian · Rice', '#16803c', '#ffffff'],
+  misal: ['कोल्हापुरी मिसळ', 'Misal Pav · Poha · Upma', '#8a1a14', '#ffe9a0'],
+  biryani: ['हैदराबादी बिर्याणी', 'Chicken · Veg · Egg', '#2a1a10', '#ffd36b'],
+  icecream: ['आईस्क्रीम पार्लर', 'Kulfi · Falooda · Shakes', '#e8498f', '#ffffff'],
 });
 const SHOP_SIGNS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 'chaha', 'vada'];
 const KEYS = Object.keys(SIGNS);
-const COLS = 3, SW = 682, SH = 112, ATLAS = 2048, ATLAS_H = 4096;
+const COLS = 3, SW = 682, SH = 112, ATLAS = 2048, ATLAS_H = 4480;
 const slotUV = (key) => {
   const i = Math.max(0, KEYS.indexOf(key)), cx = (i % COLS) * SW, cy = Math.floor(i / COLS) * SH;
   return [(cx + 2) / ATLAS, (cy + 2) / ATLAS_H, (cx + SW - 2) / ATLAS, (cy + SH - 2) / ATLAS_H];
@@ -661,85 +667,120 @@ function camion(B, x, z, a) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// KHAU GALLI: the food lane behind the steps at the south end of the Postal Ground. Two rows of tin-roofed stalls face an aisle full
+// KHAU GALLI: the food lane behind the steps at the south end of the Postal Ground. Two rows of small tin-roofed eateries (thirteen a side,
+// shoulder to shoulder, each with its own board, counter and queue of customers) face an aisle crowded with strollers and full
 // of plastic tables and chairs under strings of bulbs (Street View, Feb 2023: Wah Momos' yellow board, the fruit carts, the blue
 // stools, the tree over the shed; Google Maps names: Wah Momos, Rolls Nation, Rio Foods, Momo G, Chaat Khazana, MH29 Chaha, Premacha
 // Chaha, Pizza Puzzle). Row A (north) faces south, row B (south) faces north; x runs west, z north.
 export const GALLI = { x: -12, z: -89.5 };
 function buildKhauGalli(B) {
-  const rnd = rng32(7711), CX = GALLI.x, ZA = -84, ZB = -95;
+  const rnd = rng32(7711), CX = GALLI.x, ZA = -84, ZB = -98, ZC = (ZA + ZB) / 2;      // the two rows of stalls and the middle of the aisle between them
   const TIN2 = lin('#9aa0a4'), STEEL = lin('#c9ccd0'), PLAST = [lin('#e6b422'), lin('#2f5fa0'), lin('#c4161c'), lin('#2e8b57'), lin('#e9e5dc')];
+  const TOITS = [TIN2, lin('#b9402a'), TIN2, lin('#2f5fa0'), lin('#8d9196'), lin('#d9a21c')];
+  const peau = [lin('#8a5a3c'), lin('#a06a48'), lin('#7a4a30'), lin('#946040')], pantalons = [lin('#2a3a5a'), lin('#2a2a30'), lin('#4a4034'), lin('#1f2f4a')];
+  const chemises = ['#c4161c', '#2f5fa0', '#e6e0d0', '#2a2a30', '#6a3a6a', '#e8a31c', '#2e8b57', '#8c5a30', '#d96a1c', '#4a8fb8'].map(lin);
   // the paved forecourt: warm beige tiles under the sheds (Street View 360, Aug 2022)
   B.frame(CX, GALLI.z, 0).box(0, -0.03, 0, 76, 0.1, 24, lin('#b4a487'), M.pavers, { noSolid: true });
-  const stall = (x, z, face, key, wall, w = 4.6, chai = false) => {
-    // the stalls stand on a stone plinth, a few wide steps above the tiled aisle (the Rio Foods 360 photo): two treads, 0.17 m each
-    const rot = face > 0 ? Math.PI : 0, LIFT = 0.34, F0 = B.frame(x, z, rot), F = B.frame(x, z, rot, LIFT), D = 2.6, ET = 1.3;
+  // a person standing at (x, z) looking along heading th (the front is (sin th, cos th)); k picks the clothes
+  const gens = (x, z, th, k) => {
+    const F = B.frame(x, z, th), femme = k % 5 === 2, sh = chemises[k % chemises.length];
+    for (const s of [-0.11, 0.11]) F.box(s, 0, 0, 0.15, 0.86, 0.2, femme ? lin('#7a2a5a') : pantalons[k % 4], M.plain, { noSolid: true });
+    F.box(0, 0.84, 0, 0.44, 0.62, 0.26, sh, M.plain, { noSolid: true });
+    for (const s of [-1, 1]) F.box(s * 0.29, 0.86, 0, 0.1, 0.56, 0.13, sh, M.plain, { noSolid: true });
+    F.ball(0, 1.6, 0, 0.115, 0.14, 0.12, peau[k % 4], M.plain, 6, 4);
+    if (k % 3 === 0) F.box(0.14, 1.04, 0.2, 0.14, 0.12, 0.14, lin('#e8e0d0'), M.plain, { noSolid: true });       // a plate or a cup in the hand
+  };
+  let nPers = 0;
+  // a small eatery: stone plinth two treads above the aisle, a tin canopy, a counter, a signboard and the crowd waiting at it.
+  // kind: 'snack' | 'chai' | 'steam' (momo steamer) | 'tawa' (griddle) | 'glass' (sweets cabinet)
+  const stall = (x, z, face, key, wall, kind, i) => {
+    const w = 2.8, rot = face > 0 ? Math.PI : 0, LIFT = 0.34, F0 = B.frame(x, z, rot), F = B.frame(x, z, rot, LIFT), D = 2.6, ET = 1.3;
     const blk = (cx, cz, bw, bd, top) => { F0.box(cx, 0, cz, bw, top, bd, lin('#a9a59c'), M.stone, { noSolid: true }); const p = F0.pt(cx, 0, cz); B.solids.push([p[0], p[2], F0.a, bw / 2, bd / 2, top]); };
     blk(0, 0.58, w + 1.0, 3.7, LIFT); blk(0, 2.65, w + 1.0, 0.4, LIFT / 2);
     F.box(0, 0, 0, w, 2.5, D, wall, M.house, { front: M.shop, topMat: M.roof, topCol: CONC });
     F.box(0, 0, ET + 0.25, w - 0.5, 0.95, 0.65, lin('#cfc8b8'), M.plain);                                  // the counter
-    F.box(0, 2.55, ET + 1.0, w + 0.8, 0.09, 2.7, TIN2, M.tin, { noSolid: true });                           // the tin canopy over the seats
+    F.box(0, 2.55, ET + 1.0, w + 0.8, 0.09, 2.7, TOITS[i % TOITS.length], M.tin, { noSolid: true });        // the tin canopy over the customers
     for (const sx of [-w / 2 - 0.25, w / 2 + 0.25]) F.cyl(sx, -LIFT, ET + 2.2, 0.05, 0.05, 2.55 + LIFT, IRON, M.metal, 5);
     F.sign(0, 2.0, ET + 2.4, w + 0.2, (w + 0.2) * SH / SW, key);
-    for (let k = -1; k <= 1; k++) F.ball(k * (w / 3), 2.35, ET + 1.6, 0.09, 0.12, 0.09, [1.0, 0.86, 0.5], M.lamp, 6, 4);   // bare bulbs
-    // a steel stove, pans and glasses on the counter
-    F.cyl(-w * 0.28, 0.95, ET + 0.25, 0.3, 0.28, 0.45, STEEL, M.metal, 8);
-    F.cyl(-w * 0.28, 1.4, ET + 0.25, 0.26, 0.2, 0.14, lin('#4a4a4a'), M.metal, 8);
-    if (chai) {      // big kettles on the fire and a row of glasses
+    for (const k of [-1, 1]) F.ball(k * (w / 3), 2.35, ET + 1.6, 0.09, 0.12, 0.09, [1.0, 0.86, 0.5], M.lamp, 6, 4);   // bare bulbs
+    F.box(-w / 2 + 0.3, 1.1, ET + 0.7, 0.5, 0.7, 0.04, lin('#1d2a22'), M.plain, { noSolid: true });          // a chalk menu board hanging from the counter
+    F.cyl(w / 2 - 0.12, 0, ET + 0.3, 0.16, 0.16, 0.5, lin('#c4161c'), M.metal, 8);                          // the gas cylinder
+    F.cyl(-w * 0.28, 0.95, ET + 0.25, 0.3, 0.28, 0.45, STEEL, M.metal, 8);                                   // a steel stove
+    if (kind === 'chai') {      // big kettles on the fire and a row of glasses
       for (const k of [0, 1]) { F.ball(-w * 0.12 + k * 0.7, 1.65, ET + 0.25, 0.3, 0.26, 0.3, STEEL, M.metal, 8, 5); F.tube([-w * 0.12 + k * 0.7 + 0.25, 1.7, ET + 0.25], [-w * 0.12 + k * 0.7 + 0.5, 1.95, ET + 0.25], 0.05, 0.04, STEEL, M.metal, 5); }
-      for (let k = 0; k < 7; k++) F.cyl(w * 0.05 + k * 0.2, 0.95, ET + 0.45, 0.045, 0.04, 0.12, lin('#e8e0d0'), M.plain, 6);
-    } else for (let k = 0; k < 4; k++) F.box(w * 0.12 + k * 0.45, 0.95, ET + 0.35, 0.34, 0.28 + 0.05 * (k % 2), 0.34, lin(k % 2 ? '#cfc9bd' : '#b9402a'), M.plain, { noSolid: true });
+      for (let k = 0; k < 6; k++) F.cyl(w * 0.02 + k * 0.17, 0.95, ET + 0.45, 0.045, 0.04, 0.12, lin('#e8e0d0'), M.plain, 6);
+    } else if (kind === 'steam') {      // a tall steamer of momos
+      for (let k = 0; k < 3; k++) F.cyl(-w * 0.28, 1.4 + k * 0.21, ET + 0.25, 0.3, 0.3, 0.2, STEEL, M.metal, 10);
+      F.ball(-w * 0.28, 2.02, ET + 0.25, 0.3, 0.1, 0.3, STEEL, M.metal, 10, 3);
+      for (let k = 0; k < 3; k++) F.cyl(w * 0.1 + k * 0.4, 0.95, ET + 0.4, 0.15, 0.13, 0.1, [lin('#c4161c'), lin('#e8e0d0'), lin('#e8b820')][k], M.plain, 8);
+    } else if (kind === 'tawa') {      // a round griddle, a stack of plates and hanging onions
+      F.cyl(-w * 0.15, 1.4, ET + 0.25, 0.5, 0.5, 0.05, lin('#2a2a2e'), M.metal, 14);
+      for (let k = 0; k < 5; k++) F.cyl(w * 0.22, 0.95 + k * 0.05, ET + 0.4, 0.2, 0.2, 0.05, lin('#e8e0d0'), M.plain, 8);
+      for (let k = 0; k < 5; k++) F.ball(-0.9 + k * 0.4, 2.2, ET + 0.9, 0.09, 0.1, 0.09, lin('#b3485a'), M.plain, 6, 4);
+    } else if (kind === 'glass') {      // a glass cabinet of sweets and samosas
+      F.box(0.05, 0.95, ET + 0.15, w - 0.9, 0.62, 0.5, lin('#bfe0ea'), M.glass, { noSolid: true });
+      for (let k = 0; k < 6; k++) F.box(-0.7 + k * 0.28, 1.0, ET + 0.15, 0.2, 0.12, 0.28, [lin('#e8731c'), lin('#f1ede2'), lin('#d6196a'), lin('#e8b820')][k % 4], M.plain, { noSolid: true });
+    } else for (let k = 0; k < 4; k++) F.box(w * 0.12 + k * 0.4, 0.95, ET + 0.35, 0.34, 0.28 + 0.05 * (k % 2), 0.34, lin(k % 2 ? '#cfc9bd' : '#b9402a'), M.plain, { noSolid: true });
+    // the customers waiting at the counter, facing it
+    const n = 2 + (i % 3);
+    for (const [lx, lz] of [[-0.9, 3.2], [-0.1, 3.55], [0.85, 3.25], [0.3, 3.95]].slice(0, n + 1)) { const p = F0.pt(lx + (rnd() - 0.5) * 0.3, 0, lz + (rnd() - 0.5) * 0.2); gens(p[0], p[2], F0.a + Math.PI + (rnd() - 0.5) * 0.7, nPers++); }
     return F;
   };
-  const MUR = [lin('#d9d2c2'), lin('#c9bba0'), lin('#b8c4cc'), lin('#d9c8a0'), lin('#c6b0a0')];
-  // row A (north, faces south) and row B (south, faces north)
+  const MUR = [lin('#d9d2c2'), lin('#c9bba0'), lin('#b8c4cc'), lin('#d9c8a0'), lin('#c6b0a0'), lin('#cbb08a')];
+  // row A (north, faces south) and row B (south, faces north): thirteen small eateries in each, shoulder to shoulder, 3.6 m apart
   // (Premacha Chaha is NOT in the lane: Google Maps and Street View put it across the road at Tiranga Chowk, see buildPremacha)
-  [['wahmomos', 9], ['rolls', 3], ['mh29', -4, true], ['chaat', -19], ['pizzapuz', -27]].forEach(([k, x, chai], i) => stall(x, ZA, 1, k, MUR[i % MUR.length], 4.6, !!chai));
-  [['riofoods', 9], ['momog', 3]].forEach(([k, x], i) => stall(x, ZB, -1, k, MUR[(i + 2) % MUR.length]));
-  // carts along row B: fruit (papaya, mango), a paan kiosk, a tea cart
-  const chariot = (x, couleur, fruit) => {
-    const F = B.frame(x, ZB + 0.2, 0);
+  const RA = [['wahmomos', 'steam'], ['rolls', 'tawa'], ['s7', 'glass'], ['chaat', 'snack'], ['vada', 'tawa'], ['mh29', 'chai'], ['pizzapuz', 'tawa'], ['dosa', 'tawa'], ['juice', 'snack'], ['s8', 'snack'], ['pavbhaji', 'tawa'], ['vadacafe', 'snack'], ['icecream', 'glass']];
+  const RB = [['riofoods', 'snack'], ['momog', 'steam'], ['chinese', 'tawa'], ['chaha', 'chai'], ['misal', 'snack'], ['s10', 'glass'], ['biryani', 'steam'], ['rolls', 'tawa'], ['vada', 'snack'], ['dosa', 'tawa'], ['chaat', 'snack'], ['pizzapuz', 'tawa'], ['s7', 'glass']];
+  RA.forEach(([k, kind], i) => stall(9.4 - 3.6 * i, ZA, 1, k, MUR[i % MUR.length], kind, i));
+  RB.forEach(([k, kind], i) => stall(9.4 - 3.6 * i - 0.9, ZB, -1, k, MUR[(i + 2) % MUR.length], kind, i + 1));
+  // street vendors at the west end of the aisle: fruit, sugar-cane juice, a snack cart under a red-and-white umbrella
+  const chariot = (x, z, couleur, fruit, a = 0) => {
+    const F = B.frame(x, z, a);
     F.box(0, 0.62, 0, 2.2, 0.12, 1.1, lin('#8a6a3c'), M.plain, { noSolid: true });
     for (const s of [-1, 1]) F.cyl(s * 1.0, 0.0, 0.62, 0.3, 0.3, 0.07, lin('#2a2a2a'), M.metal, 10);
     F.box(0, 0.74, 0, 2.0, 0.34, 0.9, couleur, M.plain, { noSolid: true });
     if (fruit) for (let k = 0; k < 12; k++) F.ball(-0.8 + (k % 6) * 0.32, 1.02, -0.2 + Math.floor(k / 6) * 0.4, 0.15, 0.13, 0.15, fruit[k % fruit.length], M.plain, 6, 4);
     F.cyl(0.9, 0.7, -0.4, 0.04, 0.04, 1.8, IRON, M.metal, 5); F.cyl(0, 2.45, -0.4, 1.3, 1.3, 0.05, lin('#e8731c'), M.cloth, 10);
   };
-  chariot(-5, lin('#6a4a22'), [lin('#e8b820'), lin('#e08a10'), lin('#c4161c')]);
-  chariot(-12, lin('#2a7f3a'), [lin('#e8b820'), lin('#7ab030')]);
-  chariot(-19, lin('#c4161c'), null);
-  {      // a snack cart under a red-and-white umbrella at the far end of the aisle (Rio Foods 360 photo)
-    const F = B.frame(-28, GALLI.z - 1.7, 0.3);
+  chariot(-38.5, ZC + 1.9, lin('#6a4a22'), [lin('#e8b820'), lin('#e08a10'), lin('#c4161c')]);
+  chariot(-38.5, ZC - 1.9, lin('#2a7f3a'), [lin('#e8b820'), lin('#7ab030')]);
+  chariot(-44, ZC + 0.4, lin('#c4161c'), null, 0.2);
+  {      // the snack cart (Rio Foods 360 photo)
+    const F = B.frame(-41.5, ZC - 1.4, 0.3);
     F.box(0, 0.5, 0, 1.6, 0.8, 0.9, lin('#c9ccd0'), M.metal);
     for (const s of [-0.6, 0.6]) F.cyl(s, 0, 0.5, 0.26, 0.26, 0.06, lin('#2a2a2a'), M.metal, 10);
     F.cyl(0, 1.3, 0, 0.03, 0.03, 1.15, IRON, M.metal, 5);
     F.cyl(0, 2.05, 0, 1.45, 0.08, 0.45, lin('#c4161c'), M.cloth, 12);
     F.cyl(0, 1.86, 0, 1.5, 1.45, 0.2, lin('#f1ede2'), M.cloth, 12);
   }
-  // the tables and chairs in the aisle, with people eating and drinking chai
-  const couleursGens = ['#c4161c', '#2f5fa0', '#e6e0d0', '#2a2a30', '#6a3a6a', '#e8a31c', '#2e8b57', '#8c5a30'].map(lin);
+  // the plastic tables and chairs down the middle of the aisle, nearly every chair taken
   let n = 0;
-  for (let t = 0; t < 9; t++) {
-    const tx = 10 - t * 4.1 + (t % 2) * 0.4, tz = GALLI.z + (t % 2 ? 1.1 : -1.3), F = B.frame(tx, tz, 0);
+  for (let t = 0; t < 10; t++) {
+    const tx = 8 - t * 4.4 + (t % 2) * 0.5, tz = ZC + (t % 2 ? 0.6 : -0.6), F = B.frame(tx, tz, 0);
     F.cyl(0, 0, 0, 0.5, 0.5, 0.72, lin('#e9e5dc'), M.plain, 10);
     F.cyl(0, 0.72, 0, 0.5, 0.5, 0.04, lin('#d8d2c4'), M.plain, 10);
     for (let c = 0; c < 4; c++) {
       const a = c * Math.PI / 2 + t * 0.7, cx = Math.sin(a) * 0.85, cz = Math.cos(a) * 0.85, col = PLAST[(t + c) % PLAST.length];
       F.box(cx, 0, cz, 0.42, 0.44, 0.42, col, M.plain, { noSolid: true });
       F.box(cx + Math.sin(a) * 0.2, 0.44, cz + Math.cos(a) * 0.2, 0.42, 0.42, 0.05, col, M.plain, { noSolid: true });
-      if (rnd() < 0.62) {      // somebody sitting there
-        const shirt = couleursGens[(n++) % couleursGens.length];
+      if (rnd() < 0.85) {      // somebody sitting there
+        const shirt = chemises[(n++) % chemises.length];
         F.box(cx, 0.46, cz, 0.38, 0.58, 0.24, shirt, M.plain, { noSolid: true });
-        F.ball(cx, 1.2, cz, 0.12, 0.14, 0.12, lin(['#8a5a3c', '#a06a48', '#7a4a30'][n % 3]), M.plain, 6, 4);
-        F.box(cx - Math.sin(a) * 0.22, 0.46, cz - Math.cos(a) * 0.22, 0.3, 0.14, 0.34, lin('#2a3a5a'), M.plain, { noSolid: true });
+        F.ball(cx, 1.2, cz, 0.12, 0.14, 0.12, peau[n % 4], M.plain, 6, 4);
+        F.box(cx - Math.sin(a) * 0.22, 0.46, cz - Math.cos(a) * 0.22, 0.3, 0.14, 0.34, pantalons[n % 4], M.plain, { noSolid: true });
       }
     }
-    F.cyl(0.12, 0.76, 0.1, 0.03, 0.03, 0.12, lin('#e8e0d0'), M.plain, 5);
+    for (const [dx, dz, c] of [[0.12, 0.1, '#e8e0d0'], [-0.2, -0.15, '#d8b070']]) F.cyl(dx, 0.76, dz, 0.035, 0.03, 0.09, lin(c), M.plain, 6);
+  }
+  // the people strolling and queueing in the walkways between the stalls and the tables
+  for (let k = 0; k < 28; k++) {
+    const x = 11 - rnd() * 46, side = k % 2 ? 1 : -1, z = ZC + side * (2.05 + rnd() * 0.7);
+    gens(x, z, rnd() < 0.5 ? Math.PI / 2 + (rnd() - 0.5) * 0.6 : -Math.PI / 2 + (rnd() - 0.5) * 0.6, nPers++);
   }
   // string lights across the aisle, a banner over the entrance, the old shed with its water tank, a neem
-  for (let x = 12; x > -30; x -= 3.2) { const F = B.frame(x, GALLI.z, 0); for (let k = -4; k <= 4; k++) F.ball(0, 3.45 - 0.06 * (4 - Math.abs(k)) * 0.5, k * 1.0, 0.06, 0.08, 0.06, [1.0, 0.8, 0.4], M.lamp, 5, 3); }
+  for (let x = 12; x > -37; x -= 3.2) { const F = B.frame(x, ZC, 0); for (let k = -3; k <= 3; k++) F.ball(0, 3.45 - 0.06 * (3 - Math.abs(k)) * 0.5, k * 1.0, 0.06, 0.08, 0.06, [1.0, 0.8, 0.4], M.lamp, 5, 3); }
   {
-    const F = B.frame(14, GALLI.z, Math.PI / 2);      // across the aisle at the east entrance
+    const F = B.frame(14, ZC, Math.PI / 2);      // across the aisle at the east entrance
     for (const s of [-1, 1]) F.cyl(s * 5.2, 0, 0, 0.08, 0.08, 4.4, IRON, M.metal, 6);
     F.box(0, 3.8, 0, 11, 0.9, 0.1, lin('#b3151c'), M.plain, { noSolid: true });
     F.sign(0, 3.72, 0.12, 10.4, 10.4 * SH / SW, 'khau'); F.sign(0, 3.72, -0.12, 10.4, 10.4 * SH / SW, 'khau', true);
