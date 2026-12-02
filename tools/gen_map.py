@@ -509,6 +509,10 @@ for key, e, n, w, d, floors in SHOPS:
         if moved > 14:
             print('moved', key, round(moved), 'm')
 
+# the Natraj Music Academy easter egg street (src/oeuf.js, built by hand from Street View): nothing generated there
+EGG = (-446.8, -403.5)
+reserve(corners(EGG[0], EGG[1], 0.0, 46, 62))
+
 # institution blocks first (kind 2: government / hospital)
 for k, w, d, fl, col in (('collector', 74, 18, 3, 0), ('collector2', 46, 14, 2, 1), ('collector3', 40, 14, 2, 1),
                          ('hospital', 40, 15, 3, 2), ('hospital2', 52, 15, 3, 2), ('hospital3', 38, 16, 2, 2), ('hospital4', 26, 13, 2, 0)):
@@ -800,7 +804,7 @@ data = {
     'field': flat(FIELD), 'ground': flat(GROUND_OUT),
     'walls': [[rnd(a[0]), rnd(a[1]), rnd(b[0]), rnd(b[1]), h, st] for a, b, h, st in walls],
     'buildings': [[rnd(x), rnd(z), rnd(a, 3), rnd(w), rnd(d), f, k, c, rnd(s, 3)] for x, z, a, w, d, f, k, c, s in buildings],
-    'trees': [[rnd(x), rnd(z), t, rnd(s, 2)] for x, z, t, s in trees],
+    'trees': [[rnd(x), rnd(z), t, rnd(s, 2)] for x, z, t, s in trees if not (abs(x - EGG[0]) < 24 and abs(z - EGG[1]) < 32)],
     'shops': [[k, rnd(x), rnd(z), rnd(a, 3), w, d, f] for k, x, z, a, w, d, f in shops],
     'lm': {k: [rnd(v[0]), rnd(v[1]), rnd(v[2], 3)] for k, v in LM.items()},
     'bounds': [XMIN, XMAX, ZMIN, ZMAX],

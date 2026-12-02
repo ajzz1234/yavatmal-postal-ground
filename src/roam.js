@@ -6,6 +6,7 @@ import { MAP } from './mapdata.js';
 import { genre, LONGUEUR } from './world.js';
 import { ASSISE, RECUL, BruitRx, MoteurRx } from './rx100.js';
 import { ECHELLES, FUSEES } from './ville.js';
+import { OEUF } from './oeuf.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -368,6 +369,11 @@ export class Roam {
       return;
     }
     if (this.horsJeu() || this.grimpe) return;
+    const hl = OEUF.heli;
+    if (hl && Math.hypot(hl.x - this.j.x, hl.z - this.j.z) < 4.2 && Math.abs(this.j.y - hl.y) < 2.6) {
+      this.jet = { t: 180, turbo: true }; this.jetCool = 0; this.argent += 1000;
+      this.dire(['EASTER EGG! Natraj Music Academy ka helicopter! 3 minute ka turbo flight, ₹1000 bonus!']); this.fx('demarrage', { gain: 0.9 }); return;
+    }
     const lad = this.echelleProche();
     if (lad) { this.grimpe = { l: lad }; this.j.action = null; this.j.vy = 0; return; }
     const j = this.j, dm = Math.hypot(this.moto.x - j.x, this.moto.z - j.z), da = Math.hypot(this.auto.x - j.x, this.auto.z - j.z), vol = this.vehiculeProche();
@@ -422,7 +428,8 @@ export class Roam {
       return;
     }
     this.jetCool = (this.jetCool || 0) - dt;
-    if (!this.jet && this.jetCool <= 0) for (const f of FUSEES) if (Math.hypot(f.x - j.x, f.z - j.z) < 1.7 && j.y < 1.0) { this.jet = { t: 30 }; this.dire(['Jetpack mil gaya! Espace dabake ud, bhau!']); this.fx('demarrage', { gain: 0.7 }); break; }
+    if (!this.vuOeuf && Math.hypot(OEUF.x - j.x, OEUF.z - j.z) < 60) { this.vuOeuf = true; this.dire(['Natraj Music Academy, Tanga Chowk Road: Yavatmal ka chhupa hua kona! Chhat pe kuch hai...']); }
+    if ((!this.jet || this.jet.t < 40) && this.jetCool <= 0) for (const f of FUSEES) if (Math.hypot(f.x - j.x, f.z - j.z) < 1.7 && j.y < 1.0) { this.jet = { t: 120 }; this.dire(['Jetpack mil gaya, full tank! Espace dabake ud, poora Yavatmal upar se dekh!']); this.fx('demarrage', { gain: 0.7 }); break; }
     if (a) {
       a.t += dt;
       if (!a.fait && a.t >= a.dur * (a.type === 'poing' ? 0.45 : 0.5)) { a.fait = true; this.toucher(a.type); }
@@ -438,7 +445,7 @@ export class Roam {
       const y = this.cam.yaw, fx = Math.sin(y), fz = Math.cos(y), rx = Math.cos(y), rz = -Math.sin(y);
       let mx = fx * e.av - rx * e.cote, mz = fz * e.av - rz * e.cote; const m = Math.hypot(mx, mz) || 1; mx /= m; mz /= m;
       const enVol = this.jet && this.jet.t > 0 && j.y > (this.sup || 0) + 0.3;
-      v = (enVol ? 9 : e.vite ? 5.6 : 1.75) * Math.min(1, Math.hypot(e.av, e.cote)) * (j.action ? 0.25 : 1);
+      v = (enVol ? (this.jet.turbo ? 26 : 15) * (e.vite ? 1.6 : 1) : e.vite ? 5.6 : 1.75) * Math.min(1, Math.hypot(e.av, e.cote)) * (j.action ? 0.25 : 1);
       j.th = vers(j.th, Math.atan2(mx, mz), 1 - Math.exp(-dt * 11));
       j.x += mx * v * dt; j.z += mz * v * dt;
     }
@@ -448,12 +455,12 @@ export class Roam {
     if (vole) {      // jetpack : on pousse avec Espace, sinon on plane doucement
       this.jet.t -= dt;
       if (this.keys.has(' ') || this.jetBtn) {
-        j.vy = Math.min(j.vy + 24 * dt, 6.5);
+        j.vy = Math.min(j.vy + 26 * dt, this.jet.turbo ? 11 : 8);
         this.tJet = (this.tJet || 0) - dt; if (this.tJet <= 0) { this.tJet = 0.2; this.fx('swish', { gain: 0.45, rate: 0.5 + Math.random() * 0.2 }); }
       } else j.vy = Math.max(j.vy - 7 * dt, -2.6);
       if (this.jet.t <= 0) { this.jet = null; this.jetCool = 8; this.dire(['Jetpack khatam, bhau! Landing dhoondh!']); }
     } else if (j.y > sup) j.vy -= 9.8 * dt;
-    j.y = Math.min(80, j.y + j.vy * dt);
+    j.y = Math.min(260, j.y + j.vy * dt);
     if (j.y <= sup) { j.y = sup; if (j.vy < 0) j.vy = 0; }
     const q = this.obst.pousser(j.x, j.z, 0.30, j.y); j.x = q.x; j.z = q.z;
     // les voitures garées sont des obstacles pleins
@@ -739,7 +746,9 @@ export class Roam {
     else if (this.mode === 'pied' && !this.message) {
       const dm = Math.hypot(this.moto.x - j.x, this.moto.z - j.z), da = Math.hypot(this.auto.x - j.x, this.auto.z - j.z);
       const vol = this.cibleVol, lad = this.echelleProche();
-      if (lad && !this.grimpe) t = '<kbd>F</kbd> Climb the ladder to the roof';
+      const hl = OEUF.heli;
+      if (hl && Math.hypot(hl.x - j.x, hl.z - j.z) < 4.2 && Math.abs(j.y - hl.y) < 2.6) t = '<kbd>F</kbd> Start the helicopter · easter egg';
+      else if (lad && !this.grimpe) t = '<kbd>F</kbd> Climb the ladder to the roof';
       else if (vol && vol.d < Math.min(dm - 0.6, da) + 0.5) t = '<kbd>F</kbd> Pull the driver out · take the ' + vol.asp.nom;
       else if (dm < 2.6 && dm - 0.6 < da) t = '<kbd>F</kbd> Ride the RX100'; else if (da < 3.6) t = '<kbd>F</kbd> Drive the Padmini';
     } else if (this.mode !== 'pied' && Math.abs(j.v) < 4) t = '<kbd>F</kbd> Get off';

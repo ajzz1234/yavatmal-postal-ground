@@ -4,6 +4,7 @@
 import { MAP } from './mapdata.js';
 import { Program } from './glx.js';
 import { BOUTIQUES, bati } from './boutiques.js';
+import { OEUF } from './oeuf.js';
 import { TOWN_VS, TOWN_FS, TREE_VS, TREE_FS, TOWN_DEPTH_VS, TOWN_DEPTH_FS, TREE_DEPTH_VS, TREE_DEPTH_FS } from './sh_ville.js';
 
 const lin = (hex) => [0, 2, 4].map(i => Math.pow(parseInt(hex.slice(i + 1, i + 3), 16) / 255, 2.2));
@@ -82,6 +83,12 @@ Object.assign(SIGNS, {
   natraj0: ['नटराज संगीत अकादमी', '', '#4a0f1c', '#ffd36b'],
   natraj1: ['NATRAJ MUSIC ACADEMY', '', '#4a0f1c', '#ffd36b'],
   natraj2: ['YAVATMAL ( MAIN LINE )', '', '#ffd36b', '#4a0f1c'],
+  // Tanga Chowk Road, home of the Natraj Music Academy studio (Street View): its neighbours' boards
+  parag: ['पराग ॲग्रो एजन्सीज', '', '#0e6b3a', '#ffffff'],
+  assam: ['आसाम टी कंपनी', '', '#1a7a3a', '#ffffff'],
+  adarsh: ['ADARSH SPORTS & TOYS', '', '#1b1b1b', '#ffffff'],
+  natrajstudio: ['NATRAJ MUSIC ACADEMY', 'Recording / Production Studio', '#4a0f1c', '#ffd36b'],
+  husain: ['गुलाम हुसैन', 'Kirana & General Stores', '#a81c1c', '#ffffff'],
 });
 const SHOP_SIGNS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 'chaha', 'vada'];
 const KEYS = Object.keys(SIGNS);
@@ -362,6 +369,127 @@ function buildEchelles(B) {
     for (const s of [-0.2, 0.2]) { F.cyl(s, 0.85, 0.22, 0.13, 0.13, 0.9, lin('#c4161c'), M.metal, 8); F.cyl(s, 0.5, 0.22, 0.1, 0.03, 0.4, ORANGE, M.lamp, 6); }
     F.cyl(0, 1.9, 0, 0.05, 0.05, 8, CYAN, M.lamp, 6);
     FUSEES.push({ x, z });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// EASTER EGG: Tanga Chowk Road with the Natraj Music Academy studio, rebuilt from four Street View looks (Nov 2025) taken from the
+// middle of the road, plus a small helicopter on a roof. Local frame at the pin: x = west, z = north; the road runs north-south.
+//   north  : an unfinished three-storey concrete-frame block with the green "पराग ॲग्रो एजन्सीज" board over a yellow shutter,
+//            blue and beige shutters to its left, a rust door and an iron gate to its right, steps in front
+//   west   : a tall grey four-storey block with an orange awning and stair rail (south), then a long concrete block whose floors
+//            step back, with ADARSH SPORTS & TOYS and the Natraj studio board (north)
+//   south  : the Assam Tea stall, a shuttered grey building ahead, the red-orange awning of the west block on its right
+//   east   : a rust-iron grill on an old brown wall, then a row of shuttered shops (purple, maroon) with the Husain kirana board
+function buildAcademie(B) {
+  const X = OEUF.x, Z = OEUF.z;
+  const BETON = lin('#9c9890'), PLAT = lin('#b9b3a6'), GRIS = lin('#a39f98'), RILL = lin('#8a4a2a'), TOLE = lin('#d2531a');
+  const volet = (F, x, lz, w, h, col, y = 0.1) => F.box(x, y, lz, w, h, 0.07, lin(col), M.plain, { noSolid: true });
+  const plein = (F, w, d, H) => B.solids.push([F.pt(0, 0, 0)[0], F.pt(0, 0, 0)[2], F.a, w / 2, d / 2, H]);      // the whole block is solid up to its roof
+  const poteaux = (F, xs, zs, y0, h, col) => { for (const x of xs) for (const z of zs) F.box(x, y0, z, 0.4, h, 0.4, col, M.plain, { noSolid: true }); };
+  // ---- north : the unfinished concrete block, front facing south (local x = east)
+  {
+    const F = B.frame(X, Z + 14, Math.PI), W = 17, D = 8, H0 = 3.4, front = D / 2;
+    F.box(0, 0, 0, W, H0, D, PLAT, M.house, { front: M.shop, topMat: M.roof, topCol: CONC });
+    for (let f = 1; f <= 3; f++) {
+      F.box(0, f * H0 - 0.1, 0, W + 0.4, 0.34, D + 0.4, BETON, M.plain, { noSolid: true });
+      if (f < 3) {
+        poteaux(F, [-8, -4, 0, 4, 8], [-3.6, 3.6], f * H0 + 0.24, H0 - 0.34, BETON);
+        for (const [x, z, w2] of [[-6.2, 3.6, 3.4], [2.1, 3.6, 3.0], [5.5, -3.6, 3.2], [-2, -3.6, 3.6]]) F.box(x, f * H0 + 0.24, z, w2, 1.5 + 0.4 * f, 0.22, lin('#b9805a'), M.plain, { noSolid: true });
+      }
+    }
+    for (let k = 0; k < 18; k++) F.cyl(-8 + (k % 6) * 3.2, 3 * H0 + 0.24, -3.4 + Math.floor(k / 6) * 3.4, 0.014, 0.014, 1.3, lin('#5a3a2a'), M.metal, 4);      // bare rebar
+    const fz = front + 0.05;
+    for (const [x, w, c] of [[-6.5, 3.0, '#cdbf9e'], [-3.2, 3.0, '#2f5fa0'], [0.2, 3.2, '#e6b422'], [3.6, 2.0, '#8a4a2a'], [6.6, 3.2, '#6a3a22']]) volet(F, x, fz, w, 2.9, c);
+    F.sign(0.2, 3.05, front + 0.25, 4.8, 4.8 * SH / SW, 'parag');
+    F.sign(-5.6, 2.85, front + 0.2, 3.2, 3.2 * SH / SW, 'husain');
+    F.box(0, 0, front + 0.9, 15.5, 0.24, 1.8, CONC, M.stone, { noSolid: true }); F.box(0, 0, front + 2.0, 11, 0.12, 0.8, CONC, M.stone, { noSolid: true });
+    plein(F, W, D, 3 * H0);
+  }
+  // ---- west : the tall grey block with the orange awning (south) and the stepped concrete block (north); fronts face east (local x = north)
+  {
+    const F = B.frame(X + 9.6, Z - 8, -Math.PI / 2), W = 12, D = 9, H0 = 3.4, H = 4 * H0, front = D / 2;
+    F.box(0, 0, 0, W, H, D, GRIS, M.house, { front: M.shop, topMat: M.roof, topCol: CONC });
+    for (const x of [-3.7, 0, 3.7]) volet(F, x, front + 0.05, 3.1, 2.7, '#d9d2c2');
+    F.box(0, 2.95, front + 0.55, W - 0.4, 0.08, 1.2, TOLE, M.tin, { noSolid: true });
+    F.box(0, 0.3, front + 1.3, W - 0.6, 0.14, 0.14, TOLE, M.metal, { noSolid: true });
+    for (const z of [front + 0.8, front + 2.1]) F.box(-W / 2 + 0.9, 0.1, z, 0.07, 1.2, 0.07, TOLE, M.metal, { noSolid: true });
+    for (let f = 1; f < 4; f++) {
+      for (let k = -4.5; k <= 4.6; k += 3) F.box(k, f * H0 + 0.7, front + 0.04, 1.8, 1.5, 0.06, lin('#5d7288'), M.glass, { noSolid: true });
+      F.box(0, f * H0 - 0.1, front + 0.3, W + 0.2, 0.2, 0.7, BETON, M.plain, { noSolid: true });
+    }
+    F.box(0, H, 0, W + 0.3, 0.7, D + 0.3, PLAT, M.plain, { noSolid: true });
+    plein(F, W, D, H);
+  }
+  {
+    const F = B.frame(X + 9.6, Z + 15, -Math.PI / 2), W = 26, D = 9, H0 = 3.4, front = D / 2;
+    F.box(0, 0, 0, W, H0, D, PLAT, M.house, { front: M.shop, topMat: M.roof, topCol: CONC });
+    const couleurs = ['#d9d2c2', '#ece6d8', '#cdbf9e', '#d9d2c2', '#9a9a96', '#ece6d8', '#d9d2c2'];
+    for (let k = 0; k < 7; k++) volet(F, -10.8 + k * 3.6, front + 0.05, 3.1, 2.8, couleurs[k]);
+    for (let f = 1; f <= 3; f++) {      // the floors step back, each with a terrace in front of it
+      const dep = D - 1.2 * f, cz = -0.6 * f;
+      F.box(0, f * H0 - 0.1, cz, W, 0.32, dep, BETON, M.plain, { noSolid: true });
+      poteaux(F, [-12, -8, -4, 0, 4, 8, 12], [cz + dep / 2 - 0.3], f * H0 + 0.22, H0 - 0.3, BETON);
+      F.box(0, f * H0 + 0.22, cz - dep / 2 + 0.15, W, H0 - 0.3, 0.3, lin('#a9a59c'), M.plain, { noSolid: true });
+      F.box(0, f * H0 + 0.22, cz + dep / 2 - 0.1, W, 0.9, 0.12, lin('#b0aca2'), M.plain, { noSolid: true });
+    }
+    F.sign(-6.6, 3.05, front + 0.3, 4.9, 4.9 * SH / SW, 'adarsh');
+    F.sign(5.8, 3.9, front - 0.35, 6.4, 6.4 * SH / SW * 1.0, 'natrajstudio');      // the studio, on the first floor
+    B.solids.push([F.pt(0, 0, 0)[0], F.pt(0, 0, 0)[2], F.a, W / 2, D / 2, 4 * H0 + 0.35]);
+    // the roof: a hidden helipad with a small helicopter
+    const P = F.pt(2.5, 4 * H0 + 0.35, -1.0);
+    OEUF.heli = { x: P[0], z: P[2], y: P[1] };
+    const G = B.frame(P[0], P[2], 0.4), ROUGE = lin('#c4161c'), BLANC = lin('#ece9e0'), NOIR = lin('#1b1b1e');
+    G.cyl(0, P[1] - 0.02, 0, 2.7, 2.7, 0.06, lin('#2a2a30'), M.plain, 24); G.cyl(0, P[1] + 0.04, 0, 2.2, 2.2, 0.02, lin('#e0b020'), M.plain, 24);
+    const y0 = P[1] + 0.3;
+    G.ball(0, y0 + 0.95, 0, 0.95, 0.82, 1.55, ROUGE, M.plain, 14, 8);
+    G.ball(0, y0 + 0.82, 1.05, 0.78, 0.6, 0.85, lin('#7fb4d8'), M.glass, 12, 6);
+    G.ball(0, y0 + 1.5, -0.2, 0.5, 0.28, 0.8, BLANC, M.plain, 10, 5);
+    G.tube([0, y0 + 1.0, -1.2], [0, y0 + 1.25, -4.3], 0.28, 0.12, BLANC, M.plain, 8);
+    G.box(0, y0 + 1.05, -4.15, 0.07, 1.0, 0.6, ROUGE, M.plain, { noSolid: true });
+    G.tube([0.12, y0 + 1.55, -4.2], [0.13, y0 + 1.55, -4.2], 0.45, 0.45, NOIR, M.plain, 10);
+    for (const sx of [-0.7, 0.7]) { G.tube([sx, y0 + 0.05, -1.0], [sx, y0 + 0.05, 1.4], 0.05, 0.05, NOIR, M.metal, 5); for (const z of [-0.6, 0.9]) G.tube([sx * 0.8, y0 + 0.2, z], [sx, y0 + 0.05, z], 0.04, 0.04, NOIR, M.metal, 4); }
+    G.cyl(0, y0 + 1.7, 0, 0.1, 0.1, 0.55, NOIR, M.metal, 6);
+    G.box(0, y0 + 2.25, 0, 6.2, 0.06, 0.3, NOIR, M.plain, { noSolid: true }); G.box(0, y0 + 2.25, 0, 0.3, 0.06, 6.2, NOIR, M.plain, { noSolid: true });
+    // a gold beam and a few floating notes, so the spot can be seen across the town
+    G.cyl(0, P[1], 0, 0.1, 0.1, 70, [1.0, 0.85, 0.3], M.lamp, 6);
+    for (let k = 0; k < 9; k++) { const a = k * 2.4, r = 1.6 + (k % 3) * 0.7; G.box(Math.cos(a) * r, P[1] + 4 + k * 1.7, Math.sin(a) * r, 0.5, 0.5, 0.5, [1.0, 0.82, 0.25], M.lamp, { noSolid: true }); }
+    // a ladder up to the roof at the north end of the block
+    const L = F.pt(11.4, 0, front + 0.35), top = 4 * H0 + 0.35;
+    for (const s of [-0.28, 0.28]) F.box(11.4 + s, 0, front + 0.35, 0.05, top + 1.0, 0.05, IRON, M.metal, { noSolid: true });
+    for (let y = 0.35; y < top + 0.9; y += 0.42) F.box(11.4, y, front + 0.35, 0.56, 0.04, 0.05, IRON, M.metal, { noSolid: true });
+    ECHELLES.push({ x: F.pt(11.4, 0, front + 0.85)[0], z: F.pt(11.4, 0, front + 0.85)[2], a: F.a, top });
+  }
+  // ---- south : the shuttered grey building ahead, the Assam Tea stall (front facing north)
+  {
+    const F = B.frame(X - 1.5, Z - 14.5, 0), W = 10, D = 8, H = 7.4, front = D / 2;
+    F.box(0, 0, 0, W, H, D, GRIS, M.house, { front: M.shop, topMat: M.roof, topCol: CONC });
+    volet(F, 0.2, front + 0.05, 4.6, 3.0, '#d9d2c2'); F.box(0.2, 3.3, front + 0.04, 5.2, 0.5, 0.06, lin('#9a968c'), M.plain, { noSolid: true });
+    for (const x of [-3.2, 3.4]) F.box(x, 4.6, front + 0.04, 1.6, 1.5, 0.05, lin('#5d7288'), M.glass, { noSolid: true });
+    plein(F, W, D, H);
+    const T = B.frame(X - 7.4, Z - 9.8, 0);
+    T.box(0, 0, 0, 3.4, 2.7, 2.6, lin('#b0a898'), M.house, { front: M.shop, topMat: M.roof, topCol: CONC });
+    T.box(0, 0.9, 1.4, 2.8, 0.1, 0.9, lin('#e8e0d0'), M.plain, { noSolid: true });
+    T.sign(0, 2.2, 1.38, 3.1, 3.1 * SH / SW, 'assam');
+    T.cyl(1.7, 0, 1.9, 0.18, 0.18, 0.5, lin('#2e6fb0'), M.plain, 8);
+    plein(T, 3.4, 2.6, 2.7);
+  }
+  // ---- east : the old brown wall with a rust grill, then the shuttered shops (fronts face west, local x = south)
+  {
+    const F = B.frame(X - 6.8, Z + 7.5, Math.PI / 2);
+    F.box(0, 0, 0, 12, 1.9, 0.45, lin('#8a6a50'), M.house);
+    F.box(0, 1.9, 0, 12, 1.0, 0.05, RILL, M.rail, { top: false });
+    for (let k = -5.5; k <= 5.6; k += 2.75) F.box(k, 0, 0, 0.45, 2.9, 0.45, lin('#7a5a44'), M.house);
+    const S = B.frame(X - 7.6, Z - 5.5, Math.PI / 2), W = 14, D = 6, H = 3.6, front = D / 2;
+    S.box(0, 0, 0, W, H, D, lin('#b9b3a6'), M.house, { front: M.shop, topMat: M.roof, topCol: CONC });
+    [['#6a3a6a', -5.4], ['#7a2a3a', -2.1], ['#6a3a6a', 1.2], ['#2f5fa0', 4.5]].forEach(([c, x]) => volet(S, x, front + 0.05, 2.9, 2.7, c));
+    S.box(0, 3.0, front + 0.45, W, 0.06, 0.9, lin('#8d969c'), M.tin, { noSolid: true });
+    plein(S, W, D, H);
+    // a neem on the pavement, a few scooters parked in the lane
+    const N = B.frame(X - 9.2, Z - 1.5, 0);
+    N.cyl(0, 0, 0, 0.3, 0.22, 3.4, lin('#5a4030'), M.plain, 8); N.ball(0, 5.0, 0, 3.0, 2.2, 3.0, lin('#3f6b2e'), M.leaf, 10, 6);
+    const bk = B.frame(0, 0, 0);
+    for (const [dx, dz, ya, c] of [[3.9, -3.5, 1.5, '#161618'], [4.2, 2.5, 1.7, '#8c1c14'], [-3.9, -1.0, 1.4, '#16306a'], [-4.0, 5.0, 1.6, '#9aa0a4']]) bike(bk, X + dx, Z + dz, ya, lin(c));
   }
 }
 
@@ -1037,7 +1165,7 @@ export class Ville {
   buildStatic() {
     const gl = this.gl, B = new Builder(), rnd = rng32(29);
     buildGround(B);
-    buildHouses(B); buildEchelles(B);
+    buildHouses(B); buildEchelles(B); buildAcademie(B);
     buildWalls(B);
     buildMaidan(B, rnd);
     buildWest(B, rnd);

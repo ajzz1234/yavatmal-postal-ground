@@ -1,3 +1,4 @@
+import { OEUF } from './oeuf.js';
 import { MAP } from './mapdata.js';
 import { streetAt } from './world.js';
 // MUMBAI : interface Material 3 Expressive. Menu des vues de caméra, bulle d'information, compteur de vitesse,
@@ -289,6 +290,16 @@ function minicarte() {
     // les noms restent droits
     ctx.font = '700 15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,14,8,.9)'; ctx.fillStyle = '#fff3da';
     for (const [nom, nx, nz] of noms) { ctx.save(); ctx.translate(px(nx) - px(x), py(nz) - py(z)); ctx.rotate(-cap); ctx.strokeText(nom, 0, 0); ctx.fillText(nom, 0, 0); ctx.restore(); }
+    { // l'œuf de Pâques : une étoile dorée qui scintille sur la carte
+      ctx.save(); ctx.translate(px(OEUF.x) - px(x), py(OEUF.z) - py(z)); ctx.rotate(-cap);
+      const pul = 0.5 + 0.5 * Math.sin(t / 170);
+      ctx.fillStyle = `rgba(255,214,61,${0.22 + 0.38 * pul})`; ctx.beginPath(); ctx.arc(0, 0, 11 + 9 * pul, 0, 6.29); ctx.fill();
+      ctx.fillStyle = '#ffd23d'; ctx.strokeStyle = '#7a4a00'; ctx.lineWidth = 2; ctx.beginPath();
+      for (let k = 0; k < 10; k++) { const rr = k % 2 ? 5 : 11, an = -Math.PI / 2 + k * Math.PI / 5; ctx[k ? 'lineTo' : 'moveTo'](Math.cos(an) * rr, Math.sin(an) * rr); }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.font = '700 13px system-ui, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,14,8,.9)'; ctx.fillStyle = '#ffe9a0'; ctx.strokeText('♪ Natraj Academy', 0, 24); ctx.fillText('♪ Natraj Academy', 0, 24);
+      ctx.restore();
+    }
     if (r) {      // en mode libre : la moto, la voiture, les havaldars
       const point = (v, teinte, lettre) => { if (!v) return; ctx.save(); ctx.translate(px(v.x) - px(x), py(v.z) - py(z)); ctx.rotate(-cap); ctx.fillStyle = teinte; ctx.beginPath(); ctx.arc(0, 0, 8, 0, 6.29); ctx.fill(); if (lettre) { ctx.fillStyle = '#fff'; ctx.fillText(lettre, 0, 5); } ctx.restore(); };
       point(r.moto, '#c4121f', 'R'); point(r.auto, '#2a6fdb', 'P');
