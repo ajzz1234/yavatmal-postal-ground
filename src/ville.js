@@ -763,13 +763,15 @@ function buildKhauGalli(B) {
 // old four-storey building with stained cream plaster, lattice balconies and a roller-shutter shop beside it. The stall sits in a yard
 // sunk BELOW the footpath: you climb the footpath steps from the road, then go down a couple of steps into a paved yard with a low
 // white parapet on the road side, black metal benches, a black wall painted with a blue kettle, a steel counter on an orange brick wall.
-// Local frame: the building front is the plane z = 0 and looks at the road (+z); x runs along the front. Nothing may go below y = 0 in the
-// engine, so the yard stays at road level and the footpath (and the stair up to the first floor) is the raised part.
+// Local frame: the building front is the plane z = 0 and looks at the road (+z); x runs along the front. The ground is a flat plane at y = -0.22
+// that nothing can dig below, so the yard stays at road level and the footpath in front of the old building is built 1.25 m HIGH instead: five
+// steps up from the road onto it, a retaining wall and railing shutting the yard off from the road, and a six-riser stone stair going DOWN
+// from the footpath into the yard, which is walled in by the building, the black kettle wall and the footpath's own side.
 export const PREMACHA = { x: -49, z: -124.5, a: 1.17 };
 function buildPremacha(B) {
   const { x, z, a } = PREMACHA, F = B.frame(x, z, a), rnd = rng32(4321);
   const WALL = lin('#d6cab0'), STEEL = lin('#c9ccd0'), WHITE2 = lin('#f3efe6'), PAVE = lin('#a3958b'), BLACK = lin('#17171a'), STONEC = lin('#b4ada1'), BLUE = lin('#1d5fbd'), SLAB = lin('#cdc2a8');
-  const W = 14, D = 11, H = 14.1, ZP = 4.66, FOOT = 0.54;
+  const W = 14, D = 11, H = 14.1, ZP = 4.66, FOOT = 1.25;      // FOOT : the high footpath in front of the old building; the yard is 1.25 m below it
   const block = (cx, cz, w, d, top, col, mat = M.stone) => { F.box(cx, 0, cz, w, top, d, col, mat, { noSolid: true }); const p = F.pt(cx, 0, cz); B.solids.push([p[0], p[2], F.a, w / 2, d / 2, top]); };
   const peau = [lin('#8a5a3c'), lin('#a06a48'), lin('#7a4a30')], chemises = ['#c4161c', '#2f5fa0', '#e6e0d0', '#2a2a30', '#6a3a6a', '#e8a31c', '#2e8b57', '#8c5a30'].map(lin);
   const debout = (cx, cz, k) => {
@@ -793,23 +795,28 @@ function buildPremacha(B) {
     F.box(-4.6, f * 3.4 + 0.8, 0.45, 0.9, 0.6, 0.5, lin('#e4e1da'), M.plain, { noSolid: true });                       // an air conditioner
   }
   // the roller-shutter shop to the left of the stall (grey shutter under a blue board)
-  F.box(-3.4, 0, 0.06, 5.0, 3.0, 0.12, lin('#7d8287'), M.metal, { noSolid: true });
+  F.box(-3.4, FOOT, 0.06, 5.0, 1.75, 0.12, lin('#7d8287'), M.metal, { noSolid: true });                                // its floor is the high footpath
   F.box(-3.4, 3.0, 0.08, 5.4, 0.5, 0.1, lin('#1f4d9c'), M.plain, { noSolid: true }); F.sign(-3.4, 3.0, 0.14, 5.2, 5.2 * SH / SW, 's9');
   // ---- the footpath platform in front of the old building, with two steps up from the road
   block(-3.9, ZP / 2, 8.2, ZP, FOOT, STONEC, M.pavers);
-  block(-4.2, ZP + 0.18, 4.0, 0.36, 0.36, STONEC); block(-4.2, ZP + 0.54, 4.0, 0.36, 0.18, STONEC);
+  for (let k = 0; k < 5; k++) block(-4.2, ZP + 0.17 + 0.34 * (4 - k), 4.0, 0.34, 0.25 * (k + 1), STONEC);        // five stone steps up from the road
   F.box(-3.9, FOOT - 0.01, ZP - 0.1, 8.2, 0.04, 0.2, lin('#e0b020'), M.kerb, { noSolid: true });                       // yellow-and-black kerb edge
   // the outside stair (orange rail) to the first floor, climbed from the footpath
-  for (let k = 0; k < 11; k++) block(-7.2, 4.15 - 0.3 * k, 1.4, 0.3, FOOT + 0.255 * (k + 1), lin('#b9b1a2'));
+  for (let k = 0; k < 11; k++) block(-7.2, 4.15 - 0.3 * k, 1.4, 0.3, FOOT + 0.2 * (k + 1), lin('#b9b1a2'));
   block(-7.2, 0.45, 1.4, 1.1, 3.6, lin('#b9b1a2'));
   F.box(-7.2, 3.6, 0.07, 1.0, 2.1, 0.1, lin('#3a2a1e'), M.plain, { noSolid: true });
   for (const sx of [-7.85, -6.55]) F.tube([sx, FOOT + 0.95, 4.35], [sx, 3.6 + 0.95, 0.9], 0.03, 0.03, lin('#e8731c'), M.metal, 5);
   // ---- the sunken yard: pavers at road level, two steps down from the footpath, a white parapet along the road
   F.box(4.0, -0.03, ZP / 2, 7.6, 0.08, ZP, PAVE, M.pavers, { noSolid: true });
-  block(0.38, 1.65, 0.36, 1.9, 0.36, STONEC); block(0.74, 1.65, 0.36, 1.9, 0.18, STONEC);
-  F.box(0.12, FOOT, 0.35, 0.06, 0.9, 0.7, IRON, M.rail, { top: false }); F.box(0.12, FOOT, 3.63, 0.06, 0.9, 2.06, IRON, M.rail, { top: false });
-  block(4.0, ZP - 0.12, 7.6, 0.28, 1.0, WHITE2, M.plain);
-  F.box(4.0, 1.0, ZP - 0.12, 7.9, 0.1, 0.4, BLACK, M.plain, { noSolid: true });
+  for (let k = 0; k < 5; k++) block(0.2 + 0.34 * k + 0.17, 2.0, 0.34, 1.5, FOOT - 0.2083 * (k + 1), STONEC);        // the stair down into the yard: six risers of 21 cm
+  for (const zz of [1.25, 2.75]) {                                                                                         // its two sloping hand-rails
+    F.tube([0.2, FOOT + 0.9, zz], [1.9, 0.9, zz], 0.03, 0.03, IRON, M.metal, 5);
+    F.tube([0.25, FOOT, zz], [0.25, FOOT + 0.9, zz], 0.03, 0.03, IRON, M.metal, 5); F.tube([1.9, 0, zz], [1.9, 0.9, zz], 0.03, 0.03, IRON, M.metal, 5);
+  }
+  block(4.0, ZP - 0.16, 7.7, 0.32, FOOT, STONEC, M.stone);                                                              // the road side is a retaining wall at footpath height
+  F.box(4.0, FOOT + 0.1, ZP - 0.16, 7.7, 0.8, 0.04, IRON, M.rail, { top: false, noSolid: true });
+  { const p = F.pt(4.0, 0, ZP - 0.16); B.solids.push([p[0], p[2], F.a, 3.85, 0.1, FOOT + 0.9]); }                         // ...with an invisible fence so nobody drops in from the road
+  F.box(4.0, FOOT, ZP - 0.16, 7.9, 0.1, 0.44, BLACK, M.plain, { noSolid: true });
   block(7.95, ZP / 2, 0.3, ZP, 3.0, BLACK, M.plain);
   F.ball(7.72, 1.45, 2.3, 0.07, 0.5, 0.62, BLUE, M.plain, 10, 6); F.ball(7.72, 2.0, 2.3, 0.05, 0.14, 0.24, BLUE, M.plain, 8, 4);      // the blue kettle painted on the black wall
   F.tube([7.7, 1.5, 1.72], [7.7, 2.05, 1.25], 0.05, 0.035, BLUE, M.plain, 5); F.tube([7.7, 1.85, 2.88], [7.7, 1.3, 3.1], 0.04, 0.04, BLUE, M.plain, 5);
@@ -823,6 +830,10 @@ function buildPremacha(B) {
   F.ball(7.38, 3.0, 3.38, 0.22, 0.26, 0.05, lin('#e8731c'), M.plain, 8, 5);
   F.box(4.0, 3.55, 3.1, 7.8, 1.6, 0.14, lin('#2a0a12'), M.plain, { noSolid: true }); F.sign(4.0, 3.68, 3.19, 7.4, 7.4 * SH / SW, 'natraj1');
   for (const px of [0.6, 7.4]) F.box(px, 3.55, 2.95, 0.1, 1.5, 0.1, IRON, M.metal, { noSolid: true });
+  // a blade sign on a post at the head of the stair, so the stall is spotted from the road and from the footpath
+  F.cyl(-1.0, FOOT, 3.9, 0.04, 0.04, 2.2, BLACK, M.metal, 6);
+  F.box(-1.0, FOOT + 1.55, 3.9, 2.3, 0.62, 0.06, WHITE2, M.plain, { noSolid: true });
+  F.sign(-1.0, FOOT + 1.62, 3.94, 2.1, 2.1 * SH / SW, 'premacha'); F.sign(-1.0, FOOT + 1.62, 3.86, 2.1, 2.1 * SH / SW, 'premacha', true);
   // ---- inside: an orange brick wall with notes pinned on it, shelves of jars, the steel counter, stove, kettles and glasses
   F.box(4.0, 0.1, 0.07, 7.4, 2.9, 0.12, lin('#a9532a'), M.plain, { noSolid: true });
   for (let k = 0; k < 11; k++) F.box(0.9 + rnd() * 6.2, 1.2 + rnd() * 1.4, 0.15, 0.3, 0.4, 0.02, WHITE2, M.plain, { noSolid: true });
@@ -841,11 +852,11 @@ function buildPremacha(B) {
     for (const s of [-1, 1]) F.box(bx + s * (len / 2 - 0.12), 0, bz, 0.05, 0.4, 0.38, BLACK, M.metal, { noSolid: true });
   }
   assis(3.1, 2.62, 0); assis(4.0, 2.62, 5); assis(6.1, 3.22, 2);
-  for (const [sx, sz, c] of [[1.9, 2.4, '#2f5fa0'], [2.2, 3.1, '#c4161c']]) F.cyl(sx, 0, sz, 0.2, 0.18, 0.42, lin(c), M.plain, 8);
-  assis(1.9, 2.4, 6);
+  for (const [sx, sz, c] of [[0.85, 1.05, '#2f5fa0'], [1.2, 0.62, '#c4161c']]) F.cyl(sx, 0, sz, 0.2, 0.18, 0.42, lin(c), M.plain, 8);
+  assis(0.85, 1.05, 6);
   // ---- scooters on the road edge, a neem, and the roof ladder on the left wall
   const bk = B.frame(0, 0, 0);
-  [[-5.4, 6.7, '#161618'], [-4.2, 6.4, '#8c1c14'], [-2.9, 6.8, '#16306a'], [-1.6, 6.5, '#9aa0a4']].forEach(([lx, lz, c], i) => { const p = F.pt(lx, 0, lz); bike(bk, p[0], p[2], a + 0.1 * i, lin(c)); });
+  [[1.3, 6.7, '#161618'], [2.5, 6.5, '#8c1c14'], [3.7, 6.8, '#16306a'], [4.9, 6.6, '#9aa0a4']].forEach(([lx, lz, c], i) => { const p = F.pt(lx, 0, lz); bike(bk, p[0], p[2], a + Math.PI + 0.1 * i, lin(c)); });
   F.cyl(10.5, 0, 8.5, 0.36, 0.26, 4.6, lin('#5a4030'), M.plain, 8); F.ball(10.5, 6.8, 8.5, 4.4, 2.8, 4.4, lin('#3f6b2e'), M.leaf, 10, 6);
   {
     const w0 = F.pt(-W / 2, 0, -D / 2), G = B.frame(w0[0], w0[2], a - Math.PI / 2);
