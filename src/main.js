@@ -914,11 +914,11 @@ function gatherCars() {
     drawList.push({ s, d: A.d, y: A.y + 0.001, heading: b.th + (dir < 0 ? Math.PI : 0) + (A.couche ? (A.ph - 0.5) * 1.2 : 0), yawRel: 0, roll: 0, pitch: 0, wheel: 0, brake: 0, steer: 0, v, hero: 0,
       paint: A.c1, paint2: A.c2, stripes: 0, th: b.th, shape: [A.esp, A.couche, A.ph], len: 1, ech: 1 });
   }
-  // MUMBAI : l'idole de Ganesh du cortège, tracée au rayon, sur le plateau du camion, face au joueur qui arrive
+  // YAVATMAL : l'idole de Durga Mata du cortège, tracée au rayon, sur le plateau du camion, face au joueur qui arrive
   if (world.evt) {
     const S = jS(world.evt.j) + 0.6, b = world.road.at(S, tA);
     drawList.push({ s: S, d: 0, y: 1.3, heading: b.th + Math.PI, yawRel: 0, roll: 0, pitch: 0, wheel: 0, brake: 0, steer: 0, v: 0, hero: 0,
-      paint: [0.82, 0.30, 0.10], paint2: [0.55, 0.02, 0.03], stripes: 0, th: b.th, shape: [5, 0, 0], len: 1, ech: 6 });
+      paint: [0.84, 0.55, 0.34], paint2: [0.66, 0.015, 0.04], stripes: 0, th: b.th, shape: [5, 0, 0], len: 1, ech: 6 });
   }
   for (let i = 0; i < 8; i++) {
     const c = drawList[i];
@@ -1071,8 +1071,8 @@ function render() {
 }
 
 // --- boucle ---
-// MUMBAI : la surprise, un cortège de Ganpati Visarjan qui prend un carrefour devant. Le premier vers 50 s, puis toutes les deux minutes et demie.
-const VIS = { t: Q.get('visarjan') === '1' ? 2 : 50, phase: 0, beni: false };
+// YAVATMAL : la surprise, un cortège de Navratri avec la grande idole de Durga Mata qui prend un carrefour devant. Le premier vers 50 s, puis toutes les deux minutes et demie.
+const VIS = { t: Q.get('visarjan') === '1' || Q.get('navratri') === '1' ? 2 : 50, phase: 0, beni: false };
 function majVisarjan(dt) {
   const p = world.p;
   if (!world.evt) {
@@ -1092,7 +1092,7 @@ function majVisarjan(dt) {
   }
   if (VIS.phase === 1 && !VIS.beni && devant > 6 && devant < 70 && p.v < 2.5) {
     VIS.beni = true;
-    score.casse(5000, "Bappa's blessing");
+    score.casse(5000, "Mata's blessing");
     sound.say('ashirwad', true);
     dispatchEvent(new CustomEvent('visarjan', { detail: { etat: 'ashirwad' } }));
   }

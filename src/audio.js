@@ -79,9 +79,16 @@ export class Sound {
 
   async charger() {
     const ctx = this.ctx;
-    // tous les bruitages sont fabriqués au chargement
-    const M = this.manifeste = { version: 1, boucles: BOUCLES, coups: COUPS, voix: {}, f0: HAUTEURS };
-    for (const n of [...M.boucles, ...M.coups]) { const b = sonFabrique(ctx, n); this.buf[n] = M.boucles.includes(n) ? this.boucle(b) : b; }
+    // les vrais enregistrements (sons/sons.json et les mp3) quand ils sont là ; sinon chaque bruitage est fabriqué par le code (sfx.js)
+    const r = await fetch('sons/sons.json').catch(() => null);
+    const reel = r && r.ok ? await r.json().catch(() => null) : null;      // sans sons/sons.json (dépôt public), on ne cherche aucun fichier
+    const M = this.manifeste = reel || { version: 1, boucles: BOUCLES, coups: COUPS, voix: {}, f0: HAUTEURS };
+    const lire = async (f) => { const r = await fetch('sons/' + f + '?v=' + (M.version || 1)); if (!r.ok) throw new Error('absent'); return await ctx.decodeAudioData(await r.arrayBuffer()); };
+    await Promise.all([...M.boucles, ...M.coups].map(async (n) => {
+      let b; try { if (!reel) throw 0; b = await lire(n + '.mp3'); } catch (e) { b = sonFabrique(ctx, n); }
+      this.buf[n] = M.boucles.includes(n) ? this.boucle(b) : b;
+    }));
+    await this.chargerFx();
     this.demarrer();
     this.pret = true; this.tPret = ctx.currentTime;
     this.master.gain.setTargetAtTime(this.muted ? 0 : 0.7, ctx.currentTime, 0.6);
@@ -97,6 +104,22 @@ export class Sound {
         fetch('sons/ajzz/' + f).then(r => r.arrayBuffer()).then(a => ctx.decodeAudioData(a)).then(b => { l.b = b; }).catch(() => {});
       });
     }).catch(() => {});
+  }
+
+  // Les bruitages libres de droits (coups, pas, cris, moto) : sons/fx et sons/moto, chacun avec sa liste. Un fichier absent est ignoré.
+  async chargerFx() {
+    const ctx = this.ctx;
+    for (const dos of ['fx', 'moto']) {
+      const L = await fetch('sons/' + dos + '/liste.json').then(r => r.ok ? r.json() : []).catch(() => []);
+      await Promise.all(L.map(async (n) => { try { const r = await fetch('sons/' + dos + '/' + n + '.mp3'); if (r.ok) this.buf[n] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch (e) { /* ignoré */ } }));
+    }
+    this.familles = {}; this.fxPret = true;
+  }
+  // Une variante au hasard d'une famille (poing → poing_1, poing_2…) ; un nom entier joue ce fichier.
+  joue(famille, o) {
+    if (this.buf[famille]) return this.play(famille, o);
+    const F = (this.familles || (this.familles = {}))[famille] || (this.familles[famille] = Object.keys(this.buf).filter(n => n.startsWith(famille + '_') && /^\d+$/.test(n.slice(famille.length + 1))));
+    return F.length ? this.play(F[Math.floor(Math.random() * F.length)], o) : null;
   }
 
   // Rend un son parfaitement bouclable : la fin est fondue dans le début (les fichiers compressés ont toujours un petit blanc aux extrémités).

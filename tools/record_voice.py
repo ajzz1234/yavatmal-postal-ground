@@ -19,8 +19,10 @@ SR = model.config.sampling_rate
 STYLE = ("speaks in a warm, friendly, small-town Vidarbha style, casual and playful, "
          "with an energetic and expressive delivery at a moderately fast pace. "
          "The recording is close-sounding and very clear, with no background noise.")
-HI = sys.argv[3] if len(sys.argv) > 3 else 'Rohit'
-MR = sys.argv[4] if len(sys.argv) > 4 else 'Sanjay'
+ONLY = set(sys.argv[3].split(',')) if mode == 'only' else None      # python tools/record_voice.py . only remise_1,frole_2 : just those lines
+shift = 1 if ONLY else 0
+HI = sys.argv[3 + shift] if len(sys.argv) > 3 + shift else 'Rohit'
+MR = sys.argv[4 + shift] if len(sys.argv) > 4 + shift else 'Sanjay'
 MARATHI = re.compile(r'ळ|आहे|चालव|काय|लागली|वाचलो|करूया|इथे|कुठे|नाही|जत्रा|लवकर|तुझी|घेतोस|पुढच्या|समजला|आणि|पाऊस|बावा|हलकासा|झालं|चिवडा|घाबरले|हे बघ|वादळ|लय |ऑफिसची|मैदानाला|सारखी')
 
 def dire(texte, voix):
@@ -53,9 +55,13 @@ if mode == 'test':
         print(f'{cat}_{n} {voix} {len(a)/SR:.1f}s audio in {time.time()-t0:.0f}s', flush=True)
 else:
     out = root / 'sons' / 'ajzz'; out.mkdir(parents=True, exist_ok=True); done = []
+    if ONLY:
+        old = out / 'liste.json'; done = json.loads(old.read_text(encoding='utf-8')) if old.exists() else []
     for cat, n, h in lignes:
+        if ONLY and f'{cat}_{n}' not in ONLY: continue
         voix = MR if MARATHI.search(h) else HI
-        t0 = time.time(); a = dire(h, voix); f = f'{cat}_{n}.mp3'; mp3(a, out / f); done.append(f)
+        t0 = time.time(); a = dire(h, voix); f = f'{cat}_{n}.mp3'; mp3(a, out / f)
+        if f not in done: done.append(f)
         (out / 'liste.json').write_text(json.dumps(done, indent=1), encoding='utf-8')
         print(f'{f} {voix} {len(a)/SR:.1f}s in {time.time()-t0:.0f}s', flush=True)
     (out / 'liste.json').write_text(json.dumps(done, indent=1), encoding='utf-8')

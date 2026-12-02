@@ -473,7 +473,10 @@ for key, e, n, w, d, floors in SHOPS:
             dd = dist(q, pin)
             if dd < 70:
                 near.append((dd, back, q, (vx / math.sqrt(l2), vz / math.sqrt(l2))))
-    near.sort(key=lambda it: it[0])
+    # shops front the main road when it is close; Westend Mall (Trends) opens straight onto Dhamangaon Road, never onto a side turning
+    if key == 'westend':
+        near = [it for it in near if it[1] == 11.4] or near
+    near.sort(key=lambda it: (0 if it[1] == 11.4 and it[0] < 48 else 1, it[0]))
     done = False
     for dd, back, q, tan in near[:60]:
         nx, nz = (pin[0] - q[0]), (pin[1] - q[1])

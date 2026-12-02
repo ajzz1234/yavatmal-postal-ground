@@ -183,7 +183,7 @@ pret(() => {
   }, true);
   addEventListener('keydown', (e) => { if (e.key === 'Escape') rfermer(); });
 
-  // ---- la surprise : Ganpati Visarjan
+  // ---- la surprise : le cortège de Navratri et la grande idole de Durga Mata
   const gulal = $('gulal'), ban = $('banner');
   let tB = 0;
   const banniere = (icone, titre, sous, ms) => {
@@ -192,8 +192,8 @@ pret(() => {
   };
   addEventListener('visarjan', (e) => {
     const k = e.detail.etat;
-    if (k === 'debut') { gulal.classList.add('on'); banniere('celebration', 'GANPATI BAPPA MORYA!', 'Visarjan procession ahead · stop for a blessing', 4200); }
-    if (k === 'ashirwad') banniere('volunteer_activism', "BAPPA'S BLESSING", 'You stopped for the procession · +5,000', 3600);
+    if (k === 'debut') { gulal.classList.add('on'); banniere('celebration', 'JAI MATA DI!', 'Navratri Durga procession ahead · stop for a blessing', 4200); }
+    if (k === 'ashirwad') banniere('volunteer_activism', "MATA'S BLESSING", 'You stopped for the procession · +5,000', 3600);
     if (k === 'fin') { gulal.classList.remove('on'); }
   });
 

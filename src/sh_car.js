@@ -321,61 +321,92 @@ float mapAuto(vec3 p){
   if (roue < d) { d = roue; gAutoM = 2.0; }
   return d * 0.85;
 }
-// >>> MUMBAI l'idole de Ganesh du cortège de Visarjan, tracée au rayon. Repère en mètres (q = p × 6) : y vers le haut, z vers l'avant.
-// matières : 1 peau (uPaint), 2 dhoti rouge (uPaint2), 3 or, 4 blanc (yeux, défense), 5 lotus rose, 6 auréole qui luit, 7 noir
+// >>> YAVATMAL l'idole de Durga Mata du cortège de Navratri, tracée au rayon : la déesse debout sur le lotus, dix bras armés, auréole de lumières,
+// son lion à gauche, Mahishasura terrassé par le trident à droite. Repère en mètres (q = p × 6) : y vers le haut, z vers l'avant.
+// matières : 1 peau (uPaint), 2 sari rouge (uPaint2), 3 or, 4 blanc (yeux, conque), 5 lotus rose, 6 auréole qui luit, 7 lion, 8 peau verte de l'asura
 float gIdoleM = 1.0;
 float sdEll(vec3 p, vec3 r){ float k0 = length(p / r), k1 = length(p / (r * r)); return k0 * (k0 - 1.0) / max(k1, 1e-5); }
 float mapIdole(vec3 q){
-  float ax = abs(q.x);
-  vec3 qs = vec3(ax, q.y, q.z);
-  // le lotus : un disque aux pétales festonnés
-  float ang = atan(q.z, q.x);
-  float lotus = max(length(q.xz) - 2.05 - 0.14 * abs(sin(ang * 8.0)), abs(q.y - 0.32) - 0.32) - 0.05;
+  vec3 g = vec3(q.x - 0.55, q.y, q.z);            // repère de la déesse
+  vec3 gs = vec3(abs(g.x), g.y, g.z);
+  // le lotus qui porte le groupe
+  float ang = atan(q.z, q.x - 0.1);
+  float lotus = max(length(vec2(q.x - 0.1, q.z * 1.2)) - 2.55 - 0.12 * abs(sin(ang * 9.0)), abs(q.y - 0.30) - 0.30) - 0.05;
   float d = lotus; gIdoleM = 5.0;
-  // le dhoti : les jambes croisées, en tissu rouge
-  float dhoti = sdEll(q - vec3(0.0, 1.0, 0.35), vec3(1.75, 0.62, 1.15));
-  if (dhoti < d) { d = dhoti; gIdoleM = 2.0; }
-  // le corps : ventre rond, torse, tête, oreilles en éventail, bras
-  float peau = sdEll(q - vec3(0.0, 2.25, 0.45), vec3(1.28, 1.15, 1.08));
-  peau = smin(peau, sdEll(q - vec3(0.0, 3.25, 0.05), vec3(1.15, 0.95, 0.82)), 0.35);
-  peau = smin(peau, length(q - vec3(0.0, 4.55, 0.25)) - 0.95, 0.30);
-  peau = smin(peau, sdEll(q - vec3(0.0, 4.95, 0.55), vec3(0.70, 0.45, 0.55)), 0.2);       // le front
-  float oreille = sdEll(qs - vec3(1.30, 4.45, -0.05), vec3(0.78, 1.02, 0.11)) - 0.02;
-  peau = smin(peau, oreille, 0.15);
-  // la trompe : une chaîne de segments qui descend et s'enroule vers la droite
-  float tr = sdCapA(q, vec3(0.0, 4.35, 1.05), vec3(0.0, 3.75, 1.32), 0.30);
-  tr = min(tr, sdCapA(q, vec3(0.0, 3.75, 1.32), vec3(0.18, 3.15, 1.36), 0.24));
-  tr = min(tr, sdCapA(q, vec3(0.18, 3.15, 1.36), vec3(0.52, 2.82, 1.22), 0.19));
-  tr = min(tr, sdCapA(q, vec3(0.52, 2.82, 1.22), vec3(0.72, 2.95, 1.02), 0.15));
-  peau = smin(peau, tr, 0.12);
-  // quatre bras : les deux de devant (bénédiction, plat de modaks), les deux levés derrière
-  float bras = sdCapA(qs, vec3(1.0, 3.55, 0.25), vec3(1.42, 2.95, 0.70), 0.24);
-  bras = min(bras, sdCapA(qs, vec3(1.42, 2.95, 0.70), vec3(1.20, 3.05, 1.25), 0.20));
-  bras = min(bras, sdCapA(qs, vec3(1.0, 3.85, -0.20), vec3(1.75, 4.55, -0.35), 0.22));
-  bras = min(bras, sdCapA(qs, vec3(1.75, 4.55, -0.35), vec3(1.75, 5.30, -0.25), 0.19));
-  peau = smin(peau, bras, 0.18);
+  // le sari rouge, la taille, le corsage
+  float sari = sdEll(g - vec3(0.0, 1.95, 0.0), vec3(0.92, 1.45, 0.70));
+  sari = smin(sari, sdEll(g - vec3(0.0, 3.2, 0.0), vec3(0.62, 0.60, 0.50)), 0.30);
+  sari = smin(sari, sdEll(g - vec3(0.0, 4.1, 0.0), vec3(0.68, 0.62, 0.46)), 0.18);
+  if (sari < d) { d = sari; gIdoleM = 2.0; }
+  // la peau : cou, tête, nez, dix bras
+  float peau = length(g - vec3(0.0, 5.28, 0.06)) - 0.50;
+  peau = smin(peau, sdCapA(g, vec3(0.0, 4.5, 0.0), vec3(0.0, 4.95, 0.05), 0.20), 0.15);
+  peau = smin(peau, sdEll(g - vec3(0.0, 5.18, 0.50), vec3(0.09, 0.14, 0.10)), 0.08);
+  vec3 S = vec3(0.60, 4.55, 0.0);
+  float bras = sdCapA(gs, S, vec3(1.00, 3.95, 0.30), 0.14);
+  bras = min(bras, sdCapA(gs, S, vec3(1.55, 4.55, 0.15), 0.13));
+  bras = min(bras, sdCapA(gs, S, vec3(1.85, 5.35, 0.05), 0.13));
+  bras = min(bras, sdCapA(gs, S, vec3(1.70, 6.20, 0.00), 0.13));
+  bras = min(bras, sdCapA(gs, S, vec3(1.15, 6.95, 0.00), 0.13));
+  for (int k = 0; k < 5; k++) {
+    vec3 hnd = k == 0 ? vec3(1.00, 3.95, 0.30) : (k == 1 ? vec3(1.55, 4.55, 0.15) : (k == 2 ? vec3(1.85, 5.35, 0.05) : (k == 3 ? vec3(1.70, 6.20, 0.0) : vec3(1.15, 6.95, 0.0))));
+    bras = min(bras, length(gs - hnd) - 0.17);
+  }
+  peau = smin(peau, bras, 0.12);
   if (peau < d) { d = peau; gIdoleM = 1.0; }
-  // la couronne dorée à étages, le collier, la ceinture, le plat de modaks, la hache levée
-  float h = clamp((q.y - 5.30) / 2.5, 0.0, 1.0);
-  float couronne = max(length(q.xz - vec2(0.0, 0.15)) - mix(0.92, 0.10, h) - 0.06 * step(0.5, fract(q.y * 2.2)), abs(q.y - 6.55) - 1.25);
-  couronne = min(couronne, length(q - vec3(0.0, 7.95, 0.15)) - 0.17);
-  couronne = min(couronne, length(vec2(length(q.xz - vec2(0.0, 0.1)) - 0.88, q.y - 3.95)) - 0.07);
-  couronne = min(couronne, length(vec2(length(q.xz - vec2(0.0, 0.45)) - 1.24, q.y - 1.68)) - 0.07);
-  couronne = min(couronne, max(length(q.xz - vec2(-1.20, 1.30)) - 0.40, abs(q.y - 3.05) - 0.04));
-  couronne = min(couronne, length((q - vec3(-1.20, 3.18, 1.30)) * vec3(1.0, 0.8, 1.0)) - 0.13);
-  couronne = min(couronne, sdBox3(qs - vec3(1.75, 5.55, -0.25), vec3(0.04, 0.32, 0.22), 0.03));
-  if (couronne < d) { d = couronne; gIdoleM = 3.0; }
-  // les yeux, la défense
-  float yeux = length(qs - vec3(0.36, 4.82, 1.02)) - 0.14;
-  yeux = min(yeux, sdCapA(q, vec3(-0.35, 4.05, 1.08), vec3(-0.48, 3.72, 1.32), 0.07));
-  if (yeux < d) { d = yeux; gIdoleM = 4.0; }
+  // l'or : couronne à étages, collier, ceinture, boucles d'oreilles, trident, épée, disque, masse
+  float h = clamp((q.y - 5.65) / 1.85, 0.0, 1.0);
+  float or = max(length(g.xz - vec2(0.0, 0.05)) - mix(0.60, 0.09, h) - 0.05 * step(0.5, fract(q.y * 2.4)), abs(q.y - 6.58) - 0.93);
+  or = min(or, length(g - vec3(0.0, 7.62, 0.05)) - 0.14);
+  or = min(or, length(vec2(length(g.xz * vec2(1.0, 1.3)) - 0.60, g.y - 4.45)) - 0.06);
+  or = min(or, length(vec2(length(g.xz) - 0.64, g.y - 3.40)) - 0.07);
+  or = min(or, length(gs - vec3(0.50, 5.05, 0.10)) - 0.08);
+  or = min(or, sdBox3(gs - vec3(1.55, 5.25, 0.15), vec3(0.05, 0.72, 0.015), 0.01));
+  or = min(or, sdBox3(gs - vec3(1.55, 4.52, 0.15), vec3(0.17, 0.03, 0.03), 0.01));
+  or = min(or, length(vec2(length(gs.xy - vec2(1.85, 5.78)) - 0.36, gs.z - 0.05)) - 0.045);
+  or = min(or, sdCapA(q, vec3(-0.45, 3.60, 0.30), vec3(-0.45, 4.90, 0.30), 0.05));
+  or = min(or, length(q - vec3(-0.45, 5.10, 0.30)) - 0.22);
+  float tri = sdCapA(q, vec3(1.55, 0.95, 0.40), vec3(1.55, 7.40, 0.40), 0.05);
+  tri = min(tri, sdCapA(q, vec3(1.25, 6.70, 0.40), vec3(1.85, 6.70, 0.40), 0.045));
+  tri = min(tri, sdCapA(q, vec3(1.25, 6.70, 0.40), vec3(1.25, 7.30, 0.40), 0.045));
+  tri = min(tri, sdCapA(q, vec3(1.85, 6.70, 0.40), vec3(1.85, 7.30, 0.40), 0.045));
+  or = min(or, tri);
+  if (or < d) { d = or; gIdoleM = 3.0; }
+  // les yeux, la conque
+  float bl = length(vec3(gs.x - 0.20, g.y - 5.32, g.z - 0.45)) - 0.075;
+  bl = min(bl, sdEll(gs - vec3(1.70, 6.55, 0.05), vec3(0.20, 0.28, 0.18)));
+  vec3 lq = q - vec3(-1.7, 0.0, 0.0);
+  bl = min(bl, length(vec3(abs(lq.x) - 0.20, q.y - 2.33, q.z - 1.55)) - 0.075);
+  if (bl < d) { d = bl; gIdoleM = 4.0; }
+  // le lion : corps, poitrail, crinière, tête, museau, oreilles, pattes, queue
+  float lion = sdEll(lq - vec3(0.0, 1.50, -0.10), vec3(0.72, 0.68, 1.05));
+  lion = smin(lion, sdEll(lq - vec3(0.0, 1.75, 0.80), vec3(0.62, 0.70, 0.50)), 0.25);
+  lion = smin(lion, sdEll(lq - vec3(0.0, 2.15, 0.85), vec3(0.95, 0.95, 0.62)), 0.20);
+  lion = smin(lion, length(lq - vec3(0.0, 2.10, 1.25)) - 0.50, 0.20);
+  lion = smin(lion, sdEll(lq - vec3(0.0, 1.92, 1.68), vec3(0.28, 0.22, 0.30)), 0.12);
+  lion = smin(lion, length(vec3(abs(lq.x) - 0.42, lq.y - 2.72, lq.z - 1.10)) - 0.14, 0.10);
+  lion = min(lion, sdCapA(vec3(abs(lq.x), lq.yz).xyz, vec3(0.45, 1.20, -0.60), vec3(0.45, 0.55, -0.35), 0.19));
+  lion = min(lion, sdCapA(vec3(abs(lq.x), lq.yz).xyz, vec3(0.40, 1.15, 0.80), vec3(0.40, 0.55, 0.95), 0.17));
+  lion = min(lion, sdCapA(lq, vec3(0.0, 1.70, -1.05), vec3(-0.15, 2.30, -1.55), 0.09));
+  lion = min(lion, length(lq - vec3(-0.15, 2.38, -1.60)) - 0.17);
+  if (lion < d) { d = lion; gIdoleM = 7.0; }
+  // Mahishasura, terrassé sous le trident : corps vert, tête de buffle, cornes
+  vec3 as = q - vec3(1.60, 0.0, 0.70);
+  float asura = sdEll(as - vec3(0.0, 0.85, 0.0), vec3(0.50, 0.28, 0.90));
+  asura = smin(asura, length(as - vec3(0.0, 0.95, 1.00)) - 0.36, 0.12);
+  asura = min(asura, sdCapA(as, vec3(0.35, 0.70, -0.50), vec3(0.55, 0.60, -0.95), 0.12));
+  asura = min(asura, sdCapA(as, vec3(-0.35, 0.70, -0.50), vec3(-0.55, 0.60, -0.95), 0.12));
+  if (asura < d) { d = asura; gIdoleM = 8.0; }
+  float corne = min(sdCapA(as, vec3(0.28, 1.15, 1.05), vec3(0.55, 1.25, 1.10), 0.05), sdCapA(as, vec3(-0.28, 1.15, 1.05), vec3(-0.55, 1.25, 1.10), 0.05));
+  corne = min(corne, min(sdCapA(as, vec3(0.55, 1.25, 1.10), vec3(0.62, 1.55, 1.05), 0.04), sdCapA(as, vec3(-0.55, 1.25, 1.10), vec3(-0.62, 1.55, 1.05), 0.04)));
+  if (corne < d) { d = corne; gIdoleM = 3.0; }
   // l'auréole : un grand disque doré derrière la tête, bordé de lumières
-  float aur = max(length(q.xy - vec2(0.0, 5.0)) - 2.75, abs(q.z + 0.95) - 0.05);
-  aur = max(aur, -(length(q.xy - vec2(0.0, 5.0)) - 2.35) + 0.0 * q.z);
+  float aur = max(length(g.xy - vec2(0.0, 5.6)) - 2.30, abs(g.z + 0.95) - 0.05);
+  aur = max(aur, -(length(g.xy - vec2(0.0, 5.6)) - 1.95));
   if (aur < d) { d = aur; gIdoleM = 6.0; }
   return d;
 }
-// <<< MUMBAI
+// <<< YAVATMAL
 // >>> MUMBAI la Porte de l'Inde, tracée au rayon. Repère en mètres (q = p × 18) : x le long du front (26 m), y vers le haut, z l'axe de l'arche.
 // Basalte jaune, style indo-sarrasin : grand arc brisé central, arcs latéraux et niches, corniches, attique ajouré de jalis,
 // dôme central bas, quatre tourelles octogonales à coupoles et flèches.
@@ -960,7 +991,7 @@ vec3 autoCol(vec3 p, vec3 n, vec3 nW, float m, vec3 R, float F, float vis, float
   return col;
 }
 // <<< MUMBAI
-// >>> MUMBAI couleur de l'idole : peinture brillante, dorures, lotus rose, auréole aux ampoules allumées
+// >>> YAVATMAL couleur de l'idole de Durga : peau peinte, sari rouge bordé d'or, dorures, lotus rose, lion, asura vert, auréole aux ampoules allumées
 vec3 idoleCol(vec3 p, vec3 n, vec3 nW, float m, vec3 R, float F, float vis, float ndl, float aoY, float sunSpec){
   vec3 q = p * 6.0, env = envCar(R);
   env = env / (1.0 + 0.3 * max(env.r, max(env.g, env.b)));
@@ -969,7 +1000,9 @@ vec3 idoleCol(vec3 p, vec3 n, vec3 nW, float m, vec3 R, float F, float vis, floa
   vec3 col;
   if (m < 1.5) {
     vec3 alb = uPaint;
-    if (q.y > 4.95 && q.y < 5.45 && abs(q.x) < 0.09 && q.z > 0.6) alb = vec3(0.65, 0.02, 0.02);      // le tilak
+    vec2 tl = vec2(q.x - 0.55, q.y - 5.52);
+    if (length(tl) < 0.065 && q.z > 0.35) alb = vec3(0.70, 0.02, 0.02);                                   // le tilak, le troisième oeil
+    if (abs(q.x - 0.55) < 0.32 && abs(q.y - 5.08) < 0.035 && q.z > 0.42) alb = vec3(0.60, 0.03, 0.05);     // les lèvres
     col = alb * (lum + uPaint * 0.35 * SUN_E * max(dot(nW, -uSunDir) * 0.5 + 0.5, 0.0) * 0.15) + env * (0.04 + 0.45 * F) + SUN_E * sunSpec * vis * 0.5;
   } else if (m < 2.5) {
     vec3 alb = mix(uPaint2, OR * 0.8, step(fract(q.y * 2.6 + 0.2 * sin(q.x * 3.0)), 0.12));
@@ -977,19 +1010,27 @@ vec3 idoleCol(vec3 p, vec3 n, vec3 nW, float m, vec3 R, float F, float vis, floa
   } else if (m < 3.5) {
     col = OR * lum * 0.55 + env * OR * (0.45 + 0.55 * F) + SUN_E * sunSpec * vis * OR;
   } else if (m < 4.5) {
-    float pup = 1.0 - step(0.075, length(vec2(abs(q.x) - 0.36, q.y - 4.82))) * step(1.08, q.z);
-    col = mix(vec3(0.9, 0.88, 0.82), vec3(0.01), (1.0 - pup) * step(4.6, q.y)) * lum + env * F * 0.3;
+    vec2 ge = vec2(abs(q.x - 0.55) - 0.20, q.y - 5.32), le = vec2(abs(q.x + 1.7) - 0.20, q.y - 2.33);
+    float pup = step(length(ge), 0.04) * step(0.4, q.z) + step(length(le), 0.04) * step(1.4, q.z);
+    col = mix(vec3(0.92, 0.90, 0.84), vec3(0.01), pup) * lum + env * F * 0.3;
   } else if (m < 5.5) {
-    float pet = abs(sin(atan(q.z, q.x) * 8.0));
+    float pet = abs(sin(atan(q.z, q.x - 0.1) * 9.0));
     col = mix(vec3(0.95, 0.55, 0.70), vec3(0.80, 0.16, 0.36), pet) * lum + env * F * 0.15;
-  } else {
-    float r = length(q.xy - vec2(0.0, 5.0)), a = atan(q.y - 5.0, q.x);
-    float ampoule = (1.0 - smoothstep(0.06, 0.11, length(vec2(r - 2.55, (fract(a * 28.0 / 6.2832) - 0.5) * r * 6.2832 / 28.0))));
+  } else if (m < 6.5) {
+    vec2 c0 = q.xy - vec2(0.55, 5.6);
+    float r = length(c0), a = atan(c0.y, c0.x);
+    float ampoule = (1.0 - smoothstep(0.06, 0.11, length(vec2(r - 2.125, (fract(a * 26.0 / 6.2832) - 0.5) * r * 6.2832 / 26.0))));
     col = OR * lum * 0.5 + env * OR * 0.4 + vec3(1.0, 0.78, 0.35) * ampoule * 6.0 + vec3(1.0, 0.5, 0.1) * 0.25;
+  } else if (m < 7.5) {
+    float poil = 0.82 + 0.30 * vnoise(q.xy * 7.0 + q.z * 3.0);
+    vec3 alb = mix(vec3(0.86, 0.56, 0.14), vec3(0.50, 0.27, 0.06), smoothstep(1.3, 2.7, q.y) * step(0.3, q.z)) * poil;
+    col = alb * lum + env * F * 0.08;
+  } else {
+    col = vec3(0.16, 0.42, 0.20) * (0.85 + 0.2 * vnoise(q.xz * 6.0)) * lum + env * F * 0.1;
   }
   return col;
 }
-// <<< MUMBAI
+// <<< YAVATMAL
 void main(){
   vec3 rdW = normalize(vWorld - uCam);
   vec3 ro = (uCam - uCarPos) * uCarRot;

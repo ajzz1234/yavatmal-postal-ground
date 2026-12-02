@@ -40,7 +40,7 @@ export const AJZZ = {
     { t: "Kiti gaadya re! Poorna jatra bharli ithe.", h: "किती गाड्या रे! पूर्ण जत्रा भरली इथे." },
   ],
   remise: [
-    { t: "Chal, phir se shuru. Ganpati Bappa Morya!", h: "चल, फिर से शुरू। गणपति बप्पा मोरया!" },
+    { t: "Chal, phir se shuru. Jai Mata Di!", h: "चल, फिर से शुरू। जय माता दी!" },
     { t: "Utho, jhaado, aage badho. Yavatmal wale rukte nahi.", h: "उठो, झाड़ो, आगे बढ़ो। यवतमाल वाले रुकते नहीं।" },
     { t: "Chala, punha suru karuya. Hushaar raha re!", h: "चला, पुन्हा सुरू करूया. हुशार रहा रे!" },
   ],
@@ -50,7 +50,7 @@ export const AJZZ = {
   ],
   frole: [
     { t: "Baal baal bacha! Dil ekdam dhak dhak kar raha hai.", h: "बाल बाल बचा! दिल एकदम धक धक कर रहा है।" },
-    { t: "Bas ek inch se! Bappa ki kripa hai, bhau.", h: "बस एक इंच से! बप्पा की कृपा है, भाऊ।" },
+    { t: "Bas ek inch se! Mata ki kripa hai, bhau.", h: "बस एक इंच से! माता की कृपा है, भाऊ।" },
     { t: "Itke javal? Autowale kaka pan ghabarle.", h: "इतके जवळ? ऑटोवाले काका पण घाबरले." },
   ],
   calme: [
@@ -68,13 +68,13 @@ export const AJZZ = {
     { t: "Dheere, dheere... haan, aise. Ekdam mast.", h: "धीरे, धीरे... हाँ, ऐसे। एकदम मस्त।" },
   ],
   visarjan: [
-    { t: "Ganpati Bappa Morya! Pudhchya varshi lavkar ya!", h: "गणपती बाप्पा मोरया! पुढच्या वर्षी लवकर या!" },
-    { t: "Ruk ja bhau! Bappa ki sawaari aa rahi hai, gaadi side mein le!", h: "रुक जा भाऊ! बप्पा की सवारी आ रही है, गाड़ी साइड में ले!" },
-    { t: "Dhol tasha baj raha hai re! Gaadi chhod, naach le!", h: "ढोल ताशा बज रहा है रे! गाड़ी छोड़, नाच ले!" },
+    { t: "Jai Mata Di! Durga Mata ki jai ho!", h: "जय माता दी! दुर्गा माता की जय हो!" },
+    { t: "Ruk ja bhau! Mata ki sawaari aa rahi hai, gaadi side mein le!", h: "रुक जा भाऊ! माता की सवारी आ रही है, गाड़ी साइड में ले!" },
+    { t: "Dhol tasha baj raha hai re! Navratri ka garba hai, naach le!", h: "ढोल ताशा बज रहा है रे! नवरात्रि का गरबा है, नाच ले!" },
   ],
   ashirwad: [
-    { t: "Shabaash! Bappa ka aashirwad mila. Ab poora saal mast jayega.", h: "शाबाश! बप्पा का आशीर्वाद मिला। अब पूरा साल मस्त जाएगा।" },
-    { t: "Mangal Murti Morya! Tujhi gaadi ata kadhich thokanar nahi.", h: "मंगलमूर्ती मोरया! तुझी गाडी आता कधीच ठोकणार नाही." },
+    { t: "Shabaash! Mata ka aashirwad mila. Ab poora saal mast jayega.", h: "शाबाश! माता का आशीर्वाद मिला। अब पूरा साल मस्त जाएगा।" },
+    { t: "Jai Ambe! Tujhi gaadi ata kadhich thokanar nahi.", h: "जय अंबे! तुझी गाडी आता कधीच ठोकणार नाही." },
   ],
   pluie: [
     { t: "Aa gaya re paani! Ab maidan mein kichad hi kichad.", h: "आ गया रे पानी! अब मैदान में कीचड़ ही कीचड़।" },

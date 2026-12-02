@@ -24,6 +24,7 @@ The name of the street you are on shows in Marathi and English, above a small ma
 Press **G** (or the walking button) to get out, **B** (or the bike button) to start on the RX100. The whole town is open: the maidan, side streets, compounds and shopfronts.
 
 - **The tapori**: red flowered shirt open over a white vest, gold chain, neckerchief, kada, dark glasses, blue jeans, white shoes, and a rolling walk.
+- **Real motion**: walking, running, boxing guard, punches and kicks are motion-capture clips (Carnegie Mellon University) retargeted onto each character; falls, hits and riding are animated in code.
 - **Fighting**: punches and kicks. Townspeople run, the local *dada* squares up and hits back, and hitting people raises up to five wanted stars. Havaldars in khaki chase you. Lose your health and you wake at the District Hospital (*खल्लास!*); get caught and you start again at the City Police Station (*पकडला!*).
 - **Yamaha RX100**: modelled in code (tank, chrome silencer, spoked wheels, MH 29 plate), with a two-stroke engine note. Hit traffic hard and you fall off. Add `?rx=noir` for black paint or `?rx=blanc` for white.
 - **The Padmini** can be driven anywhere too: walk up to it and press **F**.
@@ -46,7 +47,8 @@ Start straight in this mode with `?libre=1` (on foot) or `?libre=moto` (on the b
 - **Shops and malls**: 35 real businesses on their streets, among them Trends at Westend Mall, Reliance Digital, JioMart / Smart Superstore, Tanishq, Titan World, Bank of Baroda, local fashion stores, hotels and cafés.
 - **Landmarks**: Head Post Office, District Collector Office and its arch, District and Sessions Court, the District Women's Hospital, Shivtirth (the equestrian statue of Chhatrapati Shivaji Maharaj), Sanvidhan Chowk, the new ST bus stand, City Police Station, the roundabout, City Park, Kedareshwar temple, Jama Masjid, water towers and the hills around the town.
 - **Weather and time of day** (key **T**): morning, sunset, night with the Durga Utsav lights, monsoon rain, thunderstorm.
-- **Ganpati Visarjan**: a procession takes over a chowk now and then.
+- **Navratri Durga procession**: every so often a decorated truck takes over a chowk with a huge idol of Durga Mata (ten arms, trident, her lion, Mahishasura underfoot), dhol players and dancers. Stop for it and she blesses you.
+- **NATRAJ MUSIC ACADEMY, YAVATMAL ( MAIN LINE )**: a huge hoarding stands on the median of Post Office Road, and more hoardings, roadside boards and banners strung across the street repeat about every 235 m.
 - **Ajzz**, the on-board voice, in Marathi (with a Varhadi flavour) and Hindi.
 - **Radio**: five stations of Indian instruments, synthesised live.
 
@@ -72,7 +74,7 @@ Shop names and trade marks belong to their owners. They appear only as scenery; 
 | Best runs | L |
 | Phone | tilt to steer, one finger to accelerate, two fingers to brake |
 
-URL options: `?mode=normal` calm drive without crashes, `?meteo=night|monsoon|thunder|morning`, `?visarjan=1` start the procession soon, `?s0=1300` start further along the loop,
+URL options: `?mode=normal` calm drive without crashes, `?meteo=night|monsoon|thunder|morning`, `?navratri=1` start the procession soon, `?s0=1300` start further along the loop,
 `?vue=east,north,height,toEast,toNorth` hold the camera at a point of the map (metres from the middle of the maidan), `?fps=1` show the frame rate.
 
 ## Run it locally
@@ -103,6 +105,6 @@ The loop, the landmark positions and the building rules are at the top of `tools
 - **Voice lines** in `sons/ajzz/`, where present, are generated with [AI4Bharat Indic Parler-TTS](https://huggingface.co/ai4bharat/indic-parler-tts) (Apache-2.0) by `tools/record_voice.py`. Without them the browser's own speech is used.
 - Public map views, business listings and visitors' photos were looked at for reference; no imagery is copied into this repository.
 
-The sounds, music and scanned characters of the original Low Sun are **not** in this repository: their author's permission was given for the Mumbai game. Sound effects are synthesised (`src/sfx.js`) and people are built in code (`src/persos_gen.js`).
+The sounds, music and scanned characters of the original Low Sun are **not** in this repository: their author's permission was given for the Mumbai game. Sound effects fall back to ones synthesised in code (`src/sfx.js`) and people are built in code (`src/persos_gen.js`). Punches, grunts, footsteps and the motorbike come from free sample packs (see `THIRD_PARTY_NOTICES.md`); for the car, crash and horn sounds, put your own `sons/*.mp3` set and `sons/sons.json` next to the game (git-ignored) and the game uses them instead of the synthesised ones.
 
 If you have your own right to use those scanned characters, put them in a local `persos/` folder (it is git-ignored): the game then uses them for pedestrians and repaints three of them as the tapori, the dada and the havaldar (`src/tenues.js`). `?persos=inde` switches back to the code-built ones.

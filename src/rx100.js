@@ -283,6 +283,31 @@ export class Rx100 {
   }
 }
 
+// Le moteur de la moto à partir d'enregistrements (sons/moto) : deux boucles dont la hauteur suit le régime, des coups de gaz au démarrage.
+export class MoteurRx {
+  constructor(sound) {
+    const ctx = this.ctx = sound.ctx; this.sound = sound;
+    this.g = ctx.createGain(); this.g.gain.value = 0; this.g.connect(sound.film);
+    const piste = (nom) => { const s = ctx.createBufferSource(); s.buffer = sound.buf[nom]; s.loop = true; const g = ctx.createGain(); g.gain.value = 0; s.connect(g); g.connect(this.g); s.start(0, Math.random() * s.buffer.duration); return { s, g }; };
+    this.a = piste('ralenti'); this.b = piste('marche');
+    this.rpm = 1300; this.gazAvant = false; this.tBlip = 0;
+  }
+  static possible(sound) { return !!(sound && sound.ctx && sound.film && sound.buf.ralenti && sound.buf.marche); }
+  regler(actif, v, gaz, dt) {
+    const t = this.ctx.currentTime, B = [0, 7, 12.5, 19, 29], a = Math.abs(v);
+    let k = 0; while (k < 3 && a > B[k + 1]) k++;
+    const cible = a < 0.6 ? (gaz ? 4200 : 1350) : 2400 + (a - B[k]) / (B[k + 1] - B[k]) * 5200 + (gaz ? 500 : -400);
+    this.rpm += (cible - this.rpm) * Math.min(1, dt * 6);
+    const x = Math.min(1, Math.max(0, (this.rpm - 1300) / 7200));
+    this.a.s.playbackRate.setTargetAtTime(0.92 + 0.95 * x, t, 0.04); this.a.g.gain.setTargetAtTime(Math.pow(1 - x, 0.8) * 0.95, t, 0.06);
+    this.b.s.playbackRate.setTargetAtTime(0.78 + 1.45 * x, t, 0.04); this.b.g.gain.setTargetAtTime(Math.sin(x * Math.PI / 2) * 0.9, t, 0.06);
+    this.g.gain.setTargetAtTime(actif ? (gaz ? 0.95 : 0.78) : 0, t, 0.08);
+    // un coup de gaz franc à l'arrêt : on entend le moteur monter
+    if (actif && gaz && !this.gazAvant && a < 3 && t - this.tBlip > 1.5) { this.tBlip = t; this.sound.joue('rev', { sortie: 'film', gain: 0.7, rate: 0.95 + Math.random() * 0.1 }); }
+    this.gazAvant = gaz;
+  }
+}
+
 // Le deux-temps : une explosion par tour, un crépitement, le sifflement à haut régime, quatre vitesses.
 export class BruitRx {
   constructor(ctx, sortie) {

@@ -872,11 +872,11 @@ export class World {
     this.animaux.push({ esp, s, d, y, f, couche: rng() < (esp === 7 ? 0.5 : 0.35) ? 1 : 0, c1, c2, ph: rng(), amp: 2 + rng() * 5 });
   }
 
-  // MUMBAI : la surprise. Un cortège de Ganpati Visarjan prend le carrefour : idole géante de Ganesh sur un camion décoré de soucis,
+  // YAVATMAL : la surprise. Un cortège de Navratri prend le carrefour : l'idole géante de Durga Mata sur un camion décoré de soucis et d'un portique,
   // danseurs, joueurs de dhol, drapeaux safran, nuages de gulal. Le feu passe au rouge pour le boulevard ; l'idole ne se casse pas.
   genVisarjan(S) {
     const rng = mulberry32(S | 0), f = 1;      // ds < 0 : vers -s, le côté d'où arrive la voiture ; l'idole lui fait face
-    const PEAU = [0.80, 0.34, 0.14], ROUGE = [0.55, 0.03, 0.03], OR = [0.86, 0.60, 0.10], ROSE = [0.85, 0.30, 0.45], SOUCI = [0.98, 0.45, 0.02], BLANC = [0.90, 0.88, 0.82];
+    const PEAU = [0.80, 0.34, 0.14], ROUGE = [0.55, 0.03, 0.03], OR = [0.86, 0.60, 0.10], ROSE = [0.66, 0.03, 0.06], SOUCI = [0.98, 0.45, 0.02], BLANC = [0.90, 0.88, 0.82];
     const box = (ds, dd, y, sx, sy, sz, col, st = 6) => this.addBox(S + ds * f, dd, y, sx, sy, sz, st, col, 0.5);
     // le camion : cabine, plateau, jupe de tissu rose, guirlandes de soucis, roues
     const CAB = [0.78, 0.48, 0.08];
@@ -887,6 +887,10 @@ export class World {
     for (let i = 0; i < 12; i++) box(-3.4 + i * 0.75, -1.46, 0.9 + 0.25 * Math.sin(i), 0.32, 0.32, 0.12, SOUCI);
     for (const a of [-4.6, -1.0, 3.6]) for (const o of [-1.3, 1.3]) box(a, o, 0, 0.9, 0.9, 0.3, [0.03, 0.03, 0.03]);
     // (l'idole elle-même est tracée au rayon : main.js, sh_car.js mapIdole)
+    // le portique du pandal : deux montants et un fronton rouge et or au-dessus de la déesse, des guirlandes de soucis
+    for (const o of [-3.0, 3.0]) box(2.6, o, 0, 0.14, 9.0, 0.14, OR);
+    box(2.6, 0, 9.0, 0.16, 0.55, 6.5, ROUGE); box(2.6, 0, 9.6, 0.2, 0.14, 6.8, OR);
+    for (let i = 0; i < 14; i++) box(2.5, -2.9 + i * 0.45, 8.65 - 0.3 * Math.sin(i * 0.5), 0.12, 0.42, 0.2, SOUCI);
     // les drapeaux safran, les guirlandes lumineuses, les nuages de gulal suspendus
     for (const [a, o] of [[-3.5, 1.5], [-3.5, -1.5], [4.4, 1.5], [4.4, -1.5]]) { box(a, o, 1.0, 0.08, 6.0, 0.08, [0.35, 0.25, 0.15]); box(a - 0.5, o, 6.0, 1.0, 0.7, 0.04, SOUCI); }
     // (le gulal n'est plus dessiné en 3D : seulement la lueur colorée à l'écran, voir ui.js)

@@ -4,7 +4,7 @@
 // Tout se passe en coordonnées du monde (x vers l'ouest, z vers le nord ; l'image finale est en miroir).
 import { MAP } from './mapdata.js';
 import { genre, LONGUEUR } from './world.js';
-import { ASSISE, RECUL, BruitRx } from './rx100.js';
+import { ASSISE, RECUL, BruitRx, MoteurRx } from './rx100.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -123,7 +123,7 @@ export class Roam {
         this.mode = 'moto';
         const m = this.obst.pousser(this.mode === 'auto' ? this.auto.x : j.x, this.mode === 'auto' ? this.auto.z : j.z, 0.5);
         Object.assign(this.moto, { x: m.x, z: m.z, th: this.cam.yaw, v: 0, penche: 0, tombee: false });
-        j.action = null;
+        j.action = null; this.fx('demarrage', { gain: 0.85 });
       }
     }
     this.synchro();
@@ -198,6 +198,7 @@ export class Roam {
   }
 
   // ---------- gestes ----------
+  fx(famille, o) { const s = this.sound; return s && s.pret && s.fxPret ? s.joue(famille, Object.assign({ sortie: 'film' }, o)) : null; }
   sauter() { const j = this.j; if (j.y <= 0.001 && !this.horsJeu()) { j.vy = 3.7; j.action = null; } }
   horsJeu() { const a = this.j.action; return !!a && (a.type === 'chute' || a.type === 'releve'); }
   frapper(type) {
@@ -205,7 +206,9 @@ export class Roam {
     if (this.mode !== 'pied' || this.horsJeu() || j.y > 0.05) return;
     if (j.action && j.action.t < j.action.dur * 0.72) return;
     if (type === 'poing') j.bras ^= 1;
-    j.action = { type, t: 0, dur: type === 'poing' ? 0.40 : 0.62, fait: false };
+    j.action = { type, t: 0, dur: type === 'poing' ? 0.46 : 0.70, fait: false, v: Math.floor(Math.random() * 3) };
+    this.fx('swish', { gain: type === 'pied' ? 0.55 : 0.42, rate: (type === 'pied' ? 0.85 : 1.05) + Math.random() * 0.2, dans: type === 'pied' ? 0.12 : 0.05 });
+    if (type === 'pied') this.fx('grunt', { gain: 0.35, rate: 0.85 + Math.random() * 0.1, dans: 0.1 });
     // on se tourne vers le plus proche devant soi
     let best = 2.4, cible = null;
     for (const c of this.cibles()) { const d = Math.hypot(c.x - j.x, c.z - j.z), a = Math.abs(ecartAngle(Math.atan2(c.x - j.x, c.z - j.z) - j.th)); if (d < best && a < 1.5) { best = d; cible = c; } }
@@ -238,17 +241,22 @@ export class Roam {
       }
       if (type === 'poing') break;
     }
-    if (this.sound && this.sound.pret) this.sound.play(touche ? 'choc_leger_1' : 'passage_1', { gain: touche ? 0.75 : 0.25, rate: touche ? 1.5 + Math.random() * 0.4 : 2.2 });
+    if (touche) {
+      this.fx(type === 'pied' ? 'pied' : 'poing', { gain: 0.95, rate: 0.94 + Math.random() * 0.14 });
+      this.fx('corps', { gain: 0.45, rate: 0.9 + Math.random() * 0.2, dans: 0.02 });
+    }
   }
   blesser(n, degats, ux, uz, recul) {
     n.pv -= degats; n.x += ux * recul; n.z += uz * recul; n.th = Math.atan2(-ux, -uz); n.provoque = true;
+    this.fx('grunt', { gain: 0.7, rate: (n.type === 'civil' ? 1.18 : 0.92) + Math.random() * 0.14, dans: 0.06 });
+    if (n.pv <= 0) { this.fx('chute', { gain: 0.85, dans: 0.3 }); this.fx('cri', { gain: 0.5, rate: (n.type === 'civil' ? 1.15 : 0.9) + Math.random() * 0.1, dans: 0.12 }); }
     this.crime(n.type === 'police' ? 0.55 : n.type === 'dada' ? 0.12 : 0.34);
     if (n.pv <= 0) { n.etat = 'ko'; n.t = 0; this.gagner(n.type === 'dada' ? 500 : n.type === 'police' ? 300 : 100); this.dire(VOLEES); }
     else { n.etat = 'touche'; n.t = 0; }
   }
   crime(q) { this.recherche = Math.min(5, this.recherche + q); this.delit = 0; }
   gagner(v) { this.argent += v; }
-  dire(liste) { const t = liste[Math.floor(Math.random() * liste.length)]; this.bulle.textContent = t; this.bulle.classList.add('on'); clearTimeout(this.tBulle); this.tBulle = setTimeout(() => this.bulle.classList.remove('on'), 1800); }
+  dire(liste) { if (liste === DEFIS) this.fx('cri', { gain: 0.55, rate: 0.82 + Math.random() * 0.12 }); const t = liste[Math.floor(Math.random() * liste.length)]; this.bulle.textContent = t; this.bulle.classList.add('on'); clearTimeout(this.tBulle); this.tBulle = setTimeout(() => this.bulle.classList.remove('on'), 1800); }
   meBlesser(degats, police, ux = 0, uz = 0) {
     const j = this.j;
     if (j.invul > 0 || this.message || this.horsJeu()) return;
@@ -256,7 +264,8 @@ export class Roam {
     if (j.pv <= 0) this.fin(police ? 'busted' : 'wasted');
     else if (police && j.pv <= 30) this.fin('busted');
     else if (!j.action || j.action.type === 'touche') j.action = { type: 'touche', t: 0, dur: 0.32, fait: true };
-    if (this.sound && this.sound.pret) this.sound.play('choc_leger_2', { gain: 0.6, rate: 1.3 });
+    this.fx('poing', { gain: 0.85, rate: 0.9 + Math.random() * 0.12 });
+    this.fx('grunt', { gain: 0.8, rate: 0.95 + Math.random() * 0.1, dans: 0.05 });
   }
   renverse(vitesse, ux, uz) {
     const j = this.j;
@@ -265,6 +274,7 @@ export class Roam {
     j.action = { type: 'chute', t: 0, dur: 0.55, fait: true };
     j.glisse = [ux * Math.min(vitesse, 12), uz * Math.min(vitesse, 12)]; j.th = Math.atan2(-ux, -uz);
     if (this.sound && this.sound.pret) this.sound.play('choc_moyen_1', { gain: 0.8 });
+    this.fx('cri', { gain: 0.7, rate: 0.95, dans: 0.05 }); this.fx('chute', { gain: 0.9, dans: 0.35 });
     if (j.pv <= 0) this.fin('wasted');
   }
   fin(type) {
@@ -295,7 +305,7 @@ export class Roam {
     }
     if (this.horsJeu()) return;
     const j = this.j, dm = Math.hypot(this.moto.x - j.x, this.moto.z - j.z), da = Math.hypot(this.auto.x - j.x, this.auto.z - j.z);
-    if (dm < 2.6 && dm - 0.6 < da) { this.mode = 'moto'; this.moto.tombee = false; this.moto.penche = 0; j.action = null; }
+    if (dm < 2.6 && dm - 0.6 < da) { this.mode = 'moto'; this.moto.tombee = false; this.moto.penche = 0; j.action = null; this.fx('demarrage', { gain: 0.85 }); }
     else if (da < 3.6) { this.mode = 'auto'; j.action = null; }
     this.annoncer();
   }
@@ -305,7 +315,7 @@ export class Roam {
     let q = this.obst.pousser(v.x + rx * ecart, v.z + rz * ecart, 0.35);
     if (Math.hypot(q.x - v.x, q.z - v.z) < ecart * 0.6) q = this.obst.pousser(v.x - rx * ecart, v.z - rz * ecart, 0.35);
     Object.assign(j, { x: q.x, z: q.z, th: v.th, y: 0, vy: 0, v: 0 });
-    if (this.mode === 'moto') this.moto.penche = this.moto.tombee ? -1.32 : -0.12;
+    if (this.mode === 'moto') { this.moto.penche = this.moto.tombee ? -1.32 : -0.12; if (!force) this.fx('bequille', { gain: 0.8, dans: 0.15 }); }
     if (!force) v.v = 0;
     this.mode = 'pied';
     this.annoncer();
@@ -355,8 +365,13 @@ export class Roam {
     // les véhicules arrêtés sont des obstacles
     for (const [veh, rl, rw] of [[this.auto, 2.1, 0.95], [this.moto, 1.0, 0.35]]) this.ecarterDe(j, veh, rl, rw);
     j.phase += dt * (j.v > 3 ? 3.0 + j.v * 1.35 : 2.2 + j.v * 2.6);
+    if (j.y < 0.02 && j.v > 0.5 && !(j.action && j.action.type === 'chute')) {
+      j.pas = (j.pas || 0) + j.v * dt;
+      const foulee = j.v > 3.2 ? 1.2 : 0.82;
+      if (j.pas > foulee) { j.pas = 0; this.fx(Math.abs(proche(j.x, j.z, this.indice).d) < 9 ? 'pas' : 'pas_terre', { gain: j.v > 3.2 ? 0.42 : 0.26, rate: 0.9 + Math.random() * 0.2 }); }
+    }
     const act = j.action;
-    j.anim = act ? { mode: act.type, t: clamp(act.t / act.dur, 0, 1), bras: j.bras } : j.y > 0.02 ? { mode: 'saut' } : j.v > 3.2 ? { mode: 'course', phase: j.phase } : j.v > 0.25 ? { mode: 'marche', phase: j.phase, allure: 1 } : this.pnj.some((n) => (n.etat === 'poursuit' || n.etat === 'frappe') && Math.hypot(n.x - j.x, n.z - j.z) < 3.5) ? { mode: 'garde' } : { mode: 'repos' };
+    j.anim = act ? { mode: act.type, t: clamp(act.t / act.dur, 0, 1), bras: j.bras, var: act.v } : j.y > 0.02 ? { mode: 'saut' } : j.v > 3.2 ? { mode: 'course', phase: j.phase } : j.v > 0.25 ? { mode: 'marche', phase: j.phase, allure: 1 } : this.pnj.some((n) => (n.etat === 'poursuit' || n.etat === 'frappe') && Math.hypot(n.x - j.x, n.z - j.z) < 3.5) ? { mode: 'garde' } : { mode: 'repos' };
   }
   ecarterDe(o, v, demiL, demiW) {
     const c = Math.cos(v.th), s = Math.sin(v.th), dx = o.x - v.x, dz = o.z - v.z, u = dx * c - dz * s, w = dx * s + dz * c;
@@ -563,9 +578,10 @@ export class Roam {
   son(dt) {
     const s = this.sound;
     if (!s || !s.ctx || !s.master) return;
-    if (!this.bruit) this.bruit = new BruitRx(s.ctx, s.master);
+    if (!this.actif) { if (this.bruit) this.bruit.regler(false, 0, false, dt); if (s.monde) s.monde.gain.setTargetAtTime(1, s.ctx.currentTime, 0.2); return; }
+    if (!this.bruit) { if (!s.fxPret) return; this.bruit = MoteurRx.possible(s) ? new MoteurRx(s) : new BruitRx(s.ctx, s.master); }
     const e = this.mode === 'moto' ? this.entrees() : null;
-    this.bruit.regler(this.actif && this.mode === 'moto' && !s.muted, this.moto.v, !!e && e.av > 0.1, dt);
+    this.bruit.regler(this.mode === 'moto' && !s.muted, this.moto.v, !!e && e.av > 0.1, dt);
     if (s.monde) s.monde.gain.setTargetAtTime(!this.actif || this.mode === 'auto' ? 1 : 0.16, s.ctx.currentTime, 0.2);
   }
 

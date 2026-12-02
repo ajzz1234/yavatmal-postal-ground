@@ -5,6 +5,7 @@ import { Program } from './glx.js';
 import { HEAD } from './sh_common.js';
 import { NOMS, PERSO_FS, poserOs, lirePerso } from './pietons3d.js';
 import { enTenue, reposDe, detacher, TENUES } from './tenues.js';
+import { CLIPS } from './mocap_data.js';
 
 const VS = HEAD + `
 layout(location = 0) in vec2 aUV;
@@ -121,9 +122,55 @@ function angles(A, temps) {
   return q;
 }
 
+// ---------- le mouvement capturé : marche, course, garde, coups de poing et de pied (clips Carnegie Mellon, tools/make_anims.py) ----------
+const sous = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dirDe = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const pl = (a, d, k) => [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k];
+function clipPose(cl, u) {
+  const n = cl.n, F = cl.f;
+  const f = cl.loop ? ((u % n) + n) % n : clamp(u, 0, n - 1), i = Math.floor(f), k = f - i, i2 = cl.loop ? (i + 1) % n : Math.min(n - 1, i + 1), out = new Array(14);
+  for (let b = 0; b < 14; b++) out[b] = [lerp(F[i * 42 + b * 3], F[i2 * 42 + b * 3], k), lerp(F[i * 42 + b * 3 + 1], F[i2 * 42 + b * 3 + 1], k), lerp(F[i * 42 + b * 3 + 2], F[i2 * 42 + b * 3 + 2], k)];
+  return out;
+}
+// Les quatorze billes d'un clip, refaites avec les os du personnage : seules les directions des membres viennent de la capture.
+function mocapPose(cl, u, sq, h) {
+  const J = sq.J, j = (i) => [J[i * 3] * h, J[i * 3 + 1] * h, J[i * 3 + 2] * h], len = (a, b) => Math.hypot(...sous(j(b), j(a)));
+  const f = clipPose(cl, u), pose = new Array(14), legTot = (len(0, 10) + len(10, 11) + len(1, 12) + len(12, 13)) / 2;
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  const Cc = mid(f[0], f[1]), C = [0, Cc[1] * legTot, 0], hip = len(0, 1) / 2, uH = dirDe(sous(f[1], f[0]));
+  pose[0] = pl(C, uH, -hip); pose[1] = pl(C, uH, hip);
+  const jc = mid(j(0), j(1)), sOur = mid(j(3), j(4)), sc = mid(f[3], f[4]);
+  const Sm = pl(C, dirDe(sous(sc, Cc)), Math.hypot(...sous(sOur, jc))), uS = dirDe(sous(f[4], f[3])), sh = len(3, 4) / 2;
+  pose[3] = pl(Sm, uS, -sh); pose[4] = pl(Sm, uS, sh);
+  pose[2] = pl(C, dirDe(sous(f[2], Cc)), Math.hypot(...sous(j(2), jc)));
+  pose[5] = pl(Sm, dirDe(sous(f[5], sc)), Math.hypot(...sous(j(5), sOur)));
+  for (let c = 0; c < 2; c++) {
+    pose[6 + c * 2] = pl(pose[3 + c], dirDe(sous(f[6 + c * 2], f[3 + c])), len(3 + c, 6 + c * 2));
+    pose[7 + c * 2] = pl(pose[6 + c * 2], dirDe(sous(f[7 + c * 2], f[6 + c * 2])), len(6 + c * 2, 7 + c * 2));
+    pose[10 + c * 2] = pl(pose[c], dirDe(sous(f[10 + c * 2], f[c])), len(c, 10 + c * 2));
+    pose[11 + c * 2] = pl(pose[10 + c * 2], dirDe(sous(f[11 + c * 2], f[10 + c * 2])), len(10 + c * 2, 11 + c * 2));
+  }
+  return pose;
+}
+// Quel clip, à quel instant, pour cette pose (ou rien : la pose est alors calculée par angles)
+function choixClip(A, temps) {
+  const m = A.mode;
+  if (m === 'marche' || m === 'course') { const cl = CLIPS[m]; return cl && { cl, u: ((A.phase || 0) / 6.2832) * cl.n }; }
+  if (m === 'garde') { const cl = CLIPS.garde; return cl && { cl, u: temps * cl.fps * 0.8 }; }
+  if (m === 'poing') { const cl = CLIPS['poing' + (A.bras ? 'R' : 'L') + (1 + ((A.var || 0) % 2))] || CLIPS['poing' + (A.bras ? 'R' : 'L') + '1']; return cl && { cl, u: clamp(A.t || 0, 0, 1) * (cl.n - 1) }; }
+  if (m === 'pied') { const cl = CLIPS['pied' + (1 + ((A.var || 0) % 3))] || CLIPS.pied1; return cl && { cl, u: clamp(A.t || 0, 0, 1) * (cl.n - 1) }; }
+  return null;
+}
+
 // Les quatorze billes (x, y, z par bille) d'un personnage de taille h, dans son repère : x à sa droite, y en haut, z devant.
 export function poser(sq, h, A, temps, P) {
   const J = sq.J, j = (i) => [J[i * 3] * h, J[i * 3 + 1] * h, J[i * 3 + 2] * h], moins = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mc = choixClip(A, temps);
+  if (mc) {      // mouvement capturé : on pose le pied le plus bas sur le sol comme pour les poses calculées
+    const pose = mocapPose(mc.cl, mc.u, sq, h), dy = j(11)[1] - Math.min(pose[11][1], pose[13][1]);
+    for (let i = 0; i < 14; i++) { P[i * 3] = pose[i][0]; P[i * 3 + 1] = pose[i][1] + dy; P[i * 3 + 2] = pose[i][2]; }
+    return P;
+  }
   const q = angles(A, temps), C = [(j(0)[0] + j(1)[0]) / 2, (j(0)[1] + j(1)[1]) / 2, (j(0)[2] + j(1)[2]) / 2];
   // lean et tete positifs penchent vers l'avant (balance, lui, compte pour un membre qui pend : d'où le signe)
   const buste = (v) => vrille(balance(ecarte(v, q.roll), -q.lean), q.twist);

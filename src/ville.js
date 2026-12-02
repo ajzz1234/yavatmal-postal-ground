@@ -76,6 +76,12 @@ const SIGNS = {
   r_bus: ['बस स्थानक रोड', 'Bus Stand Road', '#0b6b3a', '#ffffff'],
 };
 for (const [k, v] of Object.entries(BOUTIQUES)) SIGNS[k] = v.slice(0, 4);
+// the huge hoarding on the median of Post Office Road: three bands, Marathi name, English name, place
+Object.assign(SIGNS, {
+  natraj0: ['नटराज संगीत अकादमी', '', '#4a0f1c', '#ffd36b'],
+  natraj1: ['NATRAJ MUSIC ACADEMY', '', '#4a0f1c', '#ffd36b'],
+  natraj2: ['YAVATMAL ( MAIN LINE )', '', '#ffd36b', '#4a0f1c'],
+});
 const SHOP_SIGNS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 'chaha', 'vada'];
 const KEYS = Object.keys(SIGNS);
 const COLS = 3, SW = 682, SH = 128, ATLAS = 2048, ATLAS_H = 4096;
@@ -102,6 +108,7 @@ function drawSigns() {
 
 // ---------------------------------------------------------------- geometry
 const CELL = 130;
+export const NATRAJ = [];      // where the NATRAJ MUSIC ACADEMY boards stand: { kind, s }
 export class Builder {
   constructor() { this.chunks = new Map(); this.solids = []; }      // solids : [x, z, angle, demi-largeur, demi-profondeur, haut] ; angle null = rond de rayon demi-largeur
   chunk(x, z) {
@@ -740,6 +747,74 @@ function buildTown(B, rnd) {
     const F = B.frame(R[i * 3] + Math.cos(th) * d, R[i * 3 + 1] - Math.sin(th) * d, th + Math.PI);
     for (const x of [-1.5, 1.5]) F.cyl(x, 0, 0, 0.05, 0.05, 3.4, IRON, M.metal, 6);
     F.sign(0, 2.75, 0.06, 3.6, 3.6 * SH / SW, k); F.sign(0, 2.75, -0.06, 3.6, 3.6 * SH / SW, k, true);
+  }
+  // NATRAJ MUSIC ACADEMY, YAVATMAL ( MAIN LINE ): the huge median hoarding ahead of the start, then more of them all along the loop
+  // (about one every 235 m, i.e. every twenty seconds or so): median giants, roadside hoardings, banners strung across the street
+  {
+    const R = MAP.route, ds = MAP.L / MAP.n, N = MAP.n, DARK = lin('#2a0a12');
+    const idx = (s) => Math.floor(((s % MAP.L) + MAP.L) % MAP.L / ds) % N;
+    const flat = (s, span, tol) => { let lo = 9, hi = -9; for (let k = -span; k <= span; k += ds) { const t = R[idx(s + k) * 3 + 2]; lo = Math.min(lo, t); hi = Math.max(hi, t); } return hi - lo < tol; };
+    const clear = (s, m) => MAP.junctions.every((j) => { const d = Math.abs(((s - j[0] + MAP.L / 2 + MAP.L) % MAP.L) - MAP.L / 2); return d > m; });
+    const lamps = (F, xs, y, z) => { for (const x of xs) for (const zz of z) { F.box(x, y, zz * 0.8, 0.45, 0.16, 0.3, lin('#222222'), M.metal, { noSolid: true }); F.box(x, y - 0.1, zz * 0.98, 0.28, 0.08, 0.1, [1, 0.93, 0.72], M.lamp, { noSolid: true }); } };
+    // the giant on the median: three bands, two faces
+    const giant = (s) => {
+      const i = idx(s), th = R[i * 3 + 2], F = B.frame(R[i * 3], R[i * 3 + 1], th + Math.PI / 2);      // local x runs along the road, local z across it
+      const W = 15, band = W * SH / SW, y0 = 4.6, top = y0 + 0.3 + band * 3;
+      F.box(0, 0, 0, 14, 0.2, 1.2, lin('#bdb8ac'), M.stone, { noSolid: true });                     // the raised kerb of the median
+      for (const x of [-5.4, 5.4]) { F.cyl(x, 0, 0, 0.34, 0.30, top + 0.9, IRON, M.metal, 10); F.box(x, 0, 0, 1.1, 0.35, 1.1, lin('#9a968c'), M.stone, { noSolid: true }); }
+      F.box(0, y0 - 0.25, 0, W + 1.4, 0.22, 0.55, IRON, M.metal, { noSolid: true });
+      F.box(0, top + 0.02, 0, W + 1.4, 0.22, 0.55, IRON, M.metal, { noSolid: true });
+      F.box(0, y0, 0, W + 0.5, top - y0, 0.4, DARK, M.plain, { noSolid: true });
+      ['natraj0', 'natraj1', 'natraj2'].forEach((k, n) => { const y = top - 0.15 - band * (n + 1); F.sign(0, y, 0.22, W, band, k); F.sign(0, y, -0.22, W, band, k, true); });
+      lamps(F, [-6, -2, 2, 6], top + 0.3, [-1, 1]);
+    };
+    // a hoarding on two poles at the edge of the road, facing the traffic
+    const roadside = (s, side) => {
+      const i = idx(s), th = R[i * 3 + 2], d = side * 11.6;
+      const F = B.frame(R[i * 3] + Math.cos(th) * d, R[i * 3 + 1] - Math.sin(th) * d, th + (side > 0 ? -Math.PI / 2 : Math.PI / 2) );      // local z points at the road
+      const W = 9.5, band = W * SH / SW, y0 = 3.4, top = y0 + 0.24 + band * 2;
+      for (const x of [-3.6, 3.6]) F.cyl(x, 0, 0, 0.16, 0.14, top + 0.7, IRON, M.metal, 8);
+      F.box(0, y0, 0, W + 0.4, top - y0, 0.26, DARK, M.plain, { noSolid: true });
+      ['natraj1', 'natraj2'].forEach((k, n) => { const y = top - 0.12 - band * (n + 1); F.sign(0, y, 0.15, W, band, k); F.sign(0, y, -0.15, W, band, k, true); });
+      lamps(F, [-3, 0, 3], top + 0.2, [1]);
+    };
+    // a flex banner strung across the whole street between two poles
+    const across = (s) => {
+      const i = idx(s), th = R[i * 3 + 2], F = B.frame(R[i * 3], R[i * 3 + 1], th);      // local x across the road, local z along it
+      const W = 15.4, band = 2.9, y0 = 6.0;
+      for (const x of [-11.3, 11.3]) F.cyl(x, 0, 0, 0.17, 0.14, y0 + band + 1.1, IRON, M.metal, 8);
+      F.box(0, y0 - 0.1, 0, W + 7.2, 0.08, 0.08, IRON, M.metal, { noSolid: true });
+      F.box(0, y0 + band + 0.55, 0, W + 7.2, 0.08, 0.08, IRON, M.metal, { noSolid: true });
+      for (const z of [0.04, -0.04]) F.sign(0, y0 + 0.1, z, W, band, 'natraj1', z < 0);
+    };
+    giant(895); NATRAJ.push({ kind: 'giant', s: 895 });
+    const kinds = ['across', 'roadside', 'giant', 'roadside', 'across', 'roadside', 'giant', 'across'];
+    let n = 0;
+    for (let s0 = 130 + 235; s0 < MAP.L - 100; s0 += 235) {
+      const kind = kinds[n++ % kinds.length];
+      let s = s0, ok = false;
+      for (const dx of [0, 14, -14, 28, -28, 42, -42, 56, -56]) {
+        s = s0 + dx;
+        if (Math.abs(s - 895) < 130 || !clear(s, kind === 'giant' ? 48 : 30) || !flat(s, kind === 'giant' ? 28 : 12, kind === 'giant' ? 0.045 : 0.09)) continue;
+        ok = true; break;
+      }
+      if (!ok) continue;
+      NATRAJ.push({ kind, s });
+      if (kind === 'giant') giant(s); else if (kind === 'across') across(s); else roadside(s, n % 2 ? 1 : -1);
+    }
+    // where a long stretch was left bare (bends, chowks), add a roadside board wherever the road allows it
+    for (let pass = 0; pass < 3; pass++) {
+      const S = NATRAJ.map((b) => b.s).sort((a, b) => a - b);
+      for (let k = 0; k < S.length; k++) {
+        const a = S[k], b = k + 1 < S.length ? S[k + 1] : S[0] + MAP.L;
+        if (b - a < 330) continue;
+        for (let dx = 0; dx <= (b - a) / 2 - 90; dx += 12) {
+          const c = a + (b - a) / 2 + (dx % 24 ? dx : -dx);
+          if (!clear(c, 22) || !flat(c, 12, 0.18)) continue;
+          NATRAJ.push({ kind: 'roadside', s: c % MAP.L }); roadside(c % MAP.L, n++ % 2 ? 1 : -1); break;
+        }
+      }
+    }
   }
   // junction boards
   for (const [k, e, n, a] of [['tiranga', 38, -142, -0.5], ['cotton', -186, -462, 1.65], ['swachh', -186, -190, 1.6], ['sbi', 62, 385, 2.4], ['swachh', 404, -140, -1.5]]) hoarding(B.frame(-e, n, a), 0, 0, k, 5.6);

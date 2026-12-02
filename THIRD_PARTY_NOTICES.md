@@ -107,3 +107,18 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Motion capture, Carnegie Mellon University
+
+`src/mocap_data.js` holds walk, run, boxing-guard, punch and kick motions (joint positions only) taken from the CMU Graphics Lab Motion Capture Database, in the BVH conversion by Bruce Hahne (https://github.com/meshula/cmu-mocap, originally from cgspeed.com), and reduced by `tools/make_anims.py`. Source clips: 35_01 (walk), 35_17 (run), 13_17 (boxing), 135_04, 135_07 and 135_11 (martial-arts kicks).
+
+> CMU places no restrictions on the use of the original dataset, and I (Bruce) place no additional restrictions on the use of this particular BVH conversion.
+>
+> The data was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+## Sound effects (`sons/fx`, `sons/moto`), built by `tools/make_sons.py`
+
+- **Punches, body hits, falls, footsteps**: *Impact Sounds* by Kenney (https://kenney.nl/assets/impact-sounds), CC0 1.0.
+- **Swishes**: *Swishes Sound Pack* by artisticdude (https://opengameart.org/content/swishes-sound-pack), CC0 1.0.
+- **Grunts and shouts**: *Male Grunt/Yelling sounds* by HaelDB (https://opengameart.org/content/male-gruntyelling-sounds), CC0 1.0.
+- **Yamaha-style motorbike engine, start-up and kick-stand** (`sons/moto`): *Engines - Startup, Idle & Rev* by **dklon** (https://opengameart.org/content/engines-startup-idle-rev), licensed **CC BY-SA 3.0**. The files in `sons/moto` are trimmed, looped and re-encoded from those recordings, and are shared under the same CC BY-SA 3.0 licence (https://creativecommons.org/licenses/by-sa/3.0/). The rest of the repository keeps its own licences.
