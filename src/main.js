@@ -1048,11 +1048,11 @@ function render() {
   const pr = fsPass(P.comp, T.ldr, T.ldr.w, T.ldr.h);
   pr.set('uScene', 0).set('uBloom', 1).set('uVP', vpt[2] > 0 ? vpt[0] : 0.5, vpt[2] > 0 ? vpt[1] : 0.6);
   // MUMBAI : flou de vitesse adouci ; aucun dans les vues libres (exploration, cinéma, drone), où il brouillait toute la ville
-  const CMb = CAM_MODES[camMode], flouK = CMb.free || CMb.orbit || CMb.nom === 'Drone' ? 0 : 1.35 + 0.65 * Math.max(0, Math.min(1, (p.v - 25) / 30));      // MUMBAI : la vitesse se sent
-  pr.set('uBlur', flouK * num('blur', 1) * Math.min(0.20, 0.105 * Math.pow(p.v / 52, 1.1))).set('uSunUv', sun[0], sun[1], sun[2] > 0 ? 1 : 0);
+  const CMb = CAM_MODES[camMode], flouK = CMb.free || CMb.orbit || CMb.nom === 'Drone' ? 0 : 0.80 + 0.40 * Math.max(0, Math.min(1, (p.v - 25) / 30));      // MUMBAI : la vitesse se sent
+  pr.set('uBlur', flouK * num('blur', 1) * Math.min(0.085, 0.045 * Math.pow(p.v / 52, 1.1))).set('uSunUv', sun[0], sun[1], sun[2] > 0 ? 1 : 0);
   pr.set('uAspect', aspect).set('uExposure', P_EXPOSURE).set('uBloomK', P_BLOOM).set('uTime', time).set('uRays', num('rays', 0.045));
   // >>> CRASH fondu de remise sur la route, flou réduit pendant le ralenti
-  pr.set('uExposure', P_EXPOSURE * crash.expo * METEO.expo).set('uBlur', flouK * num('blur', 1) * Math.min(0.20, 0.105 * Math.pow(p.v / 52, 1.1)) * crash.blurK);
+  pr.set('uExposure', P_EXPOSURE * crash.expo * METEO.expo).set('uBlur', flouK * num('blur', 1) * Math.min(0.085, 0.045 * Math.pow(p.v / 52, 1.1)) * crash.blurK);
   // <<< CRASH
   // >>> PROFONDEUR de champ pendant les plans de crash : la mise au point suit le sujet de la caméra. Ouverture d'un objectif de cinéma
   // (capteur de 24 mm, f/1,8) : les plans serrés en longue focale ont peu de profondeur, les plans larges restent nets.

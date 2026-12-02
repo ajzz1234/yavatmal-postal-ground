@@ -97,10 +97,11 @@ void main(){
   if (amt > 0.0006) {
     vec3 acc = col;
     float ws = 1.0;
-    for (int i = 1; i <= 6; i++) {
-      float f = float(i) / 6.0;
+    float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));      // un grain par pixel : plus de copies fantômes en bandes
+    for (int i = 1; i <= 8; i++) {
+      float f = (float(i) - 1.0 + jit) / 8.0;
       vec4 s = texture(uScene, uv - dir * amt * f);
-      float w = s.a * (1.0 - 0.10 * float(i));
+      float w = s.a * (1.0 - 0.07 * float(i));
       acc += dec(s.rgb) * w;
       ws += w;
     }

@@ -666,17 +666,16 @@ function buildShivtirth(B, rnd) {
 
 function buildTown(B, rnd) {
   const L = MAP.lm, frame = (k) => B.frame(L[k][0], L[k][1], L[k][2]);
-  // Sanvidhan chowk: a stepped base, the open book of the Constitution, the Ashoka pillar
+  // Sanvidhan chowk (Street View): a copper-bronze open book carved with relief figures, on a grey pedestal inside an iron railing
   {
-    const F = frame('sanvidhan');
-    F.cyl(0, 0, 0, 5.4, 5.4, 0.4, STONE, M.stone, 24); F.cyl(0, 0.4, 0, 3.8, 3.6, 0.5, WHITE, M.plain, 24);
-    F.box(0, 0.9, 0.6, 3.0, 1.3, 1.6, lin('#223c8f'), M.stone);
-    for (const s of [-1, 1]) B.face([F.pt(0, 2.25, 1.5), F.pt(s * 2.3, 2.7, 1.5), F.pt(s * 2.3, 4.2, -0.3), F.pt(0, 3.75, -0.3)], F.dir(-s * 0.15, 0.77, 0.62), WHITE, M.plain, null);
-    F.cyl(0, 0.9, -1.8, 0.32, 0.24, 6.0, lin('#d9c7a0'), M.stone, 14);
-    F.ball(0, 7.1, -1.8, 0.5, 0.3, 0.5, lin('#c9a227'), M.metal, 12, 6);
-    F.tube([0, 8.1, -1.95], [0, 8.1, -1.65], 0.75, 0.75, lin('#17307a'), M.metal, 24);
-    for (let i = 0; i < 12; i++) { const a = i / 12 * 3.1416; F.tube([-Math.cos(a) * 0.68, 8.1 - Math.sin(a) * 0.68, -1.62], [Math.cos(a) * 0.68, 8.1 + Math.sin(a) * 0.68, -1.62], 0.03, 0.03, WHITE, M.metal, 3); }
-    hoarding(F, 0, 5.0, 'sanvidhan', 5.6);
+    const F = frame('sanvidhan'), COPPER = lin('#c0733a'), COPPER2 = lin('#8a4f22'), GREY = lin('#8d8c88');
+    F.cyl(0, 0, 0, 5.4, 5.4, 0.4, STONE, M.stone, 24); F.cyl(0, 0.4, 0, 3.7, 3.7, 0.9, GREY, M.stone, 24);
+    for (let k = 0; k < 28; k++) { const a = k / 28 * 6.2832; F.cyl(Math.sin(a) * 4.5, 0.4, Math.cos(a) * 4.5, 0.05, 0.05, 1.1, IRON, M.metal, 5); }
+    F.box(0, 1.3, 0.2, 3.2, 1.0, 1.9, GREY, M.stone);
+    for (const sg of [-1, 1]) B.face([F.pt(0, 2.3, 1.5), F.pt(sg * 2.5, 2.8, 1.5), F.pt(sg * 2.5, 4.9, -0.2), F.pt(0, 4.4, -0.2)], F.dir(-sg * 0.15, 0.77, 0.62), COPPER, M.metal, null);
+    F.box(0, 2.3, 1.45, 0.16, 2.1, 0.16, COPPER2, M.metal, { noSolid: true });
+    for (const sg of [-1, 1]) for (let k = 0; k < 4; k++) F.box(sg * (0.55 + k * 0.5), 3.0 + k * 0.28, 1.2 - k * 0.3, 0.34, 1.0 - k * 0.1, 0.1, COPPER2, M.metal, { noSolid: true });
+    hoarding(F, 9.5, 2.0, 'sanvidhan', 5.6);
   }
   // the new ST bus stand: platforms under tin roofs, red buses in their bays
   {
@@ -700,13 +699,54 @@ function buildTown(B, rnd) {
   }
   { const F = frame('dccbank'); F.box(0, 0, 0, 22, 10.6, 13, lin('#efe3c6'), M.gov, { seed: 0.28, topMat: M.roof, topCol: CONC }); F.sign(0, 8.9, 6.7, 12, 12 * SH / SW, 'bank'); }
   { const F = frame('sbi'); F.box(0, 0, 0, 24, 10.6, 14, lin('#dfe6ee'), M.gov, { seed: 0.48, topMat: M.roof, topCol: CONC }); F.sign(0, 8.8, 7.2, 10, 10 * SH / SW, 'sbi'); }
-  // the roundabout with its little clock tower and flag
+  // Tenga Chowk (Street View): a brick-red tiled roundabout, a tall dark ribbed tapering tower, bronze figures with raised arms and planters
   {
-    const F = frame('rotary');
-    F.cyl(0, 0, 0, 4.6, 4.6, 0.45, WHITE, M.kerb, 28, false); F.cyl(0, 0, 0, 4.4, 4.4, 0.40, GREEN, M.lawn, 28);
-    F.box(0, 0.4, 0, 1.9, 5.2, 1.9, CREAM); F.box(0, 5.6, 0, 2.3, 0.25, 2.3, TERRA); F.box(0, 5.85, 0, 1.6, 1.7, 1.6, CREAM); F.ball(0, 7.55, 0, 0.9, 0.8, 0.9, TERRA, M.plain, 10, 5, 0);
-    for (let i = 0; i < 4; i++) { const S = B.frame(L.rotary[0], L.rotary[1], L.rotary[2] + i * 1.5708); S.tube([0, 6.7, 0.80], [0, 6.7, 0.86], 0.55, 0.55, WHITE, M.lamp, 16); S.tube([0, 6.7, 0.88], [0.0, 7.1, 0.88], 0.035, 0.035, DARK); S.tube([0, 6.7, 0.88], [0.28, 6.7, 0.88], 0.045, 0.045, DARK); }
-    flag(B, F, 0, 0, 8.2, 3.2, 1.4);
+    const F = frame('rotary'), BRICK = lin('#a84a33'), BRONZE = lin('#5d4524'), SLATE = lin('#3a3a40');
+    F.cyl(0, 0, 0, 5.3, 5.3, 0.5, BRICK, M.kerb, 28, false); F.cyl(0, 0.5, 0, 4.4, 4.4, 0.12, GREEN, M.lawn, 28);
+    F.cyl(0, 0.0, 0, 5.34, 5.34, 0.16, lin('#e0b020'), M.kerb, 28, false);
+    let y = 0.6;
+    for (let k = 0; k < 10; k++) { const r = 1.6 - 0.125 * k; F.cyl(0, y, 0, r, r * 0.92, 0.9, SLATE, M.stone, 8); F.cyl(0, y + 0.82, 0, r * 0.97, r * 0.97, 0.08, lin('#25252a'), M.stone, 8); y += 0.9; }
+    F.cyl(0, y, 0, 0.42, 0.14, 1.2, SLATE, M.stone, 8); F.ball(0, y + 1.35, 0, 0.2, 0.3, 0.2, lin('#c9a227'), M.metal, 8, 5);
+    for (let k = 0; k < 4; k++) {
+      const a = k * 1.5708 + 0.785, x = Math.sin(a) * 3.0, z = Math.cos(a) * 3.0;
+      F.cyl(x, 0.5, z, 0.34, 0.24, 1.7, BRONZE, M.metal, 8); F.ball(x, 2.4, z, 0.22, 0.27, 0.22, BRONZE, M.metal, 8, 5);
+      F.tube([x, 2.0, z], [x + Math.cos(a) * 0.25, 3.1, z - Math.sin(a) * 0.25], 0.07, 0.06, BRONZE, M.metal, 5);
+      F.tube([x, 2.0, z], [x - Math.cos(a) * 0.3, 1.7, z + Math.sin(a) * 0.3], 0.07, 0.06, BRONZE, M.metal, 5);
+    }
+    for (let k = 0; k < 10; k++) { const a = k / 10 * 6.2832 + 0.3, x = Math.sin(a) * 4.0, z = Math.cos(a) * 4.0; F.cyl(x, 0.5, z, 0.3, 0.2, 0.45, TERRA, M.plain, 8); F.ball(x, 1.0, z, 0.32, 0.28, 0.32, GREEN, M.leaf, 6, 4); }
+  }
+  // State Bank Chowk (Street View): a small brick-red plinth with two cupped bronze hands holding a dove, in the middle of the crossing
+  {
+    const R = MAP.route, ds = MAP.L / MAP.n, i = Math.floor(MAP.junctions[3][0] / ds), F = B.frame(R[i * 3], R[i * 3 + 1], R[i * 3 + 2]);
+    const BRICK = lin('#a84a33'), BRONZE = lin('#6a4a24'), BRONZE2 = lin('#8a6430');
+    F.cyl(0, 0, 0, 0.9, 0.9, 0.7, BRICK, M.kerb, 16); F.cyl(0, 0.7, 0, 0.75, 0.55, 0.5, BRICK, M.kerb, 16);
+    for (const sg of [-1, 1]) {
+      F.tube([sg * 0.22, 1.2, 0], [sg * 0.5, 2.4, 0.0], 0.26, 0.22, BRONZE, M.metal, 8);
+      F.tube([sg * 0.5, 2.4, 0.0], [sg * 0.85, 3.5, 0.0], 0.22, 0.14, BRONZE, M.metal, 8);
+      for (let f = 0; f < 3; f++) F.tube([sg * 0.85, 3.4, (f - 1) * 0.12], [sg * 0.62, 3.95, (f - 1) * 0.1], 0.05, 0.035, BRONZE2, M.metal, 4);
+    }
+    F.ball(0, 3.4, 0, 0.55, 0.22, 0.4, BRONZE, M.metal, 8, 4);
+    F.ball(0, 3.85, 0, 0.3, 0.2, 0.17, BRONZE2, M.metal, 8, 5); F.ball(0, 4.0, 0.17, 0.09, 0.09, 0.09, BRONZE2, M.metal, 6, 4);
+    for (const sg of [-1, 1]) F.box(sg * 0.35, 3.9, -0.05, 0.5, 0.05, 0.22, BRONZE2, M.metal, { noSolid: true });
+    // the vegetable vendors' umbrellas along both pavements around the chowk
+    const cols = [lin('#f1ece0'), lin('#e8731c'), lin('#2a5db0'), lin('#c4161c'), lin('#2e8b57'), lin('#f1ece0')];
+    for (let k = 0; k < 14; k++) {
+      const j = Math.floor((1255.3 - 38 + k * 5.6) / ds), th = R[j * 3 + 2], side = k % 2 ? 1 : -1, d = side * (9.2 + (k % 3) * 0.5);
+      const G = B.frame(R[j * 3] + Math.cos(th) * d, R[j * 3 + 1] - Math.sin(th) * d, th);
+      G.cyl(0, 0, 0, 0.03, 0.03, 2.2, IRON, M.metal, 5); G.cyl(0, 1.95, 0, 1.25, 0.08, 0.38, cols[k % cols.length], M.cloth, 10);
+      G.box(0, 0, 0.6, 1.1, 0.7, 0.7, lin('#8a6a3c'), M.plain, { noSolid: true });
+      for (let c = 0; c < 4; c++) G.ball((c - 1.5) * 0.24, 0.8, 0.6, 0.11, 0.09, 0.11, [lin('#c4161c'), lin('#4a8f29'), lin('#e8731c'), lin('#7b3f98')][c], M.plain, 5, 4);
+    }
+  }
+  // Indira Gandhi Market Road by Apsara Talkies (Street View): the road crosses an open drain on a culvert with railings
+  {
+    const R = MAP.route, ds = MAP.L / MAP.n, i = Math.floor(1700 / ds), F = B.frame(R[i * 3], R[i * 3 + 1], R[i * 3 + 2]), RAIL = lin('#d8d2c4');
+    for (const sg of [-1, 1]) {
+      F.box(sg * 17.3, 0.02, 0, 17.6, 0.04, 3.4, lin('#2d4034'), M.water, { noSolid: true });                       // the drain, dark water
+      for (const z of [-1.9, 1.9]) F.box(sg * 17.3, 0, z, 17.6, 0.5, 0.25, lin('#9a968c'), M.stone, { noSolid: true });  // its concrete edges
+      F.box(sg * 8.4, 0.9, 0, 0.1, 0.09, 7.2, RAIL, M.metal, { noSolid: true }); F.box(sg * 8.4, 0.45, 0, 0.1, 0.07, 7.2, RAIL, M.metal, { noSolid: true });
+      for (let k = -3; k <= 3; k++) F.box(sg * 8.4, 0, k * 1.2, 0.12, 1.0, 0.12, RAIL, M.metal, { noSolid: true });
+    }
   }
   // Kedareshwar Mahadev temple: hall on pillars and a curving shikhara with its kalash and pennant
   const temple = (key, s, wall, sign) => {
