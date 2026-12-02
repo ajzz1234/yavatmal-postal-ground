@@ -270,8 +270,8 @@ export class Sound {
     this.motLP.frequency.setTargetAtTime(1100 + this.charge * 9500 + frac * 2500, t, 0.07);
     // --- route, vent, bord de mer
     const k = Math.min(1, v / 72);
-    if (this.vent) { this.vent.g.gain.setTargetAtTime(Math.pow(k, 1.5) * 0.46, t, 0.2); this.vent.s.playbackRate.setTargetAtTime((0.75 + 0.5 * k) * q, t, 0.2); }
-    if (this.amb) this.amb.g.gain.setTargetAtTime(0.40 * (1 - 0.62 * k), t, 0.5);
+    if (this.vent) { this.vent.g.gain.setTargetAtTime(Math.pow(k, 1.6) * 0.16, t, 0.3); this.vent.s.playbackRate.setTargetAtTime((0.75 + 0.5 * k) * q, t, 0.2); }
+    if (this.amb) this.amb.g.gain.setTargetAtTime(0, t, 0.5);      // l'ambiance de front de mer (un souffle continu) n'a pas sa place à Yavatmal
     const glisse = Math.max(clamp((p.scrape || 0) * 0.07, 0, 0.3), brake > 0.5 && v > 12 ? 0.32 * Math.min(1, v / 30) : 0, this.skid || 0);
     if (this.criss) { this.criss.g.gain.setTargetAtTime(glisse, t, 0.06); this.criss.s.playbackRate.setTargetAtTime((0.9 + 0.25 * k) * q, t, 0.1); }
     if (this.racle) { this.racle.g.gain.setTargetAtTime(clamp(this.grind || 0, 0, 1) * 0.8, t, 0.06); this.racle.s.playbackRate.setTargetAtTime(q, t, 0.1); }
