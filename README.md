@@ -28,13 +28,14 @@ Press **G** (or the walking button) to get out, **B** (or the bike button) to st
 - **Fighting**: punches and kicks. Townspeople run, the local *dada* squares up and hits back, and hitting people raises up to five wanted stars. Havaldars in khaki chase you. Lose your health and you wake at the District Hospital (*खल्लास!*); get caught and you start again at the City Police Station (*पकडला!*).
 - **Yamaha RX100**: modelled in code (tank, chrome silencer, spoked wheels, MH 29 plate), with a two-stroke engine note. Hit traffic hard and you fall off. Add `?rx=noir` for black paint or `?rx=blanc` for white.
 - **Everything on the road breaks**: motorbikes, autos, cars, the ST bus, tractors and bullock carts all crash when you hit them, and bikes and buses burn or explode like cars do. Only the Navratri Durga truck and her idol are unbreakable.
-- **Steal any vehicle** (GTA style): walk up to an auto-rickshaw, taxi, Maruti, Nano, Ambassador, modern car or a motorbike on the road and press **F**. The driver is dragged out (a civilian runs, a dada comes to fight), you get wanted stars, and the vehicle keeps its paint and shape. Stand in front of traffic and it stops for you. The ST bus, tractor and bullock cart cannot be taken.
+- **Parkour, ladders and jetpacks**: you can climb any wall, fence, stall or low roof by jumping at it, so the Postal Ground can be entered from any side. About 26 buildings have an iron ladder to their roof (press **F** at the foot, **S** to let go). Ten glowing cyan jetpack pads (one in the middle of the maidan) give you a 30-second jetpack: hold **Space** to rise, steer with WASD, release to glide down, and land on any roof. On a phone there are JUMP and JET buttons.
+- **Steal any vehicle** (GTA style): walk up to an auto-rickshaw, taxi, Maruti, Nano, Ambassador, modern car or a motorbike on the road and press **F** (parked cars along the kerb can be taken too, nobody inside). The driver is dragged out (a civilian runs, a dada comes to fight), you get wanted stars, and the vehicle keeps its paint and shape. Stand in front of traffic and it stops for you. The ST bus, tractor and bullock cart cannot be taken.
 - **The Padmini** can be driven anywhere too: walk up to it and press **F**.
 - Vidarbha-style one-liners pop up now and then ("Yavatmal me train kab banegi re?", "Fight ke sapne na dekh Yavatmal me").
 
 | | |
 |---|---|
-| Walk / run / jump | W A S D, Shift, Space |
+| Walk / run / jump or climb | W A S D, Shift, Space (face a wall, fence or low roof and jump to get on top of it; jump again to go over) |
 | Punch / kick | J or click, K or right-click |
 | Ride or drive, get off | F or Enter |
 | Look around / zoom | drag, mouse wheel, Q / E |

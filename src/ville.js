@@ -109,7 +109,8 @@ function drawSigns() {
 
 // ---------------------------------------------------------------- geometry
 const CELL = 130;
-export const NATRAJ = [];      // where the NATRAJ MUSIC ACADEMY boards stand: { kind, s }
+export const NATRAJ = [];
+export const ECHELLES = [], FUSEES = [];      // échelles vers les toits { x, z, a, top } ; bornes de jetpack { x, z }      // where the NATRAJ MUSIC ACADEMY boards stand: { kind, s }
 export class Builder {
   constructor() { this.chunks = new Map(); this.solids = []; }      // solids : [x, z, angle, demi-largeur, demi-profondeur, haut] ; angle null = rond de rayon demi-largeur
   chunk(x, z) {
@@ -330,6 +331,37 @@ function buildHouses(B) {
     const d = dist(h[0], h[1]), near = d < 30 ? 0 : d < 85 ? 1 : 2;
     const sign = near === 0 && h[6] === 0 && rnd() < 0.62 ? SHOP_SIGNS[n++ % SHOP_SIGNS.length] : null;
     buildHouse(B, h, rnd, near, sign);
+  }
+}
+
+// Ladders up to the roofs on some buildings, and jetpack pads (walk in to get a jetpack and fly over the town)
+function buildEchelles(B) {
+  const dist = routeIndex(), poses = [];
+  for (const h of MAP.buildings) {
+    const [x, z, a, w, d, floors, kind] = h;
+    if (kind === 2 || floors < 2 || w < 6 || dist(x, z, 60) > 38) continue;
+    if (poses.some((p) => Math.hypot(p[0] - x, p[1] - z) < 90)) continue;
+    poses.push([x, z]);
+    const F = B.frame(x, z, a), H = floors * 3.2 + 0.9, lx = w / 2 - 0.9, lz = d / 2 + 0.3;
+    for (const s of [-0.28, 0.28]) F.box(lx + s, 0, lz, 0.05, H + 1.0, 0.05, IRON, M.metal, { noSolid: true });
+    for (let y = 0.35; y < H + 0.9; y += 0.42) F.box(lx, y, lz, 0.56, 0.04, 0.05, IRON, M.metal, { noSolid: true });
+    F.box(lx, H + 0.9, lz, 0.7, 0.06, 0.06, lin('#e0b020'), M.metal, { noSolid: true });
+    const p = F.pt(lx, 0, lz + 0.45);
+    ECHELLES.push({ x: p[0], z: p[2], a, top: H });
+  }
+  const R = MAP.route, ds = MAP.L / MAP.n, pads = [[0, 0]];
+  for (const [s, side] of [[150, 1], [520, -1], [760, 1], [1060, -1], [1400, 1], [1800, -1], [2200, 1], [2650, -1], [2850, 1]]) {
+    const i = Math.floor(s / ds) % MAP.n, th = R[i * 3 + 2];
+    pads.push([R[i * 3] + Math.cos(th) * side * 9.6, R[i * 3 + 1] - Math.sin(th) * side * 9.6]);
+  }
+  for (const [x, z] of pads) {
+    const F = B.frame(x, z, 0), ORANGE = [1.0, 0.55, 0.1], CYAN = [0.25, 0.9, 1.0];
+    F.cyl(0, 0, 0, 1.2, 1.2, 0.12, lin('#0b3a4a'), M.plain, 20); F.cyl(0, 0.12, 0, 1.0, 1.0, 0.05, CYAN, M.lamp, 20);
+    F.cyl(0, 0.17, 0, 0.14, 0.14, 0.7, DARK, M.metal, 6);
+    F.box(0, 0.9, 0, 0.62, 0.85, 0.34, lin('#30343a'), M.metal, { noSolid: true });
+    for (const s of [-0.2, 0.2]) { F.cyl(s, 0.85, 0.22, 0.13, 0.13, 0.9, lin('#c4161c'), M.metal, 8); F.cyl(s, 0.5, 0.22, 0.1, 0.03, 0.4, ORANGE, M.lamp, 6); }
+    F.cyl(0, 1.9, 0, 0.05, 0.05, 8, CYAN, M.lamp, 6);
+    FUSEES.push({ x, z });
   }
 }
 
@@ -1005,7 +1037,7 @@ export class Ville {
   buildStatic() {
     const gl = this.gl, B = new Builder(), rnd = rng32(29);
     buildGround(B);
-    buildHouses(B);
+    buildHouses(B); buildEchelles(B);
     buildWalls(B);
     buildMaidan(B, rnd);
     buildWest(B, rnd);

@@ -1130,7 +1130,7 @@ export class World {
       // mode libre : on freine pour le héros, sa moto ou sa voiture sur la chaussée
       if (this.obstacles) for (const o of this.obstacles) {
         const g = (o.s - c.s) * c.dir;
-        if (g > 0 && g < 40 && Math.abs(o.d - c.d) < 1.8 && g - o.marge < lead) { lead = Math.max(0.3, g - o.marge); vLead = 0; }
+        if (g > 0 && g < 40 && Math.abs(o.d - c.d) < (o.lat || 1.8) && g - o.marge < lead) { lead = Math.max(0.3, g - o.marge); vLead = 0; }
       }
       for (const o of T) {
         if (o === c || o.lane !== c.lane) continue;

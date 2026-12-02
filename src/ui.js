@@ -225,7 +225,7 @@ pret(() => {
           : [['W', 'throttle'], ['S', 'brake / back'], ['A D', 'steer'], ['F', 'get off'], ['drag', 'look'], ['G', 'back to the road']];
       hint.innerHTML = R.map(([k, t]) => `<span class="k"><kbd>${k}</kbd>${t}</span>`).join('');
       hint.classList.add('on'); clearTimeout(hint._t); hint._t = setTimeout(() => hint.classList.remove('on'), 7000);
-      if (actif) bulle(mode === 'moto' ? 'two_wheeler' : mode === 'auto' ? 'directions_car' : 'directions_walk', mode === 'moto' ? 'Yamaha RX100' : mode === 'auto' ? 'Padmini' : 'Free roam');
+      if (actif) bulle(mode === 'moto' ? 'two_wheeler' : mode === 'auto' ? 'directions_car' : 'directions_walk', mode === 'moto' ? 'Yamaha RX100' : mode === 'auto' ? ((window.game.roam.auto && window.game.roam.auto.look && window.game.roam.auto.look.nom) || 'Padmini') : 'Free roam');
     });
     if (window.game.roam.actif) window.game.roam.annoncer();
   }
