@@ -875,6 +875,7 @@ export class World {
   // YAVATMAL : la surprise. Un cortège de Navratri prend le carrefour : l'idole géante de Durga Mata sur un camion décoré de soucis et d'un portique,
   // danseurs, joueurs de dhol, drapeaux safran, nuages de gulal. Le feu passe au rouge pour le boulevard ; l'idole ne se casse pas.
   genVisarjan(S) {
+    const gp0 = this._gp; this._gp = true;      // YAVATMAL : le camion de Durga Mata, son portique et son idole ne se cassent pas
     const rng = mulberry32(S | 0), f = 1;      // ds < 0 : vers -s, le côté d'où arrive la voiture ; l'idole lui fait face
     const PEAU = [0.80, 0.34, 0.14], ROUGE = [0.55, 0.03, 0.03], OR = [0.86, 0.60, 0.10], ROSE = [0.66, 0.03, 0.06], SOUCI = [0.98, 0.45, 0.02], BLANC = [0.90, 0.88, 0.82];
     const box = (ds, dd, y, sx, sy, sz, col, st = 6) => this.addBox(S + ds * f, dd, y, sx, sy, sz, st, col, 0.5);
@@ -901,7 +902,7 @@ export class World {
       const a = S - 9 - (i % 4) * 1.6, o = (i < 4 ? -1 : 1) * (2.2 + (i % 2));
       this.addPerson(a, o, 0, 1.65, 0.11 + i * 0.07, 0);
     }
-    this._gp = gp;
+    this._gp = gp0;
   }
 
   genPeople(time) {

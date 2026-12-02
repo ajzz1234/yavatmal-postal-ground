@@ -18,7 +18,8 @@ function rng32(a) {
 const pairs = (f) => { const p = []; for (let i = 0; i < f.length; i += 2) p.push([f[i], f[i + 1]]); return p; };
 
 // the plaster colours of an Indian district town: cream, peach, sky, mint, ochre, pink, white, grey
-const HOUSE = ['#e8dcc0', '#efe3cd', '#e3b59a', '#a9c6d6', '#bcd3b4', '#d9b56a', '#dfa9a6', '#ece8de', '#c9c2b6', '#c98a5e', '#b9b0d0', '#e6cf8f'].map(lin);
+// Street View, Yavatmal: mostly cream, off-white and grey plaster, a few dusty pinks and yellows, weathered rather than bright
+const HOUSE = ['#e8dcc0', '#efe3cd', '#ece8de', '#f0ece2', '#d8d3c8', '#c9c2b6', '#e3c9b0', '#dcc7a0', '#c8c0b2', '#e9d8a8', '#d9a8a0', '#b9c4c8'].map(lin);
 const CREAM = lin('#e6dcc2'), WHITE = lin('#ece9e0'), STONE = lin('#b09a7c'), DARK = lin('#23201d'), IRON = lin('#3a2f2a');
 const POSTRED = lin('#a8221c'), TERRA = lin('#b4552f'), OCHRE = lin('#cf9a45'), GREEN = lin('#5d7444'), CONC = lin('#a9a39a');
 const BRONZE = lin('#4a3526'), SAFFRON = lin('#e8701c'), FLAGG = lin('#157a2c'), STBUS = lin('#b32a1e'), TIN = lin('#8d969c');
@@ -787,6 +788,18 @@ function buildTown(B, rnd) {
     const F = B.frame(R[i * 3] + Math.cos(th) * d, R[i * 3 + 1] - Math.sin(th) * d, th + Math.PI);
     for (const x of [-1.5, 1.5]) F.cyl(x, 0, 0, 0.05, 0.05, 3.4, IRON, M.metal, 6);
     F.sign(0, 2.75, 0.06, 3.6, 3.6 * SH / SW, k); F.sign(0, 2.75, -0.06, 3.6, 3.6 * SH / SW, k, true);
+  }
+  // B. C. Mor Marg along the maidan (Street View): rows of hawkers' stalls under coloured tarpaulins, scooters and bikes parked in front
+  {
+    const R = MAP.route, ds = MAP.L / MAP.n, TARPS = [lin('#2f6c9c'), lin('#c4161c'), lin('#2e8b57'), lin('#e8a31c'), lin('#f1ece0')];
+    for (let s = 650, k = 0; s < 800; s += 7.5, k++) for (const side of [-1, 1]) {
+      const i = Math.floor(s / ds) % MAP.n, th = R[i * 3 + 2], d = side * (9.3 + (k % 2) * 0.4);
+      const G = B.frame(R[i * 3] + Math.cos(th) * d, R[i * 3 + 1] - Math.sin(th) * d, th + (side > 0 ? 0 : Math.PI));
+      for (const x of [-1.5, 1.5]) G.cyl(x, 0, 0, 0.04, 0.04, 2.3, IRON, M.metal, 5);
+      G.box(0, 2.25, 0, 3.6, 0.07, 2.2, TARPS[(k + (side > 0 ? 2 : 0)) % TARPS.length], M.cloth, { noSolid: true });
+      G.box(0, 0, 0.3, 2.8, 0.85, 0.8, lin('#8a6a3c'), M.plain, { noSolid: true });
+      if (k % 3 === 0) bike(B.frame(0, 0, 0), G.pt(0.9, 0, 2.0)[0], G.pt(0.9, 0, 2.0)[2], th + 1.4, [lin('#161618'), lin('#8c1c14'), lin('#16306a')][k % 3]);
+    }
   }
   // Street View: Dhamangaon Road is a dual carriageway with a planted median, yellow-and-black kerb and a clipped hedge, from the Head Post Office chowk to State Bank Chowk
   {

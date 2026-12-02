@@ -589,6 +589,7 @@ if (Q.get('pietons') !== '0') pietons.load().catch(e => console.warn(String(e)))
 const MESH_CULL = { front: gl.FRONT, back: gl.BACK }[Q.get('mcull')] || 0;
 let heros = null;
 const poseHero = { pos: [0, 0, 0], rot: new Float32Array(9) };
+const poseMoto = { pos: [0, 0, 0], rot: new Float32Array(9) }, motosCasse = [];      // les motos de la circulation accidentées, dessinées couchées
 const piecesTmp = [];
 const OMBRE_PROPRE = Q.get('ombre') !== '0';
 function drawHeroMesh(c, pass) {
@@ -751,7 +752,8 @@ function drawWorld(principal) {
   if (principal) {
     // >>> PIETONS
     pietons.draw(setCommon);
-    if (scene) { acteurs.draw(setCommon, scene.gens, world.origin); rx100.draw(setCommon, scene.motos, world.origin); }
+    if (scene) acteurs.draw(setCommon, scene.gens, world.origin);
+    { const lm = scene ? scene.motos.concat(motosCasse) : motosCasse; if (lm.length) rx100.draw(setCommon, lm, world.origin); }
     // <<< PIETONS
     setCommon(P.people);
     P.people.set('uVolume', pietons.pret ? PORTEE : 0);       // PIETONS : les silhouettes proches laissent la place aux personnages en volume
@@ -835,7 +837,7 @@ function gatherCars() {
   // >>> CARREFOUR état des feux des trois carrefours proches, pour le rendu
   { const j0 = jNear(p.s); for (let i = 0; i < 3; i++) { const j = j0 - 1 + i, f = world.feu(j); feux[i * 4] = jS(j); feux[i * 4 + 1] = f.bd; feux[i * 4 + 2] = f.tr; feux[i * 4 + 3] = jZebra(j) ? 1 : 0; } }
   // <<< CARREFOUR
-  drawList.length = 0;
+  drawList.length = 0; motosCasse.length = 0;
   drawList.push({ s: p.s, d: p.d, heading: a.th + p.yaw, yawRel: p.yaw, roll: p.roll, pitch: -p.pitch, wheel: p.wheel, brake: p.brake, steer: p.steer, v: p.v, hero: 1, paint: [0.72, 0.70, 0.66], paint2: [0.72, 0.70, 0.66], stripes: 0, th: a.th, shape: PADMINI, len: PADMINI_LEN });      // YAVATMAL : une Premier Padmini blanche
   // >>> CRASH
   if (!roam.actif) crash.decorateHero(drawList[0], a);
@@ -874,6 +876,12 @@ function gatherCars() {
       // MUMBAI : de près, l'auto-rickshaw est tracé au rayon comme les voitures : il se cabosse, perd ses roues, prend des reflets
       drawList.push({ s: c.s, d: c.d, heading: b.th + (c.dir < 0 ? Math.PI : 0) + (c.yaw || 0), yawRel: c.yaw || 0, roll: 0, pitch: 0, wheel: c.wheel, brake: 0, steer: 0, v: c.v, hero: 0, paint: PADMINI_NOIR, paint2: TAXI_JAUNE, stripes: 0, th: b.th, shape: [4, 0, c.tir || 0], len: 1 });
       crash.decorate(drawList[drawList.length - 1], c, b);
+      continue;
+    }
+    if (G(c) === 'moto' && c.body) {
+      // une moto accidentée : couchée, elle glisse et tournoie avec son corps rigide (et brûle comme lui)
+      const Pm = crash.pose(c.body, poseMoto), M9 = Pm.rot, th = Math.atan2(M9[6], M9[8]), cs = Math.cos(th), sn = Math.sin(th);
+      motosCasse.push({ x: Pm.pos[0] + world.origin.x, y: Math.max(0, Pm.pos[1]), z: Pm.pos[2] + world.origin.z, th, penche: Math.atan2(cs * M9[3] - sn * M9[5], M9[4]), braquage: 0.5, tour: c.wheel || 0, couleur: ['rouge', 'noir', 'blanc'][(c.paint | 0) % 3], monte: true });
       continue;
     }
     if (AUTO(c) || EN_BOITES[G(c)]) {

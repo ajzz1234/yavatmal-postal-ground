@@ -2,7 +2,7 @@
 // Tout vit ici (et dans crash_phys.js, crash_cam.js, sh_fx.js) ; les fichiers existants n'appellent ce module que par de petits blocs « CRASH ».
 import { Program } from './glx.js';
 import { FX_VS, FX_FS, SKID_VS, SKID_FS, DEB_VS, DEB_FS } from './sh_fx.js';
-import { CAR_PAINTS, CFG, jS, jNext, jctDist } from './world.js';
+import { CAR_PAINTS, CFG, jS, jNext, jctDist, genre } from './world.js';
 import { G, HL, HW, FL, FW, HC, BOXY, BOXH, WALL, WHEELS, mkRigid, derive, setUpright, integrate, resolve, resolveFixe, obb, energy, lowest, contacts, overlap } from './crash_phys.js';
 import { CrashCam } from './crash_cam.js';
 
@@ -279,7 +279,7 @@ export class Crash {
       if (lo < -0.12) { b.y += -0.12 - lo; if (b.vy < 0) b.vy *= 0.5; derive(b); }
     }
     // <<< CARAMBOLAGE
-    for (const b of this.bodies) if (b.ref) { b.ref.s = b.s; b.ref.d = b.d; b.ref.cur = Math.hypot(b.vs, b.vd); b.ref.wheel = b.wheel; }
+    for (const b of this.bodies) if (b.ref) { b.ref.s = b.s; b.ref.d = b.d; b.ref.cur = Math.hypot(b.vs, b.vd); b.ref.wheel = b.wheel; b.ref.yaw = b.yaw - (b.ref.dir < 0 ? Math.PI : 0); }
     if (this.playerDyn) {
       p.s = pb.s; p.d = pb.d; p.v = Math.hypot(pb.vs, pb.vd); p.yaw = 0; p.steer = 0; p.acc = 0; p.brake = 1; p.roll = 0; p.pitch = 0;
       this.tDyn += dt;
@@ -837,6 +837,12 @@ export class Crash {
     b.s = c.s; b.d = c.d; b.vs = c.cur * c.dir; b.ref = c; b.paint = c.paint; b.wheel = c.wheel;
     setUpright(b, c.dir > 0 ? 0 : Math.PI);
     c.body = b; c.lane = 99; this.bodies.push(b);
+    // YAVATMAL : motos, car de l'État, tracteurs et chars à bœufs se brisent et brûlent eux aussi (la moto presque toujours)
+    const g = genre(c);
+    if (g === 'moto' || g === 'bus' || g === 'tracteur' || g === 'bail') {
+      b.casse = true;
+      if (g === 'moto' || this.fr() < 0.6) { b.feuZ = 1; b.feuT = 0.3 + this.fr() * 0.9; b.smoke = Math.max(b.smoke || 0, 8); }
+    }
     return b;
   }
   // >>> CARREFOUR
