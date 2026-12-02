@@ -225,6 +225,8 @@ export class Acteurs {
       this.monter('police', enTenue(await brut('chemise'), 'police'), 4);
       this.scan = !!jeune;
       this.pret = true;
+      // les versions avec jetpack, préparées après coup pour ne pas retarder le jeu
+      if (jeune) setTimeout(() => { try { this.monter('jet', enTenue(jeune, 'tapori_jet'), 4); this.monter('jetfeu', enTenue(jeune, 'tapori_jetfeu'), 4); } catch (e) { console.warn('jetpack', e); } }, 400);
     })());
   }
   monter(nom, brutD, type) {

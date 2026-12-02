@@ -447,7 +447,10 @@ export class Roam {
     this.sup = sup;
     if (vole) {      // jetpack : on pousse avec Espace, sinon on plane doucement
       this.jet.t -= dt;
-      if (this.keys.has(' ') || this.jetBtn) j.vy = Math.min(j.vy + 24 * dt, 6.5); else j.vy = Math.max(j.vy - 7 * dt, -2.6);
+      if (this.keys.has(' ') || this.jetBtn) {
+        j.vy = Math.min(j.vy + 24 * dt, 6.5);
+        this.tJet = (this.tJet || 0) - dt; if (this.tJet <= 0) { this.tJet = 0.2; this.fx('swish', { gain: 0.45, rate: 0.5 + Math.random() * 0.2 }); }
+      } else j.vy = Math.max(j.vy - 7 * dt, -2.6);
       if (this.jet.t <= 0) { this.jet = null; this.jetCool = 8; this.dire(['Jetpack khatam, bhau! Landing dhoondh!']); }
     } else if (j.y > sup) j.vy -= 9.8 * dt;
     j.y = Math.min(80, j.y + j.vy * dt);
@@ -665,7 +668,11 @@ export class Roam {
   scene() {
     const gens = [], motos = [], t = this.temps, j = this.j;
     if (this.acteurs.pret) {
-      if (this.mode === 'pied') gens.push(j);
+      if (this.mode === 'pied') {
+        const L = this.acteurs.looks;      // en vol : le sac, et ses flammes qui vacillent quand on pousse
+        if (this.jet && this.jet.t > 0 && L.jet && L.jetfeu) j.look = (this.keys.has(' ') || this.jetBtn) && Math.random() < 0.85 ? 'jetfeu' : 'jet'; else j.look = 'heros';
+        gens.push(j);
+      }
       else if (this.mode === 'moto') gens.push(Object.assign(this.pilote || (this.pilote = {}), { look: 'heros', h: j.h, x: this.moto.x, z: this.moto.z, th: this.moto.th, penche: this.moto.penche, anim: j.anim, assise: ASSISE, recul: RECUL, y: 0 }));
       for (const n of this.pnj) if (Math.hypot(n.x - j.x, n.z - j.z) < 70) gens.push(n);
       for (const g of gens) {

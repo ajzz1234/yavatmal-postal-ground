@@ -15,6 +15,9 @@ export const TENUES = {
     pantalon: '#d8d2c4', delave: '#ece7da', chaussures: '#1b130d', semelle: '#1b130d', foulard: ['#c4121f', '#141416'], chaine: true },
   police: { chemise: '#9c8456', manches: 0.55, ceinture: '#4a2e14', boucle: '#e0b84a', pantalon: '#8a734a', delave: '#9a8358', chaussures: '#16100b', semelle: '#16100b', casquette: '#6e5a36' },
 };
+// le tapori avec son jetpack (sac rouge, tuyères), et avec ses flammes
+TENUES.tapori_jet = { ...TENUES.tapori, jetpack: true };
+TENUES.tapori_jetfeu = { ...TENUES.tapori, jetpack: true, flamme: true };
 
 // la position au repos (pose debout) de chaque sommet, en fractions de la taille
 export function reposDe(D) {
@@ -256,6 +259,17 @@ function accessoires(D, T) {
     const l = Math.hypot(...d), a = d.map(x => x / l); let p = [a[2], 0, -a[0]]; const pl = Math.hypot(...p) || 1; p = p.map(x => x / pl);
     const q = [a[1] * p[2] - a[2] * p[1], a[2] * p[0] - a[0] * p[2], a[0] * p[1] - a[1] * p[0]];
     for (let k = 0; k < 12; k++) { const pt = (t) => [0, 1, 2].map(i => c[i] + (p[i] * Math.cos(t) + q[i] * Math.sin(t)) * 0.019); tube(pt(k / 12 * 6.2832), pt((k + 1) / 12 * 6.2832), 0.0034, '#d9dde2', 7, 5); }
+  }
+  if (T.jetpack) {      // deux bouteilles rouges dans le dos, des tuyères, et pour la poussée trois cônes de flammes
+    const ya = J[2 * 3 + 1] + 0.01, yb = (J[3 * 3 + 1] + J[4 * 3 + 1]) / 2 - 0.02, dos = bord((ya + yb) / 2, 0.04, 0, 0.06, null, -1) ?? J[2 * 3 + 2] - 0.07, zc = dos - 0.045;
+    for (const s of [-1, 1]) {
+      tube([s * 0.05, ya - 0.02, zc], [s * 0.05, yb, zc], 0.036, '#c4161c', 3, 8);
+      boule([s * 0.05, yb + 0.005, zc], [0.036, 0.022, 0.036], '#9d1117', 3, 8, 4);
+      tube([s * 0.05, ya - 0.055, zc], [s * 0.05, ya - 0.02, zc], 0.027, '#30343a', 3, 8);
+    }
+    tube([-0.05, (ya + yb) / 2, zc], [0.05, (ya + yb) / 2, zc], 0.012, '#30343a', 3, 5);
+    for (const y of [ya + 0.01, yb - 0.02]) tube([-0.056, y, zc + 0.03], [0.056, y, zc + 0.03], 0.008, '#30343a', 3, 5);
+    if (T.flamme) for (const s of [-1, 1]) { const x = s * 0.05, y0 = ya - 0.055; tube([x, y0, zc], [x, y0 - 0.08, zc], 0.024, '#ffd23d', 3, 7); tube([x, y0 - 0.08, zc], [x, y0 - 0.17, zc], 0.016, '#ff8a1c', 3, 7); tube([x, y0 - 0.17, zc], [x, y0 - 0.25, zc], 0.008, '#ff4a1c', 3, 6); }
   }
   if (T.casquette) {
     const t = tour(haut - 0.035, 0.012, [5]) || [0, J[17], 0.06, 0.065];
