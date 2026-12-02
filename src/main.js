@@ -1,7 +1,7 @@
 // Yavatmal, Postal Ground (d'après Marine Drive et Low Sun) : boucle de jeu, rendu, commandes.
 import { Program, makeTexture, makeTarget, freeTarget, perspective, viewFromBasis, mul4, v3 } from './glx.js';
 import { STRIP_VS, ROAD_FS, FOOT_FS, GROUND_VS, GROUND_FS, SKY_VS, SKY_FS } from './sh_world.js';
-import { Ville } from './ville.js';
+import { Ville, NATRAJ } from './ville.js';
 import { Acteurs } from './acteurs.js';
 import { Rx100 } from './rx100.js';
 import { Roam } from './roam.js';
@@ -312,10 +312,10 @@ function uploadWorld(quoi = 'tout') {
 }
 
 // --- cibles de rendu et résolution ---
-const SCALES = [1, 0.85, 0.72, 0.6, 0.5];
+const SCALES = [1, 0.9, 0.8];      // jamais en dessous de 80 % : une image floue n'est pas une option
 const fixedScale = num('scale', 0);
 const isTouch = matchMedia('(pointer: coarse)').matches;
-let scaleIdx = isTouch ? 1 : 0;      // MUMBAI : pleine résolution d'emblée sur ordinateur
+let scaleIdx = 0;      // MUMBAI : pleine résolution d'emblée sur ordinateur
 const T = { scene: null, ldr: null, down: [], up: [] };
 let tirSuite = 0;      // DÉTAIL : compteur des tirages par voiture
 const NB = 5;
@@ -573,6 +573,16 @@ const pietons = new Pietons3d(gl);
 // YAVATMAL : le mode libre, ses personnages et la RX100
 const acteurs = new Acteurs(gl), rx100 = new Rx100(gl);
 const roam = new Roam({ world, ville, acteurs, rx100, sound, canvas, keys, crash });
+// les véhicules de la circulation que l'on peut voler, et à quoi ils ressemblent une fois au volant
+roam.aspectDe = (c) => {
+  const g = G(c);
+  if (g === 'moto') return { genre: 'moto', nom: 'bike' };
+  if (g === 'auto') return { genre: 'voiture', nom: 'auto-rickshaw', paint: PADMINI_NOIR, paint2: TAXI_JAUNE, stripes: 0, shape: [4, 0, 0.3], len: 1 };
+  if (g === 'taxi') return { genre: 'voiture', nom: 'taxi', paint: PADMINI_NOIR, paint2: TAXI_JAUNE, stripes: 2, shape: [1, 0.04, 0.3], len: PADMINI_LEN };
+  if (INDE[g]) { const I = INDE[g], ip = I.paints[(c.paint * 3 + c.shape) % I.paints.length]; return { genre: 'voiture', nom: g === 'maruti' ? 'Maruti 800' : g === 'nano' ? 'Tata Nano' : 'Ambassador', paint: ip, paint2: ip, stripes: 0, shape: [I.shape[0], I.shape[1], 0.3], len: I.len }; }
+  if (g === 'moderne') { const p = CAR_PAINTS[c.paint]; return { genre: 'voiture', nom: 'car', paint: p, paint2: p, stripes: 0, shape: [SHAPES[c.shape][0], SHAPES[c.shape][1], 0.3], len: 1 }; }
+  return null;      // le car de l'État, le tracteur et le char à bœufs ne se volent pas
+};
 let scene = null;
 if (Q.get('pietons') !== '0') pietons.load().catch(e => console.warn(String(e)));
 // <<< PIETONS
@@ -1048,15 +1058,15 @@ function render() {
   const pr = fsPass(P.comp, T.ldr, T.ldr.w, T.ldr.h);
   pr.set('uScene', 0).set('uBloom', 1).set('uVP', vpt[2] > 0 ? vpt[0] : 0.5, vpt[2] > 0 ? vpt[1] : 0.6);
   // MUMBAI : flou de vitesse adouci ; aucun dans les vues libres (exploration, cinéma, drone), où il brouillait toute la ville
-  const CMb = CAM_MODES[camMode], flouK = CMb.free || CMb.orbit || CMb.nom === 'Drone' ? 0 : 0.80 + 0.40 * Math.max(0, Math.min(1, (p.v - 25) / 30));      // MUMBAI : la vitesse se sent
+  const CMb = CAM_MODES[camMode], flouK = 0 * (CMb.free || CMb.orbit || CMb.nom === 'Drone' ? 0 : 1) + 0.80 + 0.40 * Math.max(0, Math.min(1, (p.v - 25) / 30));      // MUMBAI : la vitesse se sent
   pr.set('uBlur', flouK * num('blur', 0) * Math.min(0.085, 0.045 * Math.pow(p.v / 52, 1.1))).set('uSunUv', sun[0], sun[1], sun[2] > 0 ? 1 : 0);
-  pr.set('uAspect', aspect).set('uExposure', P_EXPOSURE).set('uBloomK', P_BLOOM).set('uTime', time).set('uRays', num('rays', 0.045));
+  pr.set('uAspect', aspect).set('uExposure', P_EXPOSURE).set('uBloomK', P_BLOOM).set('uTime', time).set('uRays', num('rays', 0));
   // >>> CRASH fondu de remise sur la route, flou réduit pendant le ralenti
   pr.set('uExposure', P_EXPOSURE * crash.expo * METEO.expo).set('uBlur', flouK * num('blur', 0) * Math.min(0.085, 0.045 * Math.pow(p.v / 52, 1.1)) * crash.blurK);
   // <<< CRASH
   // >>> PROFONDEUR de champ pendant les plans de crash : la mise au point suit le sujet de la caméra. Ouverture d'un objectif de cinéma
   // (capteur de 24 mm, f/1,8) : les plans serrés en longue focale ont peu de profondeur, les plans larges restent nets.
-  { const cc = crash.cam, on = cc.on && Q.get('dof') !== '0';
+  { const cc = crash.cam, on = cc.on && Q.get('dof') === '1';      // pas de flou de mise au point, sauf demande
     const zf = on ? Math.max(1.5, Math.hypot(cc.ps - cc.fs, cc.pd - cc.fd, cc.py - cc.fy)) : 10;
     pr.set('uDepth', 2).set('uDof', zf, on ? num('dof', 1) * 0.024 / (4 * 1.8 * cam.tanY * cam.tanY) : 0, 0.017);
     tex(2, S.depthTex); }
@@ -1132,7 +1142,10 @@ function tick(dt) {
   updateCamera(dt);
   sound.update(dt, world.p, roam.actif ? (roam.mode === 'auto' && (keys.has('w') || keys.has('ArrowUp')) ? 1 : 0) : input.gas, input.brake);
   sound.aPied = roam.actif && roam.mode !== 'auto';
-  if (sound.aPied && subBox) subBox.classList.remove('on');
+  { // l'académie Natraj se fait entendre quand un de ses panneaux approche
+    const sP = roam.actif ? roam.sCourant : world.p.s, LL = world.L || 2970.9, nb = NATRAJ;
+    if (sP !== undefined && time - (loop.natraj || -99) > 50) for (const b of nb) { const dd = ((b.s - sP + LL * 1.5) % LL) - LL / 2; if (dd > 18 && dd < 70) { loop.natraj = time; sound.say('natraj', true); break; } }
+  }
   roam.son(dt);
   roam.ecran();
   // >>> SONS répliques liées aux crashs
@@ -1156,7 +1169,7 @@ function adapt(ms) {
   perf.best = Math.min((perf.best || 16.7) * 1.01, avg);
   const target = 16.67;          // MUMBAI : 60 images/s visées, même sur un écran 120 ou 144 Hz (sinon la netteté baissait pour rien)
   if (avg > target * 1.3) perf.slow++; else perf.slow = 0;
-  const plancher = avg > 40 ? SCALES.length - 1 : (isTouch ? 3 : 2);      // en dessous de 72 % seulement si ça rame vraiment
+  const plancher = SCALES.length - 1;
   if (perf.slow >= 2 && scaleIdx < plancher) { scaleIdx++; allocTargets(); perf.slow = 0; perf.cool = perf.retry; perf.retry = Math.min(20, perf.retry * 2); }
   else if (avg < target * 1.08 && perf.cool <= 0 && scaleIdx > 0) { scaleIdx--; allocTargets(); perf.cool = 4; }
 }

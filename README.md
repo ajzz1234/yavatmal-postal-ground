@@ -27,7 +27,9 @@ Press **G** (or the walking button) to get out, **B** (or the bike button) to st
 - **Real motion**: walking, running, boxing guard, punches and kicks are motion-capture clips (Carnegie Mellon University) retargeted onto each character; falls, hits and riding are animated in code.
 - **Fighting**: punches and kicks. Townspeople run, the local *dada* squares up and hits back, and hitting people raises up to five wanted stars. Havaldars in khaki chase you. Lose your health and you wake at the District Hospital (*खल्लास!*); get caught and you start again at the City Police Station (*पकडला!*).
 - **Yamaha RX100**: modelled in code (tank, chrome silencer, spoked wheels, MH 29 plate), with a two-stroke engine note. Hit traffic hard and you fall off. Add `?rx=noir` for black paint or `?rx=blanc` for white.
+- **Steal any vehicle** (GTA style): walk up to an auto-rickshaw, taxi, Maruti, Nano, Ambassador, modern car or a motorbike on the road and press **F**. The driver is dragged out (a civilian runs, a dada comes to fight), you get wanted stars, and the vehicle keeps its paint and shape. Stand in front of traffic and it stops for you. The ST bus, tractor and bullock cart cannot be taken.
 - **The Padmini** can be driven anywhere too: walk up to it and press **F**.
+- Vidarbha-style one-liners pop up now and then ("Yavatmal me train kab banegi re?", "Fight ke sapne na dekh Yavatmal me").
 
 | | |
 |---|---|
@@ -36,7 +38,7 @@ Press **G** (or the walking button) to get out, **B** (or the bike button) to st
 | Ride or drive, get off | F or Enter |
 | Look around / zoom | drag, mouse wheel, Q / E |
 | Back to the road loop | G |
-| Phone | on-screen stick, PUNCH, KICK, F and RUN buttons |
+| Phone | touch anywhere on the left half of the screen to walk or steer (the stick appears under your thumb); PUNCH, KICK, F and RUN buttons on the right |
 
 Start straight in this mode with `?libre=1` (on foot) or `?libre=moto` (on the bike).
 
@@ -49,7 +51,7 @@ Start straight in this mode with `?libre=1` (on foot) or `?libre=moto` (on the b
 - **Weather and time of day** (key **T**): morning, sunset, night with the Durga Utsav lights, monsoon rain, thunderstorm.
 - **Navratri Durga procession**: every so often a decorated truck takes over a chowk with a huge idol of Durga Mata (ten arms, trident, her lion, Mahishasura underfoot), dhol players and dancers. Stop for it and she blesses you.
 - **NATRAJ MUSIC ACADEMY, YAVATMAL ( MAIN LINE )**: a huge hoarding stands on the median of Post Office Road, and more hoardings, roadside boards and banners strung across the street repeat about every 235 m.
-- **Ajzz**, the on-board voice, in Marathi (with a Varhadi flavour) and Hindi.
+- **Ajzz**, the on-board voice, in Marathi (with a Varhadi flavour) and Hindi, with Yavatmal's own street food (Budhi's chiwda, anda rice, goli vada pav) and the NATRAJ MUSIC ACADEMY advert whenever one of its boards comes up.
 - **Radio**: five stations of Indian instruments, synthesised live.
 
 ### How close is it to the real place?

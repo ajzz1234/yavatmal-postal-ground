@@ -210,7 +210,10 @@ body.libre #score, body.libre #fin, body.libre #cambtn, body.libre #crashbtn { d
 #roam-manche { display: none; }
 @media (pointer: coarse) {
   #roam-manche { display: block; }
-  #roam-manche .stick { position: fixed; left: 168px; bottom: 28px; width: 112px; height: 112px; border-radius: 50%; background: rgba(255,255,255,.12); box-shadow: var(--rim); pointer-events: auto; touch-action: none; display: grid; place-items: center; }
+  #roam-manche .stick { position: fixed; left: 168px; bottom: 28px; width: 112px; height: 112px; border-radius: 50%; background: rgba(255,255,255,.12); box-shadow: var(--rim); pointer-events: none; touch-action: none; display: grid; place-items: center; }
+  #roam-manche .stick.actif { background: rgba(255,255,255,.22); }
+  #roam-zone { display: none; position: fixed; left: 0; top: 0; bottom: 0; width: 50%; z-index: 20; touch-action: none; }
+  body.libre #roam-zone { display: block; }
   #roam-manche .stick i { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.55); }
   #roam-manche .btns { position: fixed; right: 16px; bottom: 140px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; pointer-events: auto; }
   #roam-manche button { width: 64px; height: 64px; border: 0; border-radius: 50%; background: var(--sc-top); color: #fff; font: 800 12px/1 var(--font); box-shadow: var(--rim); touch-action: none; }

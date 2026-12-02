@@ -202,7 +202,7 @@ export class Sound {
   say(cat, force = false) {
     const ctx = this.ctx;
     if (!this.pret || !this.voixOn || !ctx || ctx.state !== 'running') return false;
-    if (this.aPied) return false;      // en balade, Ajzz (la voix du tableau de bord) reste dans la voiture
+    if (this.aPied && cat !== 'natraj' && cat !== 'swad') return false;      // en balade, Ajzz reste dans la voiture, sauf pour la pub de l'académie et les plats de Yavatmal
     const L = this.voix[cat];
     if (!L || !L.length) return false;
     const t = ctx.currentTime;
@@ -301,7 +301,7 @@ export class Sound {
       if (v > 55.5 && this.vPrec <= 55.5 && t - this.tV200 > 45) { if (this.say('vitesse')) this.tV200 = t; }
       if (v > 28) this.vHaut = t;
       if (v < 1.5 && brake > 0.5 && t - this.vHaut < 3.5) { this.vHaut = -1e9; this.say('frein'); }
-      if (v > 8 && this.slowVu > 0.95 && t - this.derniereVoix > this.attente) { if (this.say('calme')) this.attente = 26 + Math.random() * 20; }
+      if (v > 8 && this.slowVu > 0.95 && t - this.derniereVoix > this.attente) { if (this.say(Math.random() < 0.35 ? 'swad' : 'calme')) this.attente = 26 + Math.random() * 20; }
     }
     this.vPrec = v;
   }

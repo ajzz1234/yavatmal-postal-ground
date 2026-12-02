@@ -77,8 +77,10 @@ function proche(x, z, indice = -1) {
 }
 const hauteurSol = (world, p) => (Math.abs(p.d) < 10.92 ? world.sol(p.s, p.d) : 0);
 
-const DEFIS = ['Kya re, kya dekh raha hai?', 'Ae shaane! Idhar aa!', 'Kay re, lay shaana zhala ka?', 'Apne area mein hero banega?'];
-const VOLEES = ['Aai ga!', 'Abe saale!', 'Wachva re!', 'Maar diya re!'];
+const DEFIS = ['Kay re bhau, kay bagtos? Phodto tuyi!', 'Fight ke sapne na dekh Yavatmal me, bhau!', 'Lay shaana zhalaas ka re?', 'Ae, Postal Ground cha hero banto kay?', 'Aaya re aaya, Vidarbha cha dada aaya!'];
+const VOLEES = ['Aai ga! Bhau ne kaam laga diya!', 'Wachva re wachva!', 'Abe saale, kapus cha bhav pan itka nahi padla!', 'Maar diya re, Yavatmal me!'];
+const VOL = ['Ae bhau, gaadi maazi aahe! Thamb re!', 'Arre chhod re, EMI pan bharli nahi ajun!', 'Cotton che paise tyat lavle re!', 'Police station Yavatmal ka bhi door hai, bhau!'];
+const SARC = ['Yavatmal me train kab banegi re?', 'Fight ke sapne na dekh Yavatmal me, bhau.', 'Budhicha chiwda khalla ka? Nahi? Mag jeevnaat kay kela?', 'Road nahi, Yavatmal cha khadda aahe ha, bawa!', 'Light gayi? Vidarbha me normal hai, bhau.', 'Nagpur 90 km, Mumbai door, Yavatmal wale yahin khush!', 'Goli vada pav khaaya, to dil maange more!', 'Cotton cha bhav padla, sagla mood padla re.', 'Natraj Music Academy mein gaana sikh, fight nahi!']
 
 export class Roam {
   constructor({ world, ville, acteurs, rx100, sound, canvas, keys, crash }) {
@@ -295,6 +297,33 @@ export class Roam {
   }
 
   // ---------- monter, descendre ----------
+  // ---------- voler un véhicule de la circulation (GTA) ----------
+  vehiculeProche() {
+    if (!this.aspectDe || !this.world.traffic) return null;
+    const w = this.world, j = this.j, a = {}; let best = null, bd = 99;
+    for (const c of w.traffic) {
+      if (Math.abs(c.s - this.sCourant) > 26) continue;
+      const asp = this.aspectDe(c); if (!asp) continue;
+      w.road.at(c.s, a);
+      const x = a.x + Math.cos(a.th) * c.d, z = a.z - Math.sin(a.th) * c.d, d = Math.hypot(x - j.x, z - j.z);
+      if (d < (asp.genre === 'moto' ? 2.4 : 3.5) && d < bd) { bd = d; best = { c, asp, x, z, th: a.th + (c.dir < 0 ? Math.PI : 0), d }; }
+    }
+    return best;
+  }
+  voler(h) {
+    const { c, asp } = h, w = this.world, j = this.j, k = w.traffic.indexOf(c);
+    if (k >= 0) w.traffic.splice(k, 1);
+    const vit = Math.max(0, (c.cur || 0)) * 0.4, mechant = Math.random() < 0.35;
+    // le conducteur est tiré dehors : il vacille, puis il se sauve, ou il vient se battre
+    this.pnj.push({ type: mechant ? 'dada' : 'civil', x: h.x + Math.cos(h.th) * 1.5, z: h.z - Math.sin(h.th) * 1.5, th: h.th + Math.PI / 2, y: 0, h: 1.6 + Math.random() * 0.18, pv: mechant ? 110 : 60,
+      etat: 'touche', t: 0, cool: 1.2, phase: 0, change: 2, look: mechant ? 'dada' : 'civil' + Math.floor(Math.random() * 8), tirage: Math.random(), anim: { mode: 'touche', t: 0 }, bras: 0, agace: 0, provoque: true });
+    this.crime(0.8); this.dire(VOL);
+    this.fx('cri', { gain: 0.7, rate: 0.9 + Math.random() * 0.2 }); this.fx('chute', { gain: 0.6, dans: 0.2 });
+    if (asp.genre === 'moto') Object.assign(this.moto, { x: h.x, z: h.z, th: h.th, v: vit, penche: 0, tombee: false, braquage: 0, couleur: ['rouge', 'noir', 'blanc'][Math.floor(Math.random() * 3)] });
+    else Object.assign(this.auto, { x: h.x, z: h.z, th: h.th, v: vit, braquage: 0, look: asp });
+    this.mode = asp.genre === 'moto' ? 'moto' : 'auto'; j.action = null;
+    this.annoncer();
+  }
   monter() {
     if (this.message) return;
     if (this.mode !== 'pied') {
@@ -304,7 +333,8 @@ export class Roam {
       return;
     }
     if (this.horsJeu()) return;
-    const j = this.j, dm = Math.hypot(this.moto.x - j.x, this.moto.z - j.z), da = Math.hypot(this.auto.x - j.x, this.auto.z - j.z);
+    const j = this.j, dm = Math.hypot(this.moto.x - j.x, this.moto.z - j.z), da = Math.hypot(this.auto.x - j.x, this.auto.z - j.z), vol = this.vehiculeProche();
+    if (vol && vol.d < Math.min(dm - 0.6, da) + 0.5) { this.voler(vol); return; }
     if (dm < 2.6 && dm - 0.6 < da) { this.mode = 'moto'; this.moto.tombee = false; this.moto.penche = 0; j.action = null; this.fx('demarrage', { gain: 0.85 }); }
     else if (da < 3.6) { this.mode = 'auto'; j.action = null; }
     this.annoncer();
@@ -332,6 +362,9 @@ export class Roam {
     // la moto et la voiture laissées là continuent de rouler un peu, puis s'arrêtent
     for (const [nom, v] of [['moto', this.moto], ['auto', this.auto]]) if (this.mode !== nom && Math.abs(v.v) > 0.05) { v.x += Math.sin(v.th) * v.v * dt; v.z += Math.cos(v.th) * v.v * dt; v.v *= Math.exp(-dt * 2.4); const q = this.obst.pousser(v.x, v.z, 0.6); if (q.choc) { v.x = q.x; v.z = q.z; v.v = 0; } }
     this.pasPnj(dt);
+    this.cibleVol = this.mode === 'pied' && !this.message ? this.vehiculeProche() : null;
+    this.sarc = (this.sarc === undefined ? 14 : this.sarc) - dt;
+    if (this.sarc < 0) { this.sarc = 24 + Math.random() * 18; if (!this.message) this.dire(SARC); }
     this.circulation(dt);
     this.recherche = this.delit > 14 ? Math.max(0, this.recherche - dt * 0.12) : this.recherche;
     const j = this.j;
@@ -381,18 +414,21 @@ export class Roam {
     return true;
   }
   pasVehicule(dt, e, v) {
-    const moto = v === this.moto, vmax = moto ? 27 : 31, gaz = e.av > 0.1, recule = e.av < -0.1;
+    const moto = v === this.moto, vmax = moto ? 24 : 31, gaz = e.av > 0.1, recule = e.av < -0.1;
     let acc;
     if (e.frein) acc = v.v > 0.2 ? -12 : v.v < -0.2 ? 12 : -v.v * 8;
-    else if (gaz) acc = v.v < -0.3 ? 12 : (moto ? 8.0 : 6.2) * Math.max(0, 1 - (v.v / vmax) ** 2) * e.av * (e.vite ? 1.25 : 1);
+    else if (gaz) acc = v.v < -0.3 ? 12 : (moto ? 6.2 : 6.2) * Math.max(0, 1 - (v.v / vmax) ** 2) * e.av * (e.vite ? 1.25 : 1);
     else if (recule) acc = v.v > 0.3 ? -11 : (v.v > (moto ? -1.6 : -7) ? -3.5 : 0);
     else acc = -Math.sign(v.v) * Math.min(Math.abs(v.v) / Math.max(dt, 1e-3), 0.9 + v.v * v.v * 0.002);
     v.v = clamp(v.v + acc * dt, moto ? -1.8 : -8, vmax);
-    v.braquage = lerp(v.braquage, -e.cote, 1 - Math.exp(-dt * 8));      // à l'écran la droite est le -x du repère
     const av = Math.abs(v.v);
-    const taux = moto ? Math.min(av / 2.2, 1) * (av < 6.5 ? 1.75 : 11.4 / av) : Math.min(av / 4.5, 1) * (av < 11 ? 1.1 : 12 / av);
+    // à l'écran la droite est le -x du repère ; la moto braque moins à grande vitesse et se redresse vite : stable, pas nerveuse
+    const cible = -e.cote * (moto ? 1 - 0.3 * Math.min(1, av / 22) : 1);
+    v.braquage = lerp(v.braquage, cible, 1 - Math.exp(-dt * (moto ? (Math.abs(cible) > Math.abs(v.braquage) ? 4.5 : 10) : 8)));
+    const taux = moto ? Math.min(av / 2.0, 1) * Math.min(1.25, 9.0 / Math.max(av, 3.4)) : Math.min(av / 4.5, 1) * (av < 11 ? 1.1 : 12 / av);
     const lacet = v.braquage * taux * Math.sign(v.v || 1);
     v.th += lacet * dt;
+    if (moto && av > 12) v.v *= Math.exp(-dt * 0.45 * Math.abs(v.braquage));      // la moto ralentit un peu dans un virage serré
     v.x += Math.sin(v.th) * v.v * dt; v.z += Math.cos(v.th) * v.v * dt;
     v.tour += v.v / (moto ? 0.30 : 0.335) * dt;
     if (moto) v.penche = lerp(v.penche, clamp(Math.atan(v.v * lacet / 9.81), -0.55, 0.55), 1 - Math.exp(-dt * 7));
@@ -557,7 +593,9 @@ export class Roam {
   // la Padmini à dessiner, là où elle est
   voiture() {
     const v = this.auto, q = proche(v.x, v.z, this.mode === 'auto' ? this.indice : -1), s = this.recaler(q.s);
-    return { s, d: q.d, heading: v.th, yawRel: v.th - q.th, roll: 0, pitch: 0, wheel: v.tour, brake: this.mode === 'auto' && this.keys.has(' ') ? 1 : 0, steer: v.braquage * 0.8, v: Math.abs(v.v), th: q.th, monde: [v.x, v.z] };
+    const L = v.look;      // la voiture volée garde sa peinture et sa forme
+    return Object.assign({ s, d: q.d, heading: v.th, yawRel: v.th - q.th, roll: 0, pitch: 0, wheel: v.tour, brake: this.mode === 'auto' && this.keys.has(' ') ? 1 : 0, steer: v.braquage * 0.8, v: Math.abs(v.v), th: q.th, monde: [v.x, v.z] },
+      L ? { paint: L.paint, paint2: L.paint2, stripes: L.stripes || 0, shape: L.shape, len: L.len } : {});
   }
   // les personnages et les motos de cette image
   scene() {
@@ -592,12 +630,19 @@ export class Roam {
     this.invite = el('roam-invite'); this.bulle = el('roam-bulle'); this.gros = el('roam-gros');
     this.manche = el('roam-manche', '<div class="stick"><i></i></div><div class="btns"><button data-a="poing">PUNCH</button><button data-a="pied">KICK</button><button data-a="monter">F</button><button data-a="courir">RUN</button></div>', this.hud);
     const stick = this.manche.querySelector('.stick'), pion = stick.querySelector('i');
-    let id = null;
-    const bouger = (e) => { const r = stick.getBoundingClientRect(), x = clamp((e.clientX - r.left - r.width / 2) / (r.width / 2), -1, 1), y = clamp((e.clientY - r.top - r.height / 2) / (r.height / 2), -1, 1); this.manette.x = x; this.manette.y = -y; pion.style.transform = `translate(${x * 32}px, ${y * 32}px)`; };
-    stick.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); id = e.pointerId; try { stick.setPointerCapture(id); } catch (err) { /* pointeur déjà levé */ } bouger(e); });
-    stick.addEventListener('pointermove', (e) => { if (e.pointerId === id) bouger(e); });
-    const lacher = () => { id = null; this.manette.x = 0; this.manette.y = 0; pion.style.transform = ''; };
-    stick.addEventListener('pointerup', lacher); stick.addEventListener('pointercancel', lacher);
+    const zone = el('roam-zone');      // toute la moitié gauche de l'écran : on pose le pouce n'importe où, le manche apparaît là
+    let id = null, ox = 0, oy = 0;
+    const bouger = (e) => { const R = 56, x = clamp((e.clientX - ox) / R, -1, 1), y = clamp((e.clientY - oy) / R, -1, 1); this.manette.x = x; this.manette.y = -y; pion.style.transform = `translate(${x * 38}px, ${y * 38}px)`; };
+    zone.addEventListener('pointerdown', (e) => {
+      if (id !== null) return;
+      e.preventDefault(); e.stopPropagation(); id = e.pointerId; ox = e.clientX; oy = e.clientY;
+      try { zone.setPointerCapture(id); } catch (err) { /* pointeur déjà levé */ }
+      stick.classList.add('actif'); stick.style.left = (ox - 56) + 'px'; stick.style.top = (oy - 56) + 'px'; stick.style.bottom = 'auto';
+      bouger(e);
+    });
+    zone.addEventListener('pointermove', (e) => { if (e.pointerId === id) bouger(e); });
+    const lacher = (e) => { if (e && e.pointerId !== id) return; id = null; this.manette.x = 0; this.manette.y = 0; pion.style.transform = ''; stick.classList.remove('actif'); stick.style.left = ''; stick.style.top = ''; stick.style.bottom = ''; };
+    zone.addEventListener('pointerup', lacher); zone.addEventListener('pointercancel', lacher);
     for (const b of this.manche.querySelectorAll('button')) b.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation();
       const a = b.dataset.a;
@@ -615,7 +660,9 @@ export class Roam {
     let t = '';
     if (this.mode === 'pied' && !this.message) {
       const dm = Math.hypot(this.moto.x - j.x, this.moto.z - j.z), da = Math.hypot(this.auto.x - j.x, this.auto.z - j.z);
-      if (dm < 2.6 && dm - 0.6 < da) t = '<kbd>F</kbd> Ride the RX100'; else if (da < 3.6) t = '<kbd>F</kbd> Drive the Padmini';
+      const vol = this.cibleVol;
+      if (vol && vol.d < Math.min(dm - 0.6, da) + 0.5) t = '<kbd>F</kbd> Pull the driver out · take the ' + vol.asp.nom;
+      else if (dm < 2.6 && dm - 0.6 < da) t = '<kbd>F</kbd> Ride the RX100'; else if (da < 3.6) t = '<kbd>F</kbd> Drive the Padmini';
     } else if (this.mode !== 'pied' && Math.abs(j.v) < 4) t = '<kbd>F</kbd> Get off';
     if (this.invite.dataset.t !== t) { this.invite.dataset.t = t; this.invite.innerHTML = t; }
     this.invite.classList.toggle('on', !!t);

@@ -62,6 +62,11 @@ export const AJZZ = {
     { t: "Yavatmal ka Durga Utsav dekha hai kabhi? Poora shahar jagmagata hai.", h: "यवतमाल का दुर्गा उत्सव देखा है कभी? पूरा शहर जगमगाता है।" },
     { t: "Aapla jilha kapsacha, bawa. Pandhra sona pikavto aamhi.", h: "आपला जिल्हा कापसाचा, बावा. पांढरं सोनं पिकवतो आम्ही." },
     { t: "Aaj aaram se chala raha hai. Tabiyat theek hai na, boss?", h: "आज आराम से चला रहा है। तबीयत ठीक है ना, बॉस?" },
+    { t: "Yavatmal me train kab banegi re? Bus ka intezaar karte karte baal safed ho gaye.", h: "यवतमाल में ट्रेन कब बनेगी रे? बस का इंतज़ार करते करते बाल सफ़ेद हो गए।" },
+    { t: "Fight ke sapne na dekh Yavatmal me, bhau. Yahan sab Postal Ground pe cricket khelte hain.", h: "फाइट के सपने ना देख यवतमाल में, भाऊ। यहाँ सब पोस्टल ग्राउंड पे क्रिकेट खेलते हैं।" },
+    { t: "Road dekh Yavatmal ka. Road pe khadda hai ya khadde mein road, samajh nahi aata.", h: "रोड देख यवतमाल का। रोड पे खड्डा है या खड्डे में रोड, समझ नहीं आता।" },
+    { t: "Light gayi kya? Arre Vidarbha me light jaana normal hai, bhau.", h: "लाइट गई क्या? अरे विदर्भ में लाइट जाना नॉर्मल है, भाऊ।" },
+    { t: "Kapus cha bhav padla, ki sagla mood padla re. Kay karnar?", h: "कापसाचा भाव पडला, की सगळा मूड पडला रे. काय करणार?" },
   ],
   frein: [
     { t: "Brake maara! Shabaash, dimaag abhi bhi chalta hai.", h: "ब्रेक मारा! शाबाश, दिमाग अभी भी चलता है।" },
@@ -75,6 +80,18 @@ export const AJZZ = {
   ashirwad: [
     { t: "Shabaash! Mata ka aashirwad mila. Ab poora saal mast jayega.", h: "शाबाश! माता का आशीर्वाद मिला। अब पूरा साल मस्त जाएगा।" },
     { t: "Jai Ambe! Tujhi gaadi ata kadhich thokanar nahi.", h: "जय अंबे! तुझी गाडी आता कधीच ठोकणार नाही." },
+  ],
+  swad: [
+    { t: "Budhicha chiwda khallya shivay Yavatmal chi sair adhuri aahe, bawa!", h: "बुधीचा चिवडा खाल्ल्याशिवाय यवतमाळची सैर अधुरी आहे, बावा!" },
+    { t: "Anda rice, anda rice! Garam garam anda rice, ek plate ho jaye, bhau?", h: "अंडा राईस, अंडा राईस! गरम गरम अंडा राईस, एक प्लेट हो जाए, भाऊ?" },
+    { t: "Goli vada pav, goli vada pav! Khaya toh dil maange more!", h: "गोली वडा पाव, गोली वडा पाव! खाया तो दिल माँगे मोर!" },
+    { t: "Kharra Vidarbha ki pehchaan hai, par sehat ke liye achcha nahi, bhau. Chiwda khao, kharra chhod do!", h: "खर्रा विदर्भ की पहचान है, पर सेहत के लिए अच्छा नहीं, भाऊ। चिवडा खाओ, खर्रा छोड़ दो!" },
+  ],
+  natraj: [
+    { t: "Music sikhna hai toh ek hi jagah hai, Natraj Music Academy, Yavatmal, Main Line!", h: "म्युझिक सीखना है तो एक ही जगह है, नटराज म्युझिक अकादमी, यवतमाळ, मेन लाईन!" },
+    { t: "Gaana, bajana, naachna, sab kuch Natraj Music Academy mein, Main Line par!", h: "गाना, बजाना, नाचना, सब कुछ नटराज म्युझिक अकादमी में, मेन लाईन पर!" },
+    { t: "Tabla ho ya harmonium, guitar ho ya gaana, Natraj Music Academy mein sab sikhao!", h: "तबला हो या हार्मोनियम, गिटार हो या गाना, नटराज म्युझिक अकादमी में सब सीखो!" },
+    { t: "Admission chalu hai! Natraj Music Academy, Yavatmal, Main Line. Aaj hi aao!", h: "एडमिशन चालू है! नटराज म्युझिक अकादमी, यवतमाळ, मेन लाईन। आज ही आओ!" },
   ],
   pluie: [
     { t: "Aa gaya re paani! Ab maidan mein kichad hi kichad.", h: "आ गया रे पानी! अब मैदान में कीचड़ ही कीचड़।" },
