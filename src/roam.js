@@ -8,6 +8,7 @@ import { ASSISE, RECUL, BruitRx, MoteurRx } from './rx100.js';
 import { ECHELLES, FUSEES, BENCHES, PREMACHA, GALLI, galliAt } from './ville.js';
 import { OEUF } from './oeuf.js';
 import { Gunship } from './gunship.js';
+import { ARMES } from './weapons.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -110,8 +111,8 @@ const VOL = ['Ae bhau, gaadi maazi aahe! Thamb re!', 'Arre chhod re, EMI pan bha
 const SARC = ['Yavatmal me train kab banegi re?', 'Fight ke sapne na dekh Yavatmal me, bhau.', 'Budhicha chiwda khalla ka? Nahi? Mag jeevnaat kay kela?', 'Road nahi, Yavatmal cha khadda aahe ha, bawa!', 'Light gayi? Vidarbha me normal hai, bhau.', 'Nagpur 90 km, Mumbai door, Yavatmal wale yahin khush!', 'Goli vada pav khaaya, to dil maange more!', 'Cotton cha bhav padla, sagla mood padla re.', 'Natraj Music Academy mein gaana sikh, fight nahi!']
 
 export class Roam {
-  constructor({ world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes, sports }) {
-    Object.assign(this, { world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes, sports });
+  constructor({ world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes, sports, weapons }) {
+    Object.assign(this, { world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes, sports, weapons });
     this.actif = false; this.temps = 0; this.obst = null;
     this.j = null; this.moto = null; this.auto = null; this.pnj = []; this.mode = 'pied'; this.bat = false; this.assis = false;
     this.nos = 100; this.nosLock = false; this.nosActive = false; this.nosBtn = false; this.jetUpBtn = false; this.jetDownBtn = false;
@@ -208,6 +209,10 @@ export class Roam {
   touche(e) {
     if (e.repeat || (e.target && e.target.tagName === 'INPUT')) return;
     const k = e.key.toLowerCase();
+    if (this.weapons && this.weapons.shopOpen) {
+      if (k === 'escape' || k === 'e') this.weapons.closeShop();
+      return;
+    }
     if (k === 'g') { this.actif ? this.sortir() : this.entrer(); return; }
     if (k === 'b') { this.entrer('moto'); return; }
     if (!this.actif) return;
@@ -215,18 +220,21 @@ export class Roam {
       if (k === 'f' || k === 'enter') this.gun.sortie(); else if (k === 'k') this.gun.roquette();
       return;
     }
+    if (k === 'e' && this.mode === 'pied' && this.weapons && this.weapons.nearShop(this.j)) { this.weapons.openShop(this); return; }
+    if (k >= '1' && k <= '5' && this.mode === 'pied' && this.weapons) { this.weapons.equip(this, ARMES[+k - 1].id); return; }
+    if (k === 'u' && this.mode === 'pied' && this.weapons) { this.weapons.cycleWeapon(this); return; }
     if (k === 'f' || k === 'enter') this.monter();
     else if (k === 'j' || k === 'h') this.frapper('poing');
     else if (k === 'k') this.frapper('pied');
     else if (k === 'c' && this.mode === 'pied' && !(this.jet && this.jet.t > 0 && this.j && this.j.y > (this.sup || 0) + 0.25)) this.asseoir();
     else if (k === 'x' && this.mode === 'pied') this.dropEquipment();
-    else if (k === ' ' && this.mode === 'pied') this.sauter();
+    else if (k === ' ') this.sauter();
   }
   souris() {
     const c = this.canvas;
     let p = null;
     c.addEventListener('pointerdown', (e) => {
-      if (!this.actif) return;
+      if (!this.actif || (this.weapons && this.weapons.shopOpen)) return;
       if (this.mode === 'heli') { if (e.button === 2) { this.gun.roquette(); return; } if (e.pointerType !== 'touch') this.gun.feu = true; }      // le bouton maintenu : la mitrailleuse
       else if (e.button === 2) { this.frapper('pied'); return; }
       p = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), tactile: e.pointerType === 'touch' };
@@ -246,6 +254,7 @@ export class Roam {
     c.addEventListener('wheel', (e) => { if (!this.actif) return; e.preventDefault(); this.zoom = clamp(this.zoom * Math.exp(e.deltaY * 0.001), 0.55, 3.2); }, { passive: false });
   }
   entrees() {
+    if (this.weapons && this.weapons.shopOpen) return { av: 0, cote: 0, vite: false, nos: false, frein: false };
     const k = this.keys;
     let av = (k.has('w') || k.has('z') || k.has('ArrowUp') ? 1 : 0) - (k.has('s') || k.has('ArrowDown') ? 1 : 0);
     let cote = (k.has('d') || k.has('ArrowRight') ? 1 : 0) - (k.has('a') || k.has('ArrowLeft') ? 1 : 0);      // à l'écran : positif à droite
@@ -253,7 +262,7 @@ export class Roam {
     if (window.__roam) { av = window.__roam.av || 0; cote = window.__roam.cote || 0; }
     if (k.has('q')) { this.cam.yaw += 0.03; this.cam.libre = 1.2; }
     if (k.has('e')) { this.cam.yaw -= 0.03; this.cam.libre = 1.2; }
-    return { av, cote, vite: k.has('Shift') || this.courir || !!(window.__roam && window.__roam.vite), nos: k.has('n') || k.has('Shift') || !!this.nosBtn, frein: k.has(' ') || !!this.freinBtn };
+    return { av, cote, vite: k.has('Shift') || this.courir || !!(window.__roam && window.__roam.vite), nos: k.has('n') || k.has('Shift') || !!this.nosBtn, frein: !!this.freinBtn || k.has('Control') };
   }
 
   // ---------- gestes ----------
@@ -330,7 +339,12 @@ export class Roam {
   }
   sauter() {
     const j = this.j;
-    if (this.horsJeu() || this.grimpe || this.escalade || (this.jet && this.jet.t > 0)) return;
+    if (this.mode === 'moto' || this.mode === 'auto') { this.bailOut(); return; }
+    if (this.horsJeu() || this.grimpe || this.escalade || (this.weapons && this.weapons.kame)) return;
+    if (this.jet && this.jet.t > 0) {
+      if (j.y <= (this.sup || 0) + 0.15) { j.vy = Math.max(j.vy, 7.2); j.y += 0.26; this.fx('swish', { gain: 0.45, rate: 0.7 }); }
+      return;
+    }
     if (this.assis) { this.assis = false; j.y = Math.max(0, j.y - 0.34); }
     if (j.y > (this.sup || 0) + 0.04) return;
     const m = this.devant();
@@ -365,13 +379,17 @@ export class Roam {
   horsJeu() { const a = this.j.action; return !!a && (a.type === 'chute' || a.type === 'releve'); }
   frapper(type) {
     const j = this.j;
-    if (this.mode !== 'pied' || this.horsJeu() || (!this.assis && j.y > (this.sup || 0) + 0.05)) return;
+    if (this.mode !== 'pied' || this.horsJeu() || this.grimpe || this.escalade || (this.weapons && this.weapons.shopOpen)) return;
+    const inAirJet = !!(this.jet && this.jet.t > 0 && j.y > (this.sup || 0) + 0.25);
+    if (inAirJet && (!this.weapons || this.weapons.active === 'fist')) return;
     if (this.assis) { this.assis = false; j.y = Math.max(0, j.y - 0.34); }
+    if (this.weapons && this.weapons.attack(this, type)) return;
     if (j.action && j.action.t < j.action.dur * 0.72) return;
+    const air = j.y > (this.sup || 0) + 0.10;
     const smash = this.bat && type === 'pied';
     if (this.bat) { type = 'bat'; j.bras = 1; }
     else if (type === 'poing') j.bras ^= 1;
-    j.action = { type, t: 0, dur: type === 'bat' ? (smash ? 0.58 : 0.50) : type === 'poing' ? 0.46 : 0.70, fait: false, v: Math.floor(Math.random() * 3), smash };
+    j.action = { type, t: 0, dur: type === 'bat' ? (smash ? 0.58 : 0.50) : type === 'poing' ? 0.46 : 0.70, fait: false, v: Math.floor(Math.random() * 3), smash, air };
     this.fx('swish', { gain: type === 'pied' || type === 'bat' || smash ? 0.58 : 0.42, rate: (type === 'pied' ? 0.85 : type === 'bat' ? 0.95 : 1.05) + Math.random() * 0.2, dans: type === 'pied' ? 0.12 : 0.08 });
     if (type === 'pied') this.fx('grunt', { gain: 0.35, rate: 0.85 + Math.random() * 0.1, dans: 0.1 });
     // on se tourne vers le plus proche devant soi
@@ -392,28 +410,40 @@ export class Roam {
     return out;
   }
   toucher(type) {
-    const j = this.j, bat = !!this.bat, smash = !!(j.action && j.action.smash);
-    const portee = bat ? 2.35 : type === 'poing' ? 1.35 : 1.75;
-    const force = bat ? (smash ? 85 : 58) : type === 'poing' ? 24 : 40;
-    const arc = bat ? 1.35 : 1.0;
+    const j = this.j, bat = !!this.bat, knife = type === 'knife', smash = !!(j.action && j.action.smash), air = !!(j.action && j.action.air);
+    const portee = bat ? 2.35 : knife ? 1.95 : type === 'poing' ? 1.45 : 1.85;
+    const force = bat ? (smash ? 85 : 58) : knife ? 72 : (type === 'poing' ? 24 : 42) * (air ? 1.25 : 1);
+    const arc = bat || knife ? 1.35 : 1.05;
     if (this.sports) this.sports.tryHitBall(this, smash ? 'pied' : type);
     if (bat && this.fixes) this.fixes.souffle(j.x + Math.sin(j.th) * 1.4, j.z + Math.cos(j.th) * 1.4, 1.85, 0.7);
     let touche = false;
     for (const c of this.cibles()) {
       const dx = c.x - j.x, dz = c.z - j.z, d = Math.hypot(dx, dz);
-      if (d > portee || Math.abs(ecartAngle(Math.atan2(dx, dz) - j.th)) > arc) continue;
+      if (d > portee || Math.abs((c.y || 0) - j.y) > 2.2 || Math.abs(ecartAngle(Math.atan2(dx, dz) - j.th)) > arc) continue;
       touche = true;
       const ux = dx / (d || 1), uz = dz / (d || 1);
       if (c.passant) {      // un passant de la rue : il vole, et la police le prend mal
-        const vs = ux * Math.sin(c.th) + uz * Math.cos(c.th), vd = ux * Math.cos(c.th) - uz * Math.sin(c.th), v = bat ? 5.2 : type === 'poing' ? 2.6 : 4.2;
+        const vs = ux * Math.sin(c.th) + uz * Math.cos(c.th), vd = ux * Math.cos(c.th) - uz * Math.sin(c.th), v = bat || knife ? 5.2 : type === 'poing' ? 2.6 : 4.2;
         if (this.world.projeter(c.passant.k, vs * v, vd * v, bat ? 3.5 : type === 'poing' ? 2.0 : 3.0)) { this.crime(0.45); this.gagner(50); }
       } else {
-        this.blesser(c, force * (0.85 + Math.random() * 0.3), ux, uz, bat ? 0.9 : type === 'pied' ? 0.55 : 0.28);
+        this.blesser(c, force * (0.85 + Math.random() * 0.3), ux, uz, bat ? 0.9 : knife ? 0.45 : type === 'pied' ? 0.65 : 0.28);
       }
       if (type === 'poing' && !bat) break;
     }
+    if (knife && this.crash) {
+      if (Math.hypot(this.auto.x - j.x, this.auto.z - j.z) < 3.2 && this.auto.crashBody) {
+        if (!this.crash.on) this.crash.setMode(true);
+        this.crash.roamWallHit(this.auto.crashBody, 6.5, 1);
+        this.crash.spark(this.auto.x, 0.6, this.auto.z, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 2);
+        touche = true;
+      }
+      if (Math.hypot(this.moto.x - j.x, this.moto.z - j.z) < 2.4 && !this.moto.wrecked) {
+        this.moto.hp = Math.max(0, (this.moto.hp ?? 100) - 22);
+        touche = true;
+      }
+    }
     if (touche) {
-      if (bat && this.sound && this.sound.pret) this.sound.play('choc_fort_1', { gain: 0.75 });
+      if ((bat || knife) && this.sound && this.sound.pret) this.sound.play('choc_fort_1', { gain: 0.75, rate: knife ? 1.45 : 1.0 });
       this.fx(type === 'pied' ? 'pied' : 'poing', { gain: 0.95, rate: 0.94 + Math.random() * 0.14 });
       this.fx('corps', { gain: 0.45, rate: 0.9 + Math.random() * 0.2, dans: 0.02 });
     }
@@ -514,19 +544,43 @@ export class Roam {
     if (this.mode === 'heli') { this.gun.sortie(); return; }
     if (this.mode !== 'pied') {
       const v = this.mode === 'moto' ? this.moto : this.auto;
-      if (Math.abs(v.v) > 4) return;
-      this.descendre();
+      if (Math.abs(v.v) > 4) this.bailOut();
+      else this.descendre();
       return;
     }
     if (this.horsJeu() || this.grimpe || this.escalade) return;
+    if (this.weapons && this.weapons.nearShop(this.j)) { this.weapons.openShop(this); return; }
     if (this.gun.monter()) return;      // l'hélicoptère de l'académie Natraj, sur son toit (ou là où on l'a posé)
     const lad = this.echelleProche();
     if (lad) { this.grimpe = { l: lad }; this.j.action = null; this.j.vy = 0; return; }
     const j = this.j, dm = Math.hypot(this.moto.x - j.x, this.moto.z - j.z), da = Math.hypot(this.auto.x - j.x, this.auto.z - j.z), vol = this.vehiculeProche();
     if (vol && vol.d < Math.min(dm - 0.6, da) + 0.5) { this.voler(vol); return; }
-    if (dm < 2.6 && dm - 0.6 < da && !this.moto.wrecked) { this.mode = 'moto'; this.moto.tombee = false; this.moto.penche = 0; j.action = null; this.fx('demarrage', { gain: 0.85 }); }
-    else if (da < 3.6 && !this.auto.wrecked) { this.mode = 'auto'; j.action = null; }
+    if (dm < 2.6 && dm - 0.6 < da && !this.moto.wrecked) { this.mode = 'moto'; this.moto.tombee = false; this.moto.penche = 0; this.moto.ghostT = 0; j.action = null; this.fx('demarrage', { gain: 0.85 }); }
+    else if (da < 3.6 && !this.auto.wrecked) { this.mode = 'auto'; this.auto.ghostT = 0; j.action = null; }
     else if (this.sports) { const pk = this.sports.pickupNear(j); if (pk) this.sports.pickupBat(this, pk); }
+    this.annoncer();
+  }
+  // Jump / bail out while driving a bike or car: takes minimum fall damage, vehicle rolls forward and crashes!
+  bailOut() {
+    if (this.mode !== 'moto' && this.mode !== 'auto') return;
+    const isMoto = this.mode === 'moto', v = isMoto ? this.moto : this.auto, ecart = isMoto ? 0.95 : 1.85, j = this.j;
+    const rx = Math.cos(v.th), rz = -Math.sin(v.th), spd = v.v;
+    let q = this.obst.pousser(v.x + rx * ecart, v.z + rz * ecart, 0.35);
+    if (Math.hypot(q.x - v.x, q.z - v.z) < ecart * 0.5) q = this.obst.pousser(v.x - rx * ecart, v.z - rz * ecart, 0.35);
+    const dmg = Math.abs(spd) > 4 ? clamp(Math.round(Math.abs(spd) * 0.40), 3, 15) : 0;
+    if (dmg > 0) { j.pv = Math.max(5, j.pv - dmg); j.sansCoup = 0; }
+    Object.assign(j, {
+      x: q.x, z: q.z, th: v.th, y: (v.hy || 0) + 0.55, vy: 4.1, v: Math.abs(spd) * 0.35,
+      glisse: [Math.sin(v.th) * spd * 0.42 + rx * 2.2, Math.cos(v.th) * spd * 0.42 + rz * 2.2],
+      action: dmg >= 4 ? { type: 'chute', t: 0, dur: 0.36, fait: true } : null,
+      invul: 0.9,
+    });
+    v.ghostT = 4.2;
+    if (isMoto) { v.tombee = false; v.penche = 0; }
+    this.mode = 'pied'; this.nosActive = false; this.nosBtn = false; this.freinBtn = false;
+    this.fx('swish', { gain: 0.55, rate: 1.1 });
+    if (dmg > 0) this.fx('grunt', { gain: 0.45, rate: 1.0 });
+    this.dire([isMoto ? 'Chalti bike se chhalang maar di, bhau!' : 'Chalti gaadi se kood gaya, ab gaadi thukegi!']);
     this.annoncer();
   }
   descendre(force = false) {
@@ -551,14 +605,49 @@ export class Roam {
     else if (this.mode !== 'heli') this.pasVehicule(dt, e, this.mode === 'moto' ? this.moto : this.auto);
     this.gun.step(dt, e);      // l'hélicoptère (piloté ou posé), ses roquettes et ses traçantes
     if (this.sports) this.sports.step(dt, this);
+    if (this.weapons) this.weapons.step(dt, this);
     if (this.crash) {
       if (this.auto && this.auto.crashBody) this.crash.roamFx(this.auto.crashBody, this.auto.x, this.auto.hy || 0, this.auto.z, this.auto.th, dt);
       if (this.moto && (this.moto.hp ?? 100) < 42 && Math.random() < dt * 8) {
         this.crash.spark(this.moto.x, (this.moto.hy || 0) + 0.5, this.moto.z, (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.5, 1);
       }
     }
-    // la moto et la voiture laissées là continuent de rouler un peu, puis s'arrêtent
-    for (const [nom, v] of [['moto', this.moto], ['auto', this.auto]]) if (this.mode !== nom && Math.abs(v.v) > 0.05) { v.x += Math.sin(v.th) * v.v * dt; v.z += Math.cos(v.th) * v.v * dt; v.v *= Math.exp(-dt * 2.4); const q = this.obst.pousser(v.x, v.z, 0.6); if (q.choc) { v.x = q.x; v.z = q.z; v.v = 0; } }
+    // Unattended / bailed-out bike or car keeps moving forward, falls if airborne, and crashes on impact!
+    for (const [nom, v] of [['moto', this.moto], ['auto', this.auto]]) if (this.mode !== nom && (Math.abs(v.v) > 0.08 || v.hy > 0)) {
+      const moto = nom === 'moto';
+      if (v.ghostT > 0) v.ghostT = Math.max(0, v.ghostT - dt);
+      v.x += Math.sin(v.th) * v.v * dt; v.z += Math.cos(v.th) * v.v * dt;
+      v.tour += v.v / (moto ? 0.30 : 0.335) * dt;
+      v.v *= Math.exp(-dt * (v.ghostT > 0 ? 0.52 : 2.2));
+      if (v.hy > 0) {
+        v.hvy -= 9.81 * dt; v.hy += v.hvy * dt; v.tangage = clamp(-v.hvy * 0.25, -0.6, 0.6);
+        if (v.hy <= 0) {
+          v.hy = 0; v.hvy = 0; v.tangage = 0; v.v *= 0.85;
+          if (this.sound && this.sound.pret) this.sound.play('choc_moyen_1', { gain: 0.65 });
+          if (moto && !v.tombee && Math.abs(v.v) > 5) { v.tombee = true; v.penche = -1.32; }
+        }
+      }
+      const fx = Math.sin(v.th), fz = Math.cos(v.th), pts = moto ? [[0.78, 0.26], [-0.70, 0.26]] : [[1.45, 0.88], [0, 0.88], [-1.45, 0.88]];
+      let frappe = 0;
+      for (const [o, r] of pts) {
+        const px = v.x + fx * o, pz = v.z + fz * o, q = this.obst.pousser(px, pz, r);
+        if (!q.choc) continue;
+        v.x += q.x - px; v.z += q.z - pz;
+        frappe = Math.max(frappe, Math.abs((fx * q.nx + fz * q.nz) * v.v));
+      }
+      if (frappe > 1.2) {
+        if (this.sound && this.sound.pret) this.sound.play(frappe > 8 ? 'choc_fort_1' : 'choc_moyen_1', { gain: clamp(frappe / 16, 0.25, 0.9) });
+        if (this.crash) {
+          for (let i = 0; i < 6; i++) this.crash.spark(v.x, (v.hy || 0) + 0.45, v.z, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, 2);
+          if (!moto && v.crashBody) { this.crash.roamWallHit(v.crashBody, frappe, v.v >= 0 ? 1 : -1); if (v.crashBody.hp <= 0 && !v.wrecked) this.wreckVehicle(v, false); }
+          else if (moto) { v.hp = Math.max(0, (v.hp ?? 100) - frappe * 4.5); v.tombee = true; v.penche = -1.32; if (v.hp <= 0 && !v.wrecked) this.wreckVehicle(v, true); }
+        }
+        v.v *= -0.18;
+      } else if (this.crash && this.crash.on && Math.abs(v.v) > 2.5) {
+        this.chocs(v);
+      }
+      if (moto && !v.tombee && v.ghostT <= 0 && Math.abs(v.v) < 3.0) v.penche = -0.12;
+    }
     this.pasPnj(dt);
     this.tGar = (this.tGar || 0) - dt;
     if (this.tGar <= 0) { this.tGar = 0.4; this.garees = this.world.parkedNear(this.garees || []); }
@@ -590,21 +679,27 @@ export class Roam {
     if ((!this.jet || this.jet.t < 40) && this.jetCool <= 0) for (const f of FUSEES) if (Math.hypot(f.x - j.x, f.z - j.z) < 1.7 && j.y < 1.0) { this.jet = { t: 120 }; this.dire(['Jetpack mil gaya, full tank! Espace dabake ud, poora Yavatmal upar se dekh!']); this.fx('demarrage', { gain: 0.7 }); break; }
     if (a) {
       a.t += dt;
-      if (!a.fait && a.t >= a.dur * (a.type === 'bat' ? 0.44 : a.type === 'poing' ? 0.45 : 0.5)) { a.fait = true; this.toucher(a.type); }
+      if (!a.fait && a.t >= a.dur * (a.type === 'bat' ? 0.44 : a.type === 'knife' ? 0.42 : a.type === 'poing' ? 0.45 : 0.5)) { a.fait = true; this.toucher(a.type); }
       if (a.type === 'chute') {
-        if (j.glisse) { j.x += j.glisse[0] * dt; j.z += j.glisse[1] * dt; j.glisse[0] *= Math.exp(-dt * 3.5); j.glisse[1] *= Math.exp(-dt * 3.5); }
         if (a.t > a.dur + 1.1 && !this.message) j.action = { type: 'releve', t: 0, dur: 0.9, fait: true };
       } else if (a.t >= a.dur) { j.action = null; if (a.type === 'releve') j.invul = 1.2; }
     }
-    const libre = !j.action || j.action.type === 'poing' || j.action.type === 'bat';
+    if (j.glisse) {
+      j.x += j.glisse[0] * dt; j.z += j.glisse[1] * dt;
+      const drag = Math.exp(-dt * (j.y > (this.sup || 0) + 0.08 ? 0.65 : 4.2));
+      j.glisse[0] *= drag; j.glisse[1] *= drag;
+      if (Math.hypot(j.glisse[0], j.glisse[1]) < 0.08) j.glisse = null;
+    }
+    const libre = !j.action || j.action.type === 'poing' || j.action.type === 'pied' || j.action.type === 'bat' || j.action.type === 'knife' || j.action.type === 'gun' || j.action.type === 'rpg';
+    const kameLock = !!(this.weapons && this.weapons.kame);
     let v = 0, stepDx = 0, stepDz = 0;
-    if (libre && (e.av || e.cote)) {
+    if (libre && !kameLock && (e.av || e.cote)) {
       if (this.assis) { this.assis = false; j.y = Math.max(0, j.y - 0.34); }
       // le déplacement suit le regard de la caméra ; à l'écran, la droite est le -x du repère (image en miroir)
       const y = this.cam.yaw, fx = Math.sin(y), fz = Math.cos(y), rx = Math.cos(y), rz = -Math.sin(y);
       let mx = fx * e.av - rx * e.cote, mz = fz * e.av - rz * e.cote; const m = Math.hypot(mx, mz) || 1; mx /= m; mz /= m;
       const enVol = this.jet && this.jet.t > 0 && j.y > (this.sup || 0) + 0.3;
-      v = (enVol ? (this.jet.turbo ? 28 : 16) * (e.vite ? 1.6 : 1) : e.vite ? 10.5 : 3.0) * Math.min(1, Math.hypot(e.av, e.cote)) * (j.action ? 0.35 : 1);
+      v = (enVol ? (this.jet.turbo ? 28 : 16) * (e.vite ? 1.6 : 1) : e.vite ? 10.5 : 3.0) * Math.min(1, Math.hypot(e.av, e.cote)) * (j.action && !j.action.air ? 0.45 : 1);
       j.th = vers(j.th, Math.atan2(mx, mz), 1 - Math.exp(-dt * 13));
       stepDx = mx * v * dt; stepDz = mz * v * dt;
     }
@@ -662,7 +757,7 @@ export class Roam {
       if (j.pas > foulee) { j.pas = 0; this.fx(Math.abs(proche(j.x, j.z, this.indice).d) < 9 ? 'pas' : 'pas_terre', { gain: j.v > 4.0 ? 0.42 : 0.26, rate: 0.9 + Math.random() * 0.2 }); }
     }
     const act = j.action;
-    j.anim = act ? { mode: act.type, t: clamp(act.t / act.dur, 0, 1), bras: j.bras, var: act.v, smash: !!act.smash } : !auSol ? { mode: 'saut' } : j.v > 3.8 ? { mode: 'course', phase: j.phase } : j.v > 0.25 ? { mode: 'marche', phase: j.phase, allure: 1 } : this.assis ? { mode: 'assis' } : this.pnj.some((n) => (n.etat === 'poursuit' || n.etat === 'frappe') && Math.hypot(n.x - j.x, n.z - j.z) < 3.5) ? { mode: 'garde' } : { mode: 'repos' };
+    j.anim = act ? { mode: act.type, t: clamp(act.t / act.dur, 0, 1), bras: j.bras, var: act.v, smash: !!act.smash, air: !!act.air } : !auSol ? { mode: 'saut' } : j.v > 3.8 ? { mode: 'course', phase: j.phase } : j.v > 0.25 ? { mode: 'marche', phase: j.phase, allure: 1 } : this.assis ? { mode: 'assis' } : this.pnj.some((n) => (n.etat === 'poursuit' || n.etat === 'frappe') && Math.hypot(n.x - j.x, n.z - j.z) < 3.5) ? { mode: 'garde' } : { mode: 'repos' };
   }
   ecarterDe(o, v, demiL, demiW) {
     const c = Math.cos(v.th), s = Math.sin(v.th), dx = o.x - v.x, dz = o.z - v.z, u = dx * c - dz * s, w = dx * s + dz * c;
@@ -908,8 +1003,8 @@ export class Roam {
     }
   }
   // Le véhicule du joueur contre la ville : le module de crash calcule le choc (crash.roamHit), on en reprend la vitesse, le cap et la position.
-  chocs() {
-    const o = this.mode === 'moto' ? this.moto : this.auto, moto = o === this.moto;
+  chocs(veh = null) {
+    const o = veh || (this.mode === 'moto' ? this.moto : this.auto), moto = o === this.moto;
     const q = proche(o.x, o.z, this.indice);
     if (Math.abs(q.d) > 16) return;
     const r = this.crash.roamHit({ x: o.x, z: o.z, th: o.th, v: o.v, s: this.recaler(q.s), d: q.d, rth: q.th, body: moto ? null : o.crashBody }, moto);
@@ -956,7 +1051,7 @@ export class Roam {
     // la caméra suit le héros en hauteur : à moitié pour un saut (elle reste calme), en plein dès qu'il est sur un toit, une échelle ou en vol
     const hj = this.mode === 'pied' ? (this.j.y || 0) : 0, sol = hauteurSol(this.world, this.ou || proche(v.x, v.z)), y = sol + (hj < 1 ? hj * 0.6 : 0.6 + (hj - 1)) + (v.hy || 0) * 0.6;
     this.solY = lerp(this.solY === undefined ? sol : this.solY, sol, 1 - Math.exp(-dt * 14));
-    const D = (this.mode === 'auto' ? 7.2 : this.mode === 'moto' ? 4.9 : 4.2) * this.zoom, cible = [v.x, y + (this.mode === 'pied' ? 1.45 : this.mode === 'moto' ? 1.35 : 1.45), v.z];
+    const D = (this.mode === 'auto' ? 7.2 : this.mode === 'moto' ? 4.9 : 4.2) * this.zoom * (this.weapons ? this.weapons.kameZoom : 1), cible = [v.x, y + (this.mode === 'pied' ? 1.45 : this.mode === 'moto' ? 1.35 : 1.45), v.z];
     const cp = Math.cos(c.pitch), dir = [-Math.sin(c.yaw) * cp, Math.sin(c.pitch), -Math.cos(c.yaw) * cp];
     // la caméra ne traverse pas les murs (ignore low curbs/median poles so NOS speed stays silky smooth)
     let l = D;
@@ -985,7 +1080,7 @@ export class Roam {
     if (this.acteurs.pret) {
       if (this.mode === 'pied') {
         const L = this.acteurs.looks;      // en vol : le sac, et ses flammes qui vacillent quand on pousse
-        if (this.jet && this.jet.t > 0 && L.jet && L.jetfeu) j.look = (this.keys.has(' ') || this.jetBtn) && Math.random() < 0.85 ? 'jetfeu' : 'jet'; else j.look = 'heros';
+        if (this.jet && this.jet.t > 0 && L.jet && L.jetfeu) j.look = (this.keys.has(' ') || this.jetBtn || this.jetUpBtn) && Math.random() < 0.85 ? 'jetfeu' : 'jet'; else j.look = 'heros';
         gens.push(j);
       }
       else if (this.mode === 'moto') gens.push(Object.assign(this.pilote || (this.pilote = {}), { look: 'heros', h: j.h, x: this.moto.x, z: this.moto.z, th: this.moto.th, penche: this.moto.penche, anim: j.anim, assise: ASSISE, recul: RECUL, y: this.moto.hy || 0 }));
@@ -1019,9 +1114,9 @@ export class Roam {
   // ---------- l'écran ----------
   dom() {
     const el = (id, html = '', parent = document.body) => { const d = document.createElement('div'); d.id = id; d.innerHTML = html; parent.appendChild(d); return d; };
-    this.hud = el('roam', '<div class="vie"><span class="ms">favorite</span><i><b></b></i></div><div class="etoiles" aria-label="Wanted level"></div><div class="argent"></div>');
+    this.hud = el('roam', '<div class="vie"><span class="ms">favorite</span><i><b></b></i></div><div class="etoiles" aria-label="Wanted level"></div><div class="argent"></div><div class="arme"></div>');
     this.invite = el('roam-invite'); this.bulle = el('roam-bulle'); this.gros = el('roam-gros');
-    this.manche = el('roam-manche', '<div class="stick"><i></i></div><div class="btns"><button data-a="poing">PUNCH</button><button data-a="pied">KICK</button><button data-a="monter">F</button><button data-a="courir">RUN</button><button data-a="saut">JUMP</button><button data-a="jet">JET</button><button data-a="assis">SIT</button><button data-a="drop" style="display:none">DROP</button><button data-a="nos" style="display:none">NOS</button><button data-a="frein" style="display:none">BRAKE</button></div>', this.hud);
+    this.manche = el('roam-manche', '<div class="stick"><i></i></div><div class="btns"><button data-a="poing">PUNCH</button><button data-a="pied">KICK</button><button data-a="monter">F</button><button data-a="courir">RUN</button><button data-a="saut">JUMP</button><button data-a="jet">FLY UP</button><button data-a="assis">SIT</button><button data-a="drop" style="display:none">DROP</button><button data-a="arme" style="display:none">ARMS</button><button data-a="nos" style="display:none">NOS</button><button data-a="frein" style="display:none">BRAKE</button></div>', this.hud);
     this.inviteAction = null;
     this.invite.addEventListener('pointerdown', (e) => { if (!this.inviteAction) return; e.preventDefault(); e.stopPropagation(); this.inviteAction(); });
     const stick = this.manche.querySelector('.stick'), pion = stick.querySelector('i');
@@ -1038,8 +1133,9 @@ export class Roam {
     zone.addEventListener('pointermove', (e) => { if (e.pointerId === id) bouger(e); });
     const lacher = (e) => { if (e && e.pointerId !== id) return; id = null; this.manette.x = 0; this.manette.y = 0; pion.style.transform = ''; stick.classList.remove('actif'); stick.style.left = ''; stick.style.top = ''; stick.style.bottom = ''; };
     zone.addEventListener('pointerup', lacher); zone.addEventListener('pointercancel', lacher);
-    const tenir = (b, prop) => {
+    const tenir = (b, prop, onStart = null) => {
       this[prop] = true; b.classList.add('on');
+      if (onStart) onStart();
       const stop = () => { this[prop] = false; b.classList.remove('on'); b.removeEventListener('pointerup', stop); b.removeEventListener('pointercancel', stop); b.removeEventListener('pointerleave', stop); };
       b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('pointerleave', stop);
     };
@@ -1048,14 +1144,15 @@ export class Roam {
       e.preventDefault(); e.stopPropagation();
       const a = b.dataset.a;
       if (a === 'saut') this.sauter();
-      else if (a === 'jet') tenir(b, 'jetBtn');
+      else if (a === 'jet') tenir(b, 'jetBtn', () => { if (this.jet && this.jet.t > 0 && this.j && this.j.y <= (this.sup || 0) + 0.15) { this.j.vy = Math.max(this.j.vy, 7.2); this.j.y += 0.25; this.fx('swish', { gain: 0.45, rate: 0.7 }); } });
       else if (a === 'nos') tenir(b, 'nosBtn');
       else if (a === 'frein') tenir(b, 'freinBtn');
       else if (a === 'drop') this.dropEquipment();
+      else if (a === 'arme') { if (this.weapons) this.weapons.cycleWeapon(this); }
       else if (a === 'monter') this.monter();
       else if (a === 'courir') { this.courir = !this.courir; b.classList.toggle('on', this.courir); }
       else if (a === 'assis') this.asseoir();
-      else if (estAirJet() && a === 'poing') tenir(b, 'jetUpBtn');
+      else if (estAirJet() && a === 'poing' && (!this.weapons || this.weapons.active === 'fist')) tenir(b, 'jetUpBtn');
       else if (estAirJet() && a === 'pied') tenir(b, 'jetDownBtn');
       else this.frapper(a);
     });
@@ -1068,12 +1165,28 @@ export class Roam {
     const n = Math.ceil(this.recherche - 0.001);
     const et = H.querySelector('.etoiles'); if (et.dataset.n !== String(n)) { et.dataset.n = n; et.innerHTML = n ? Array.from({ length: 5 }, (_, i) => `<span class="ms${i < n ? ' on' : ''}">star</span>`).join('') : ''; }
     H.querySelector('.argent').textContent = '₹ ' + this.argent.toLocaleString('en-IN');
+    const armEl = H.querySelector('.arme');
+    if (armEl && this.weapons) {
+      const lbl = this.weapons.activeBadge(this.bat);
+      armEl.textContent = lbl + (this.weapons.owned.size > 1 ? ' · [U]' : '');
+      armEl.classList.toggle('kame', this.weapons.active === 'kame');
+    }
     let t = '', act = null;
     this.gun.ecran();
     const hasJet = !!(this.jet && this.jet.t > 0), inAirJet = this.mode === 'pied' && hasJet && j.y > (this.sup || 0) + 0.25;
+    const nearShop = this.mode === 'pied' && this.weapons && this.weapons.nearShop(j);
+    const wId = this.weapons ? this.weapons.active : 'fist';
     if (this.mode === 'heli') { t = this.gun.indice(); act = () => this.gun.sortie(); }
-    else if (hasJet && this.mode === 'pied') { t = '<kbd>Space</kbd> Up · <kbd>C / Ctrl</kbd> Down · ' + Math.ceil(this.jet.t) + ' s · <kbd>X</kbd> Drop'; act = () => this.dropEquipment(); }
-    else if (this.grimpe) t = '<kbd>S</kbd> Let go';
+    else if (nearShop) { t = '<kbd>E</kbd> Shakti Armoury · Buy Weapons &amp; DBZ Powers'; act = () => this.weapons.openShop(this); }
+    else if (hasJet && this.mode === 'pied') {
+      if (inAirJet) {
+        t = '<kbd>Space</kbd> Up · <kbd>C / Ctrl</kbd> Down · ' + Math.ceil(this.jet.t) + ' s · <kbd>X</kbd> Drop';
+        act = () => this.dropEquipment();
+      } else {
+        t = '<kbd>Space / FLY UP</kbd> Launch Jetpack · ' + Math.ceil(this.jet.t) + ' s · <kbd>X</kbd> Drop';
+        act = () => this.sauter();
+      }
+    } else if (this.grimpe) t = '<kbd>S</kbd> Let go';
     else if (this.escalade) t = 'Climbing…';
     else if (this.mode === 'pied' && !this.message) {
       const dm = Math.hypot(this.moto.x - j.x, this.moto.z - j.z), da = Math.hypot(this.auto.x - j.x, this.auto.z - j.z);
@@ -1083,28 +1196,32 @@ export class Roam {
       else if (vol && vol.d < Math.min(dm - 0.6, da) + 0.5) { t = '<kbd>F</kbd> Pull the driver out · take the ' + vol.asp.nom; act = () => this.monter(); }
       else if (dm < 2.6 && dm - 0.6 < da && !this.moto.wrecked) { t = '<kbd>F</kbd> Ride the RX100'; act = () => this.monter(); }
       else if (da < 3.6 && !this.auto.wrecked) { t = '<kbd>F</kbd> Drive the Padmini'; act = () => this.monter(); }
-      else if (this.sports && !this.bat && this.sports.pickupNear(j)) { t = '<kbd>F</kbd> Pick up cricket bat'; act = () => this.monter(); }
+      else if (this.sports && !this.bat && wId === 'fist' && this.sports.pickupNear(j)) { t = '<kbd>F</kbd> Pick up cricket bat'; act = () => this.monter(); }
       else if (this.assis) { t = '<kbd>C</kbd> Stand up'; act = () => this.asseoir(); }
       else if (this.canSit()) { t = this.benchProche() ? '<kbd>C</kbd> Sit on rooftop bench' : '<kbd>C</kbd> Sit on steps'; act = () => this.asseoir(); }
       else if (j.y < (this.sup || 0) + 0.05 && j.v < 2.4 && (() => { const m = this.devant(); return m.h > 1.0 && m.h <= 2.7; })()) { t = '<kbd>Space</kbd> Climb over the wall'; act = () => this.sauter(); }
       else if (this.bat) { t = '<kbd>Click / J</kbd> Hit · <kbd>K</kbd> Sixer · <kbd>X</kbd> Drop bat'; act = () => this.dropEquipment(); }
+      else if (wId === 'kame') { t = '<kbd>Click / J</kbd> KAMEHAMEHA!! · <kbd>U</kbd> Switch'; act = () => this.frapper('poing'); }
+      else if (wId !== 'fist') { t = '<kbd>Click / J</kbd> Fire / Use · <kbd>U</kbd> Switch weapon'; act = () => this.frapper('poing'); }
     } else if (this.mode === 'moto' || this.mode === 'auto') {
       const nosPct = Math.round(this.nos || 0), hp = Math.round(this.mode === 'auto' && this.auto.crashBody ? (this.auto.crashBody.hp ?? 100) : (this.moto.hp ?? 100));
-      t = `<kbd>N / Shift</kbd> NOS ${nosPct}% · HP ${hp}%` + (Math.abs(j.v) < 4 ? ' · <kbd>F</kbd> Get off' : '');
-      act = Math.abs(j.v) < 4 ? () => this.monter() : null;
+      t = `<kbd>N / Shift</kbd> NOS ${nosPct}% · HP ${hp}% · <kbd>Space / F</kbd> ` + (Math.abs(j.v) > 4 ? 'Jump out' : 'Get off');
+      act = () => this.monter();
     }
     this.inviteAction = act;
     if (this.manche) {
       const pied = this.mode === 'pied', veh = this.mode === 'moto' || this.mode === 'auto';
       const btn = (a) => this.manche.querySelector(`button[data-a="${a}"]`);
-      const po = btn('poing'), pi = btn('pied'), sit = btn('assis'), drop = btn('drop'), nos = btn('nos'), fr = btn('frein'), saut = btn('saut'), jet = btn('jet'), run = btn('courir');
-      if (po) { po.style.display = pied ? '' : 'none'; po.textContent = inAirJet ? 'UP' : this.bat ? 'HIT' : 'PUNCH'; po.classList.toggle('on', (!inAirJet && !!this.bat) || !!this.jetUpBtn); }
+      const po = btn('poing'), pi = btn('pied'), sit = btn('assis'), drop = btn('drop'), arme = btn('arme'), nos = btn('nos'), fr = btn('frein'), saut = btn('saut'), jet = btn('jet'), run = btn('courir');
+      const wLabel = wId === 'knife' ? 'SLASH' : wId === 'gun' ? 'SHOOT' : wId === 'rpg' ? 'ROCKET' : wId === 'kame' ? 'KAME' : null;
+      if (po) { po.style.display = pied ? '' : 'none'; po.textContent = (inAirJet && wId === 'fist') ? 'UP' : wLabel || (this.bat ? 'HIT' : 'PUNCH'); po.classList.toggle('on', (!inAirJet && (!!this.bat || wId !== 'fist')) || !!this.jetUpBtn); }
       if (pi) { pi.style.display = pied ? '' : 'none'; pi.textContent = inAirJet ? 'DOWN' : this.bat ? 'SMASH' : 'KICK'; pi.classList.toggle('on', !!this.jetDownBtn); }
       if (run) run.style.display = pied ? '' : 'none';
-      if (saut) saut.style.display = pied && !inAirJet ? '' : 'none';
-      if (jet) jet.style.display = pied && (!hasJet || inAirJet) ? '' : 'none';
+      if (saut) { saut.style.display = (pied && !hasJet && !inAirJet) || veh ? '' : 'none'; saut.textContent = veh ? 'JUMP OUT' : 'JUMP'; }
+      if (jet) { jet.style.display = pied && hasJet ? '' : 'none'; jet.textContent = 'FLY UP'; }
       if (sit) sit.style.display = pied && !inAirJet && (this.assis || this.canSit()) ? '' : 'none';
       if (drop) drop.style.display = pied && (this.bat || hasJet) ? '' : 'none';
+      if (arme) arme.style.display = pied && this.weapons && this.weapons.owned.size > 1 ? '' : 'none';
       if (nos) { nos.style.display = veh ? '' : 'none'; nos.textContent = `NOS ${Math.round(this.nos || 0)}%`; }
       if (fr) fr.style.display = veh ? '' : 'none';
     }

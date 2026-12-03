@@ -85,11 +85,39 @@ function angles(A, temps) {
       q.bras[c] = { p: -(court ? 0.95 : 0.40) * s + (court ? 0.15 : 0), a: 0.10 + roule * 0.16 + (court ? 0.04 : 0), c: court ? 1.45 : 0.22 + 0.3 * Math.max(0, -s) };
     }
     q.lean = court ? 0.24 : 0.04; q.twist = (court ? 0.16 : 0.07 + roule * 0.12) * Math.sin(f); q.roll = roule * 0.055 * Math.sin(f);      // la démarche roulée du tapori
-  } else if (A.mode === 'garde' || A.mode === 'poing' || A.mode === 'bat' || A.mode === 'pied' || A.mode === 'touche') {
+  } else if (A.mode === 'garde' || A.mode === 'poing' || A.mode === 'bat' || A.mode === 'pied' || A.mode === 'knife' || A.mode === 'gun' || A.mode === 'rpg' || A.mode === 'kame_charge' || A.mode === 'kame_fire' || A.mode === 'touche') {
     q.lean = 0.10; q.jambe = [{ h: 0.28, a: 0.10, g: 0.26 }, { h: -0.22, a: 0.10, g: 0.20 }];
     q.bras = [{ p: 0.75, a: 0.12, c: 1.85 }, { p: 0.65, a: 0.12, c: 1.95 }];
     q.roll = 0.012 * Math.sin(temps * 5);
-    if (A.mode === 'bat') {
+    if (A.air) { q.sol = false; q.jambe = [{ h: 0.55, a: 0.08, g: 1.15 }, { h: -0.15, a: 0.08, g: 0.85 }]; }
+    if (A.mode === 'knife') {
+      const e = Math.sin(Math.PI * clamp(t, 0, 1));
+      q.twist = lerp(0.55, -0.75, doux(t)); q.lean = 0.14 + 0.12 * e;
+      q.bras[1] = { p: lerp(-0.3, 1.45, doux(t)), a: lerp(0.42, -0.28, doux(t)), c: lerp(1.3, 0.25, e) };
+      q.bras[0] = { p: 0.55, a: 0.25, c: 1.4 };
+    } else if (A.mode === 'gun') {
+      const rec = t < 0.35 ? Math.sin(t / 0.35 * Math.PI) * 0.22 : 0;
+      q.lean = 0.08; q.twist = -0.18;
+      q.bras[1] = { p: 1.52 + rec, a: 0.04, c: 0.08 };
+      q.bras[0] = { p: 1.35 + rec * 0.5, a: -0.22, c: 0.65 };
+    } else if (A.mode === 'rpg') {
+      const rec = t < 0.35 ? Math.sin(t / 0.35 * Math.PI) * 0.18 : 0;
+      q.lean = 0.06 - rec * 0.3; q.twist = -0.28;
+      q.bras[1] = { p: 1.62 + rec, a: 0.18, c: 1.55 };
+      q.bras[0] = { p: 1.50 + rec, a: -0.15, c: 0.95 };
+    } else if (A.mode === 'kame_charge') {
+      const p = clamp(t, 0, 1), sh = Math.sin(temps * 38) * 0.04 * p;
+      q.lean = 0.28 + sh; q.twist = 0.92; q.roll = -0.14;
+      q.jambe = [{ h: 0.52, a: 0.24, g: 0.68 }, { h: -0.34, a: 0.24, g: 0.52 }];
+      q.bras[1] = { p: -0.58 + sh, a: 0.22, c: 1.55 };
+      q.bras[0] = { p: 0.42 - sh, a: -0.34, c: 1.38 };
+    } else if (A.mode === 'kame_fire') {
+      const p = Math.min(1, t * 4), sh = Math.sin(temps * 48) * 0.025;
+      q.lean = lerp(0.28, 0.24, p) + sh; q.twist = lerp(0.92, 0.0, p); q.roll = 0;
+      q.jambe = [{ h: 0.58, a: 0.22, g: 0.55 }, { h: -0.45, a: 0.22, g: 0.28 }];
+      q.bras[1] = { p: 1.54 + sh, a: -0.14, c: 0.08 };
+      q.bras[0] = { p: 1.54 - sh, a: -0.14, c: 0.08 };
+    } else if (A.mode === 'bat') {
       // Realistic cricket / slugger bat swing: wind-up backlift (0..0.28) -> fast whip through impact (0.28..0.58) -> high follow-through (0.58..1)
       const loft = A.smash ? 0.35 : 0;
       if (t < 0.28) {
@@ -179,6 +207,7 @@ function mocapPose(cl, u, sq, h) {
 }
 // Quel clip, à quel instant, pour cette pose (ou rien : la pose est alors calculée par angles)
 function choixClip(A, temps) {
+  if (A.air) return null;
   const m = A.mode;
   if (m === 'marche' || m === 'course') { const cl = CLIPS[m]; return cl && { cl, u: ((A.phase || 0) / 6.2832) * cl.n }; }
   if (m === 'garde') { const cl = CLIPS.garde; return cl && { cl, u: temps * cl.fps * 0.8 }; }

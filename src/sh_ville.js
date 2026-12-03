@@ -10,19 +10,40 @@ layout(location=3) in vec2 aUV;
 layout(location=4) in vec4 aInfo;
 uniform mat4 uViewProj;
 uniform vec3 uShift;
+uniform vec4 uRuins[12];
 out vec3 vPos;
 out vec3 vWorld;
 out vec3 vN;
 out vec3 vCol;
 out vec2 vUV;
 flat out vec4 vInfo;
+out float vRuin;
 void main(){
-  vWorld = aPos;
-  vPos = aPos + uShift;
+  vec3 pos = aPos;
+  float ruinMask = 0.0;
+  for (int i = 0; i < 12; i++) {
+    float R = uRuins[i].z;
+    if (R <= 0.0) continue;
+    vec2 dd = pos.xz - uRuins[i].xy;
+    float d = length(dd);
+    if (d < R) {
+      float k = 1.0 - smoothstep(R * 0.42, R, d);
+      ruinMask = max(ruinMask, k);
+      if (pos.y > 0.38) {
+        float h = fract(sin(dot(floor(pos.xz * 0.55), vec2(12.9898, 78.233))) * 43758.5453);
+        float rubbleY = 0.28 + h * 1.25;
+        pos.y = mix(pos.y, min(pos.y * 0.10 + rubbleY, 1.85), k);
+        if (d > 0.2) pos.xz += normalize(dd) * k * 0.85 * (h - 0.35);
+      }
+    }
+  }
+  vWorld = pos;
+  vPos = pos + uShift;
   vN = aNrm;
   vCol = aCol;
   vUV = aUV;
   vInfo = aInfo;
+  vRuin = ruinMask;
   gl_Position = uViewProj * vec4(vPos, 1.0);
 }
 `;
@@ -34,7 +55,9 @@ in vec3 vN;
 in vec3 vCol;
 in vec2 vUV;
 flat in vec4 vInfo;
+in float vRuin;
 uniform sampler2D uSign;
+uniform vec4 uRuins[12];
 out vec4 o;
 
 float rectM(vec2 p, vec2 lo, vec2 hi, vec2 fw){
@@ -364,6 +387,23 @@ void main(){
     ao = mix(0.78, 1.0, smoothstep(0.0, 1.2, vWorld.y));
   }
 
+  float crater = vRuin;
+  for (int i = 0; i < 12; i++) {
+    float R = uRuins[i].z;
+    if (R <= 0.0) continue;
+    float d = length(wp - uRuins[i].xy);
+    if (d < R) crater = max(crater, 1.0 - smoothstep(R * 0.32, R, d));
+  }
+  if (crater > 0.01) {
+    float crack = 1.0 - smoothstep(0.015, 0.085, crackEdge(wp * 0.42 + vWorld.y * 0.3));
+    float ash = fbm2(wp * 0.25 + vWorld.y * 0.5);
+    alb = mix(alb, vec3(0.038, 0.036, 0.040) * (0.65 + 0.7 * ash), crater * 0.88);
+    glass *= 1.0 - crater;
+    spec *= 1.0 - crater * 0.9;
+    float pulse = 0.45 + 0.55 * sin(uTime * 3.2 + wp.x * 0.25 + wp.y * 0.25);
+    emit += mix(vec3(0.95, 0.28, 0.04), vec3(0.18, 0.78, 1.0), pulse) * crack * crater * 1.45;
+  }
+
   float ndl = max(dot(N, uSunDir), 0.0);
   float vis = 1.0 - townShadow(vPos + N * 0.12);
   if (m >= 12 && m <= 20) {
@@ -471,11 +511,22 @@ layout(location=3) in vec2 aUV;
 layout(location=4) in vec4 aInfo;
 uniform mat4 uViewProj;
 uniform vec3 uShift;
+uniform vec4 uRuins[12];
 out vec2 vUV;
 flat out vec2 vM;
 void main(){
+  vec3 pos = aPos;
+  for (int i = 0; i < 12; i++) {
+    float R = uRuins[i].z;
+    if (R <= 0.0) continue;
+    float d = length(pos.xz - uRuins[i].xy);
+    if (d < R && pos.y > 0.38) {
+      float k = 1.0 - smoothstep(R * 0.42, R, d);
+      pos.y = mix(pos.y, min(pos.y * 0.10 + 0.65, 1.85), k);
+    }
+  }
   vUV = aUV; vM = vec2(aInfo.x, aInfo.z);
-  gl_Position = uViewProj * vec4(aPos + uShift, 1.0);
+  gl_Position = uViewProj * vec4(pos + uShift, 1.0);
 }
 `;
 export const TOWN_DEPTH_FS = HEAD + `

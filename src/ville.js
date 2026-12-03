@@ -111,6 +111,7 @@ Object.assign(SIGNS, {
   misal: ['कोल्हापुरी मिसळ', 'Misal Pav · Poha · Upma', '#8a1a14', '#ffe9a0'],
   biryani: ['हैदराबादी बिर्याणी', 'Chicken · Veg · Egg', '#2a1a10', '#ffd36b'],
   icecream: ['आईस्क्रीम पार्लर', 'Kulfi · Falooda · Shakes', '#e8498f', '#ffffff'],
+  armoury: ['शक्ती शस्त्र भांडार', 'SHAKTI ARMOURY · DBZ POWERS', '#071b33', '#38e8ff'],
 });
 const SHOP_SIGNS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 'chaha', 'vada'];
 const KEYS = Object.keys(SIGNS);
@@ -145,6 +146,12 @@ export const EMPREINTES = [];      // footprints [x, z, w, d] of the hand-built 
 const SANS_POI = /^(r_|natraj[012]$|parking$|cotton$|swachh$|durga$|welcome)/;
 export const nomEnseigne = (key) => SIGNS[key];
 export const ECHELLES = [], FUSEES = [], BENCHES = [];      // échelles vers les toits { x, z, a, top } ; bornes de jetpack { x, z } ; bancs de toit { x, y, z, a }      // where the NATRAJ MUSIC ACADEMY boards stand: { kind, s }
+export const ARMOURY = { x: -90.0, z: 382.0, doorX: -88.2, doorZ: 376.4, a: 2.83 };
+export const CASH_STASHES = [
+  [-29, 35, 500], [18, 42, 500], [24, -40, 500], [-36, -24, 500],
+  [-86, 4, 500], [-65, 118, 500], [-62, 225, 500], [-74, 330, 500],
+  [-84, 370, 800], [-102, 386, 800], [72, 62, 500], [-200, -170, 500],
+];
 export const MOTOS_STAT = [];      // les deux-roues garés du décor { x, y, z, th, couleur } : ils ne sont plus dessinés dans le décor mais par motosfixes.js, pour pouvoir tomber
 export class Builder {
   constructor() { this.chunks = new Map(); this.solids = []; this.tops = new Map(); this.sansDalle = false; }      // solids : [x, z, angle, demi-largeur, demi-profondeur, haut, base] ; angle null = rond de rayon demi-largeur
@@ -991,7 +998,9 @@ function buildPremacha(B) {
 }
 
 function buildWalls(B) {
-  for (const [x0, z0, x1, z1, h, st] of MAP.walls) {
+  MAP.walls.forEach(([x0, z0, x1, z1, h, st], idx) => {
+    // Open front gate opening into District Women's Hospital compound facing Post Office / Hospital Road
+    if (idx === 506 || idx === 507 || idx === 508) return;
     const len = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(-(z1 - z0), x1 - x0), F = B.frame((x0 + x1) / 2, (z0 + z1) / 2, a);
     if (st === 1) {          // the maidan: a low cream wall with a red coping and an iron fence on it
       F.box(0, -0.1, 0, len + 0.05, 0.85, 0.34, CREAM);
@@ -1005,7 +1014,7 @@ function buildWalls(B) {
       F.box(0, -0.1, 0, len + 0.06, h, 0.28, st === 3 ? STONE : lin('#d9caa8'), st === 3 ? M.stone : M.plain);
       F.box(0, h - 0.1, 0, len + 0.08, 0.12, 0.36, lin('#9e4a2e'));
     }
-  }
+  });
 }
 
 // two-wheeler parked in the scenery. It is no longer baked into the town mesh: it is a real RX100 (rx100.js) kept by motosfixes.js, which
@@ -1242,7 +1251,21 @@ function buildWest(B, rnd) {
     flag(B, F, 14, 10, 0, 7.5);
     const G = frame('court2'); G.box(0, 0, 0, 52, 7.4, 14, lin('#e2cfae'), M.gov, { seed: 0.52, topMat: M.roof, topCol: CONC });
   }
-  { const F = frame('hospital'); F.sign(0, 7.0, 7.75, 13, 13 * SH / SW, 'hospital'); F.box(0, 3.0, 9.6, 9, 0.4, 4.4, WHITE, M.plain, { bottom: true }); for (const x of [-4, 4]) F.cyl(x, 0, 11.4, 0.2, 0.2, 3, WHITE, M.plain, 8); }
+  {
+    const F = frame('hospital'); F.sign(0, 7.0, 7.75, 13, 13 * SH / SW, 'hospital'); F.box(0, 3.0, 9.6, 9, 0.4, 4.4, WHITE, M.plain, { bottom: true }); for (const x of [-4, 4]) F.cyl(x, 0, 11.4, 0.2, 0.2, 3, WHITE, M.plain, 8);
+    // Entrance/exit gate integrated into the compound wall gap (segments 506..508) leading directly onto the road
+    const G = B.frame(-98.25, -1.05, Math.atan2(8.3, 3.9));
+    for (const s of [-1, 1]) {
+      G.box(s * 4.59, -0.1, 0, 0.65, 2.55, 0.65, lin('#d9caa8'));
+      G.box(s * 4.59, 2.45, 0, 0.78, 0.16, 0.78, lin('#9e4a2e'), M.plain, { noSolid: true });
+      G.box(s * 4.59, 0.4, 0, 0.72, 2.8, 0.72, lin('#d9caa8'), M.plain, { noSolid: true });
+    }
+    G.box(0, 3.45, 0, 9.2, 0.55, 0.48, lin('#0d5c3a'), M.plain, { bottom: true, noSolid: true });
+    G.sign(0, 3.50, 0.28, 4.8, 0.84, 'hospital');
+    G.sign(0, 3.50, -0.28, 4.8, 0.84, 'hospital', true);
+    gateLeaves(G, 8.2, 2.2);
+    G.box(0, -0.05, 4.5, 8.2, 0.08, 17.0, CONC, M.pavers, { noSolid: true });
+  }
   // B. N. Rau square garden: hedges, flower beds, the board
   {
     const F = frame('garden');
@@ -1397,6 +1420,24 @@ function buildTown(B, rnd) {
       G.cyl(0, 0, 0, 0.03, 0.03, 2.2, IRON, M.metal, 5); G.cyl(0, 1.95, 0, 1.25, 0.08, 0.38, cols[k % cols.length], M.cloth, 10);
       G.box(0, 0, 0.6, 1.1, 0.7, 0.7, lin('#8a6a3c'), M.plain, { noSolid: true });
       for (let c = 0; c < 4; c++) G.ball((c - 1.5) * 0.24, 0.8, 0.6, 0.11, 0.09, 0.11, [lin('#c4161c'), lin('#4a8f29'), lin('#e8731c'), lin('#7b3f98')][c], M.plain, 5, 4);
+    }
+    // SHAKTI ARMOURY & DBZ POWERS shop on the State Bank Chowk roadside plaza
+    {
+      const S = B.frame(ARMOURY.x, ARMOURY.z, ARMOURY.a), CYAN = [0.18, 0.88, 1.0], NAVY = lin('#0d1c36'), GOLD = [1.0, 0.72, 0.14];
+      S.box(0, -0.04, 1.8, 9.8, 0.12, 11.2, CONC, M.pavers, { noSolid: true });
+      S.box(0, 0, -0.5, 8.6, 4.6, 6.2, NAVY, M.shop, { topMat: M.roof, topCol: DARK });
+      S.box(0, 4.6, -0.5, 8.8, 0.35, 6.5, lin('#183a66'), M.metal);
+      S.box(0, 2.95, 3.3, 8.6, 0.22, 1.8, lin('#13284a'), M.metal, { bottom: true });
+      S.sign(0, 3.25, 4.18, 7.6, 7.6 * SH / SW, 'armoury');
+      for (const sx of [-3.9, 3.9]) { S.cyl(sx, 0, 3.8, 0.14, 0.14, 3.0, DARK, M.metal, 8); S.cyl(sx, 2.2, 3.8, 0.17, 0.17, 0.7, CYAN, M.lamp, 8); }
+      // Counter & glowing DBZ energy orb pedestal outside the open storefront
+      S.box(-1.6, 0, 3.2, 3.4, 0.98, 0.72, lin('#2a313e'), M.metal, { noSolid: true });
+      S.box(-1.6, 0.98, 3.2, 3.5, 0.06, 0.80, CYAN, M.lamp, { noSolid: true });
+      S.cyl(2.1, 0, 3.4, 0.34, 0.28, 1.15, DARK, M.metal, 10);
+      S.ball(2.1, 1.52, 3.4, 0.34, 0.34, 0.34, CYAN, M.lamp, 12, 8);
+      // Tall energy beacon on roof so players spot State Bank Chowk Armoury from far away
+      S.cyl(0, 4.95, 0, 0.18, 0.10, 14, CYAN, M.lamp, 8);
+      S.ball(0, 18.8, 0, 0.65, 0.65, 0.65, GOLD, M.lamp, 12, 8);
     }
   }
   // Indira Gandhi Market Road by Apsara Talkies (Street View): the road crosses an open drain on a culvert with railings
@@ -1657,10 +1698,39 @@ export class Ville {
     this.prDepth = new Program(gl, TOWN_DEPTH_VS, TOWN_DEPTH_FS, 'town-depth');
     this.prTreeDepth = new Program(gl, TREE_DEPTH_VS, TREE_DEPTH_FS, 'tree-depth');
     this.shift = [0, 0, 0];
+    this.ruins = new Float32Array(48);
+    for (let i = 0; i < 12; i++) this.ruins[i * 4 + 2] = -1;
+    this.ruinN = 0;
     this.buildStatic();
     this.buildTrees();
     this.buildSigns();
     this.buildShadow(opt.shadowSize || 3072);
+  }
+  destroyZone(wx, wz, r) {
+    const slot = (this.ruinN++) % 12;
+    this.ruins[slot * 4] = wx;
+    this.ruins[slot * 4 + 1] = wz;
+    this.ruins[slot * 4 + 2] = r;
+    this.ruins[slot * 4 + 3] = 1.0;
+    const r2 = r * r;
+    for (const s of this.solids) {
+      const dx = s[0] - wx, dz = s[1] - wz;
+      if (dx * dx + dz * dz < (r + Math.max(s[3], s[4])) ** 2 && s[5] > 0.65) {
+        s[5] = 0.65;
+        s[6] = 0;
+      }
+    }
+    const x0 = Math.floor(wx - r), x1 = Math.ceil(wx + r), z0 = Math.floor(wz - r), z1 = Math.ceil(wz + r);
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+      if ((i - wx) * (i - wx) + (j - wz) * (j - wz) <= r2) this.tops.delete(i * 8192 + j);
+    }
+    for (const L of this.lots) {
+      for (let i = L.list.length - 1; i >= 0; i--) {
+        const t = L.list[i];
+        if ((t[0] - wx) * (t[0] - wx) + (t[2] - wz) * (t[2] - wz) < r2) L.list.splice(i, 1);
+      }
+    }
+    this.shAt = null;
   }
   buildStatic() {
     const gl = this.gl, B = new Builder(), rnd = rng32(29);
@@ -1784,7 +1854,7 @@ export class Ville {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, 2.0);
     const f = this.shAt;
-    this.prDepth.use().set('uViewProj', M).set('uShift', -origin.x, 0, -origin.z);
+    this.prDepth.use().set('uViewProj', M).set('uShift', -origin.x, 0, -origin.z).set('uRuins', this.ruins);
     for (const c of this.chunks) {
       if (Math.hypot(c.c[0] - f.x, c.c[2] - f.z) - c.r > 270 || c.r > 600) continue;
       gl.bindVertexArray(c.va); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 0);
@@ -1831,7 +1901,7 @@ export class Ville {
     const cx = view.pos[0] + origin.x, cy = view.pos[1], cz = view.pos[2] + origin.z, f = view.f;
     const half = Math.atan(Math.hypot(view.tanX, view.tanY));
     setCommon(this.pr);
-    this.pr.set('uShift', -origin.x, 0, -origin.z).set('uSign', 9);
+    this.pr.set('uShift', -origin.x, 0, -origin.z).set('uSign', 9).set('uRuins', this.ruins);
     this.drawn = 0;
     for (const c of this.chunks) {
       const dx = c.c[0] - cx, dy = c.c[1] - cy, dz = c.c[2] - cz, d = Math.hypot(dx, dy, dz);

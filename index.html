@@ -209,6 +209,33 @@ body.libre #score, body.libre #fin, body.libre #cambtn, body.libre #crashbtn { d
 #roam .etoiles .ms { font-size: 22px; color: rgba(255,255,255,.35); font-variation-settings: "FILL" 1; }
 #roam .etoiles .ms.on { color: var(--p); }
 #roam .argent { font: 800 22px/1 var(--font); font-variation-settings: "wdth" 120; color: #9ef09e; text-shadow: 0 2px 8px rgba(0,0,0,.7); }
+#roam .arme { display: inline-block; width: fit-content; margin-top: 4px; padding: 4px 10px; border-radius: var(--r-full); background: rgba(7,27,51,.78); box-shadow: var(--rim); font: 800 11px/1 var(--font); letter-spacing: .08em; color: #7be8ff; }
+#roam .arme.kame { background: linear-gradient(90deg, rgba(14,95,210,.9), rgba(56,232,255,.9)); color: #fff; box-shadow: 0 0 14px rgba(56,232,255,.75); }
+#armoury-modal { position: fixed; inset: 0; z-index: 65; display: none; place-items: center; padding: 16px; background: rgba(4,10,22,.72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+#armoury-modal.on { display: grid; }
+.arm-card { width: min(460px, 100%); max-height: 85vh; overflow: auto; border-radius: 18px; background: #0c1729; color: #ecf4ff; border: 1px solid rgba(56,232,255,.35); box-shadow: 0 18px 50px rgba(0,0,0,.65); padding: 16px; font-family: var(--font); }
+.arm-head { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.12); }
+.arm-head b { display: block; font-size: 16px; letter-spacing: .06em; color: #38e8ff; }
+.arm-head span { display: block; font-size: 11px; color: #9ab3cf; margin-top: 2px; }
+.arm-bal { margin-left: auto; font: 800 16px/1 var(--font); color: #9ef09e; }
+.arm-x { width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(255,255,255,.12); color: #fff; font: 700 15px/1 var(--font); cursor: pointer; }
+.arm-list { display: grid; gap: 10px; margin-top: 12px; }
+.arm-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
+.arm-item.eq { border-color: #38e8ff; background: rgba(56,232,255,.10); }
+.arm-item.dbz { border-color: rgba(255,196,46,.55); background: linear-gradient(135deg, rgba(16,64,140,.45), rgba(25,20,60,.45)); }
+.arm-info b { display: block; font-size: 14px; color: #fff; }
+.arm-info span { display: block; font-size: 11.5px; line-height: 1.35; color: #b4c6de; margin-top: 2px; }
+.arm-item button { flex-shrink: 0; min-width: 96px; padding: 8px 12px; border: 0; border-radius: 999px; font: 800 12px/1 var(--font); cursor: pointer; background: #26354d; color: #d8e7ff; }
+.arm-item button.buy { background: #28c76f; color: #052010; }
+.arm-item button.cant { background: rgba(255,95,95,.25); color: #ff9c9c; }
+.arm-item button:disabled { background: #38e8ff; color: #041729; cursor: default; }
+#dbz-fx { position: fixed; inset: 0; z-index: 27; pointer-events: none; }
+.dbz-flash { position: absolute; inset: 0; background: radial-gradient(circle, #ffffff 0%, #7be8ff 45%, rgba(16,130,255,0) 85%); opacity: 0; }
+.dbz-flash.on { animation: dbzFlash 1.2s ease-out forwards; }
+@keyframes dbzFlash { 0% { opacity: .95; } 35% { opacity: .55; } 100% { opacity: 0; } }
+.dbz-call { position: absolute; left: 50%; top: 22%; transform: translateX(-50%) scale(.9); font: 900 clamp(22px, 5vw, 44px)/1 var(--font); letter-spacing: .12em; color: #e8fcff; text-shadow: 0 0 18px #1ec8ff, 0 0 36px #0077ff, 0 4px 14px #000; opacity: 0; white-space: nowrap; transition: opacity .15s, transform .2s; }
+.dbz-call.on { opacity: 1; transform: translateX(-50%) scale(1); }
+.dbz-call.on.fire { color: #fff9c4; text-shadow: 0 0 26px #38e8ff, 0 0 54px #009dff, 0 4px 16px #000; transform: translateX(-50%) scale(1.16); }
 #roam-invite, #roam-bulle { position: fixed; left: 50%; z-index: 23; transform: translateX(-50%); padding: 10px 18px; border-radius: var(--r-full); background: var(--sc-top); box-shadow: var(--rim);
   font: 600 15px/1 var(--font); color: var(--on-surf); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s, transform .15s; }
 #roam-invite { bottom: 96px; cursor: pointer; } #roam-invite.on { pointer-events: auto; } #roam-invite.on:active { transform: translateX(-50%) scale(.95); } #roam-bulle { top: 38%; white-space: nowrap; background: #7a1010; color: #fff; font-weight: 800; }

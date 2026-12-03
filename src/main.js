@@ -6,6 +6,7 @@ import { Acteurs } from './acteurs.js';
 import { Rx100 } from './rx100.js';
 import { Helico } from './helico.js';
 import { Sports } from './sports.js';
+import { Weapons } from './weapons.js';
 import { Roam } from './roam.js';
 import { MotosFixes } from './motosfixes.js';
 import { BOX_VS, BOX_FS, PALM_VS, PALM_FS, PEOPLE_VS, PEOPLE_FS, CARD_VS, CARD_FS, BIRD_VS, BIRD_FS } from './sh_objects.js';
@@ -585,12 +586,12 @@ if (Q.get('mesh') === '1') heroMesh.load(Q.get('glb') || 'car/coupe.glb').then((
 // >>> PIETONS passants en volume près de la caméra ; sans leurs fichiers (ou avec ?pietons=0), les silhouettes plates restent partout
 const pietons = new Pietons3d(gl);
 // YAVATMAL : le mode libre, ses personnages et la RX100
-const acteurs = new Acteurs(gl), rx100 = new Rx100(gl), helico = new Helico(gl), sports = new Sports(gl);
+const acteurs = new Acteurs(gl), rx100 = new Rx100(gl), helico = new Helico(gl), sports = new Sports(gl), weapons = new Weapons(gl);
 // les deux-roues garés du décor : de vraies RX100 qui tombent, glissent et se renversent en dominos (motosfixes.js)
 const fixes = new MotosFixes();
 crash.fixes = fixes;      // le souffle des explosions les jette à terre
 fixes.ctx = { crash, son: (nom, gain) => { if (sound.pret) sound.play(nom, { gain }); }, etincelles: (x, y, z, vx, vz, s) => { for (let i = 0; i < 3; i++) crash.spark(x, y, z, vx, vz, s); } };
-const roam = new Roam({ world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes, sports });
+const roam = new Roam({ world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes, sports, weapons });
 // les véhicules de la circulation que l'on peut voler, et à quoi ils ressemblent une fois au volant
 roam.aspectDe = (c) => {
   const g = G(c);
@@ -774,6 +775,7 @@ function drawWorld(principal) {
     { const fixe = fixes.liste(cam.pos[0] + world.origin.x, cam.pos[2] + world.origin.z, cam.f[0], cam.f[2]), lm = (scene ? scene.motos.concat(motosCasse) : motosCasse).concat(fixe); if (lm.length) rx100.draw(setCommon, lm, world.origin); }
     helico.draw(setCommon, roam.gun.liste(), world.origin);      // l'hélicoptère de l'académie Natraj : posé sur son toit, ou en vol avec ses roquettes
     sports.draw(setCommon, world.origin, roam, time);
+    weapons.draw(setCommon, world.origin, roam, time);
     // <<< PIETONS
     setCommon(P.people);
     P.people.set('uVolume', pietons.pret ? PORTEE : 0);       // PIETONS : les silhouettes proches laissent la place aux personnages en volume
@@ -1287,7 +1289,15 @@ window.game.acteurs = acteurs;
   const qLibre = Q.get('libre');
   const startGround = !Q.has('vue') && !BOT && qLibre !== '0';
   if (qLibre === 'moto') roam.entrer('moto', true);
-  else if (qLibre === '1' || startGround) roam.entrer(null, true);
+  else if (qLibre === '1' || startGround) {
+    roam.entrer(null, true).then(() => {
+      const spot = Q.get('spot'), cash = Number(Q.get('cash'));
+      if (Number.isFinite(cash) && cash > 0) roam.argent = cash;
+      if (spot === 'sbi') { Object.assign(roam.j, { x: -87.5, z: 373.5, th: -0.29 }); roam.cam.yaw = -0.29; }
+      else if (spot === 'hospital') { Object.assign(roam.j, { x: -89.5, z: 2.2, th: -1.98 }); roam.cam.yaw = -1.98; }
+      else if (spot === 'jet') { Object.assign(roam.j, { x: 0, z: 0, th: 0 }); roam.cam.yaw = 0; }
+    });
+  }
 
   async function warmCacheInBackground() {
     if (!('caches' in window)) return;
