@@ -50,14 +50,14 @@ class Obstacles {
     return h;
   }
   // Repousse un disque (rayon r, au-dessus de y) hors des obstacles. Rend { x, z, nx, nz, choc }.
-  pousser(x, z, r, y = 0) {
+  pousser(x, z, r, y = 0, pas = 0.35) {
     let nx = 0, nz = 0, choc = false;
     for (let tour = 0; tour < 3; tour++) {
       let bouge = false;
       for (let i = Math.floor((x - r) / CASE); i <= Math.floor((x + r) / CASE); i++) for (let j = Math.floor((z - r) / CASE); j <= Math.floor((z + r) / CASE); j++) {
         for (const s of this.g.get(i * 4096 + j) || []) {
           const [sx, sz, a, hw, hd, haut, base = 0] = s;
-          if (haut < y + 0.35 || base > y + 2.0) continue;      // sous les pieds, ou au-dessus de la tête : pas un mur
+          if (haut < y + pas || base > y + 2.0) continue;      // sous les pieds, ou au-dessus de la tête : pas un mur
           let px = 0, pz = 0;
           if (a === null) {
             const dx = x - sx, dz = z - sz, d = Math.hypot(dx, dz), m = r + hw;
@@ -113,7 +113,7 @@ export class Roam {
   constructor({ world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes, sports }) {
     Object.assign(this, { world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes, sports });
     this.actif = false; this.temps = 0; this.obst = null;
-    this.j = null; this.moto = null; this.auto = null; this.pnj = []; this.mode = 'pied'; this.bat = false;
+    this.j = null; this.moto = null; this.auto = null; this.pnj = []; this.mode = 'pied'; this.bat = false; this.assis = false;
     this.cam = { yaw: 0, pitch: 0.20, dist: 4.4, libre: 0, pos: [0, 0, 0], f: [0, 0, 1] };
     this.recherche = 0; this.delit = 99; this.argent = 0; this.message = null; this.zoom = 1;
     this.manette = { x: 0, y: 0 };
@@ -200,6 +200,7 @@ export class Roam {
     if (k === 'f' || k === 'enter') this.monter();
     else if (k === 'j') this.frapper('poing');
     else if (k === 'k') this.frapper('pied');
+    else if (k === 'c' && this.mode === 'pied') this.asseoir();
     else if (k === 'x' && this.mode === 'pied' && this.bat) { this.bat = false; this.dire(['Cricket bat rakh diya!']); }
     else if (k === ' ' && this.mode === 'pied') this.sauter();
   }
@@ -257,9 +258,21 @@ export class Roam {
   }
   // Un vrai saut : on s'accroupit et on se détend (vy 4,4 m/s : un mètre de haut, une seconde de vol). Un muret ou une marche se franchit d'un bond ;
   // au-delà d'un mètre, on ne saute plus : on s'agrippe au bord, on se hisse, on se rétablit par-dessus (escalade, jusqu'à 2,7 m).
+  surGradins() {
+    const j = this.j;
+    return !!j && j.y >= 0.22 && j.y <= 2.65 && j.z < -40 && Math.hypot(j.x, j.z + 5) > 55 && Math.hypot(j.x, j.z + 5) < 92;
+  }
+  asseoir() {
+    const j = this.j;
+    if (this.mode !== 'pied' || this.horsJeu() || this.grimpe || this.escalade) return;
+    if (j.y > (this.sup || 0) + 0.08) return;
+    this.assis = !this.assis;
+    if (this.assis && this.surGradins()) j.th = Math.atan2(-j.x, -j.z);
+  }
   sauter() {
     const j = this.j;
     if (this.horsJeu() || this.grimpe || this.escalade || (this.jet && this.jet.t > 0)) return;
+    this.assis = false;
     if (j.y > (this.sup || 0) + 0.04) return;
     const m = this.devant();
     j.action = null;
@@ -294,6 +307,7 @@ export class Roam {
   frapper(type) {
     const j = this.j;
     if (this.mode !== 'pied' || this.horsJeu() || j.y > (this.sup || 0) + 0.05) return;
+    this.assis = false;
     if (j.action && j.action.t < j.action.dur * 0.72) return;
     const smash = this.bat && type === 'pied';
     if (this.bat) { type = 'poing'; j.bras = 1; }
@@ -516,6 +530,7 @@ export class Roam {
     const libre = !j.action || j.action.type === 'poing';
     let v = 0;
     if (libre && (e.av || e.cote)) {
+      this.assis = false;
       // le déplacement suit le regard de la caméra ; à l'écran, la droite est le -x du repère (image en miroir)
       const y = this.cam.yaw, fx = Math.sin(y), fz = Math.cos(y), rx = Math.cos(y), rz = -Math.sin(y);
       let mx = fx * e.av - rx * e.cote, mz = fz * e.av - rz * e.cote; const m = Math.hypot(mx, mz) || 1; mx /= m; mz /= m;
@@ -540,7 +555,7 @@ export class Roam {
       if (j.vy < -3.2 && !vole) { this.fx(Math.abs(proche(j.x, j.z, this.indice).d) < 9 ? 'pas' : 'pas_terre', { gain: clamp(-j.vy * 0.07, 0.3, 0.7), rate: 0.75 }); j.v *= 0.55; }      // la réception d'un saut
       j.y = sup; if (j.vy < 0) j.vy = 0;
     }
-    const q = this.obst.pousser(j.x, j.z, 0.30, j.y); j.x = q.x; j.z = q.z;
+    const q = this.obst.pousser(j.x, j.z, 0.30, j.y, 0.48); j.x = q.x; j.z = q.z;
     // les voitures garées sont des obstacles pleins
     for (const k of this.garees || []) {
       if (j.y > 1.6 || Math.abs(k.s - this.sCourant) > 12) continue;
@@ -558,7 +573,7 @@ export class Roam {
       if (j.pas > foulee) { j.pas = 0; this.fx(Math.abs(proche(j.x, j.z, this.indice).d) < 9 ? 'pas' : 'pas_terre', { gain: j.v > 3.2 ? 0.42 : 0.26, rate: 0.9 + Math.random() * 0.2 }); }
     }
     const act = j.action;
-    j.anim = act ? { mode: act.type, t: clamp(act.t / act.dur, 0, 1), bras: j.bras, var: act.v } : !auSol ? { mode: 'saut' } : j.v > 3.2 ? { mode: 'course', phase: j.phase } : j.v > 0.25 ? { mode: 'marche', phase: j.phase, allure: 1 } : this.pnj.some((n) => (n.etat === 'poursuit' || n.etat === 'frappe') && Math.hypot(n.x - j.x, n.z - j.z) < 3.5) ? { mode: 'garde' } : { mode: 'repos' };
+    j.anim = act ? { mode: act.type, t: clamp(act.t / act.dur, 0, 1), bras: j.bras, var: act.v } : !auSol ? { mode: 'saut' } : j.v > 3.2 ? { mode: 'course', phase: j.phase } : j.v > 0.25 ? { mode: 'marche', phase: j.phase, allure: 1 } : this.assis ? { mode: 'assis' } : this.pnj.some((n) => (n.etat === 'poursuit' || n.etat === 'frappe') && Math.hypot(n.x - j.x, n.z - j.z) < 3.5) ? { mode: 'garde' } : { mode: 'repos' };
   }
   ecarterDe(o, v, demiL, demiW) {
     const c = Math.cos(v.th), s = Math.sin(v.th), dx = o.x - v.x, dz = o.z - v.z, u = dx * c - dz * s, w = dx * s + dz * c;
@@ -874,7 +889,7 @@ export class Roam {
     const el = (id, html = '', parent = document.body) => { const d = document.createElement('div'); d.id = id; d.innerHTML = html; parent.appendChild(d); return d; };
     this.hud = el('roam', '<div class="vie"><span class="ms">favorite</span><i><b></b></i></div><div class="etoiles" aria-label="Wanted level"></div><div class="argent"></div>');
     this.invite = el('roam-invite'); this.bulle = el('roam-bulle'); this.gros = el('roam-gros');
-    this.manche = el('roam-manche', '<div class="stick"><i></i></div><div class="btns"><button data-a="poing">PUNCH</button><button data-a="pied">KICK</button><button data-a="monter">F</button><button data-a="courir">RUN</button><button data-a="saut">JUMP</button><button data-a="jet">JET</button></div>', this.hud);
+    this.manche = el('roam-manche', '<div class="stick"><i></i></div><div class="btns"><button data-a="poing">PUNCH</button><button data-a="pied">KICK</button><button data-a="monter">F</button><button data-a="courir">RUN</button><button data-a="saut">JUMP</button><button data-a="jet">JET</button><button data-a="assis">SIT</button></div>', this.hud);
     const stick = this.manche.querySelector('.stick'), pion = stick.querySelector('i');
     const zone = el('roam-zone');      // toute la moitié gauche de l'écran : on pose le pouce n'importe où, le manche apparaît là
     let id = null, ox = 0, oy = 0;
@@ -892,7 +907,7 @@ export class Roam {
     for (const b of this.manche.querySelectorAll('button')) b.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation();
       const a = b.dataset.a;
-      if (a === 'saut') this.sauter(); else if (a === 'jet') { this.jetBtn = true; const lacher = () => { this.jetBtn = false; b.removeEventListener('pointerup', lacher); b.removeEventListener('pointerleave', lacher); }; b.addEventListener('pointerup', lacher); b.addEventListener('pointerleave', lacher); } else if (a === 'monter') this.monter(); else if (a === 'courir') { this.courir = !this.courir; b.classList.toggle('on', this.courir); } else this.frapper(a);
+      if (a === 'saut') this.sauter(); else if (a === 'jet') { this.jetBtn = true; const lacher = () => { this.jetBtn = false; b.removeEventListener('pointerup', lacher); b.removeEventListener('pointerleave', lacher); }; b.addEventListener('pointerup', lacher); b.addEventListener('pointerleave', lacher); } else if (a === 'monter') this.monter(); else if (a === 'courir') { this.courir = !this.courir; b.classList.toggle('on', this.courir); } else if (a === 'assis') this.asseoir(); else this.frapper(a);
     });
   }
   ecran() {
@@ -913,8 +928,12 @@ export class Roam {
       const dm = Math.hypot(this.moto.x - j.x, this.moto.z - j.z), da = Math.hypot(this.auto.x - j.x, this.auto.z - j.z);
       const vol = this.cibleVol, lad = this.echelleProche();
       if (this.gun.pres()) t = '<kbd>F</kbd> Board the Natraj gunship · gun + rockets';
-      else if (lad && !this.grimpe) t = '<kbd>F</kbd> Climb the ladder to the roof';      else if (vol && vol.d < Math.min(dm - 0.6, da) + 0.5) t = '<kbd>F</kbd> Pull the driver out · take the ' + vol.asp.nom;
+      else if (lad && !this.grimpe) t = '<kbd>F</kbd> Climb the ladder to the roof';
+      else if (vol && vol.d < Math.min(dm - 0.6, da) + 0.5) t = '<kbd>F</kbd> Pull the driver out · take the ' + vol.asp.nom;
       else if (dm < 2.6 && dm - 0.6 < da) t = '<kbd>F</kbd> Ride the RX100'; else if (da < 3.6) t = '<kbd>F</kbd> Drive the Padmini';
+      else if (this.sports && !this.bat && this.sports.pickupNear(j)) t = '<kbd>F</kbd> Pick up cricket bat';
+      else if (this.assis) t = '<kbd>C</kbd> Stand up';
+      else if (this.surGradins()) t = '<kbd>C</kbd> Sit on the steps';
       else if (j.y < (this.sup || 0) + 0.05 && j.v < 2.4 && (() => { const m = this.devant(); return m.h > 1.0 && m.h <= 2.7; })()) t = '<kbd>Space</kbd> Climb over the wall';
     } else if (this.mode !== 'pied' && this.mode !== 'heli' && Math.abs(j.v) < 4) t = '<kbd>F</kbd> Get off';
     if (this.invite.dataset.t !== t) { this.invite.dataset.t = t; this.invite.innerHTML = t; }

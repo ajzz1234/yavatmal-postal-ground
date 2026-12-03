@@ -118,6 +118,10 @@ function angles(A, temps) {
   } else if (A.mode === 'saut') {
     q.sol = false; q.lean = 0.16; q.bras = [{ p: 0.3, a: 0.6, c: 0.8 }, { p: 0.3, a: 0.6, c: 0.8 }];
     q.jambe = [{ h: 0.75, a: 0.06, g: 1.2 }, { h: 0.2, a: 0.06, g: 0.9 }];
+  } else if (A.mode === 'assis') {
+    q.sol = false; q.assis = true; q.lean = 0.08 + 0.015 * Math.sin(temps * 1.4); q.roll = 0.012 * Math.sin(temps * 0.7);
+    q.jambe = [{ h: 1.42, a: 0.12, g: 1.42 }, { h: 1.42, a: 0.12, g: 1.42 }];
+    q.bras = [{ p: 0.40, a: 0.14, c: 0.92 }, { p: 0.40, a: 0.14, c: 0.92 }];
   }
   return q;
 }
@@ -191,6 +195,10 @@ export function poser(sq, h, A, temps, P) {
   }
   if (q.sol) {      // le pied d'appui touche le sol
     const dy = j(11)[1] - Math.min(pose[11][1], pose[13][1]);
+    for (const p of pose) p[1] += dy;
+  }
+  if (q.assis) {
+    const cy = (pose[0][1] + pose[1][1]) * 0.5, dy = 0.10 * h - cy;
     for (const p of pose) p[1] += dy;
   }
   if (q.chute > 0) {      // il bascule en arrière autour de ses talons, jusqu'à se coucher

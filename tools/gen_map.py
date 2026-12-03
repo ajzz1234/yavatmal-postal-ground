@@ -767,7 +767,7 @@ for q, h, st in ((GROUND_OUT, 1.15, 1), (COLLECTOR, 1.7, 0), (COURT, 1.8, 0), (H
     for mid, (a, b) in gaps(q, 3.0):
         if route_dist(mid, 14) < 10.9 or not road_clear(mid, 0.3):
             continue
-        if any(math.hypot(mid[0] - g[0], mid[1] - g[1]) < 7.0 for g in GATES):
+        if any(math.hypot(mid[0] - g[0], mid[1] - g[1]) < (10.5 if g is LM['gate'] else 7.0) for g in GATES):
             continue
         if q is GROUND_OUT and math.hypot(mid[0] - P(-57, -48)[0], mid[1] - P(-57, -48)[1]) < 9:
             continue      # the open south-west corner, by the tea stall

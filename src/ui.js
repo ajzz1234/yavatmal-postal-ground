@@ -104,7 +104,7 @@ pret(() => {
 
   // ---- la radio : les stations de Yavatmal FM, ou votre musique depuis YouTube (lien de vidéo ou de playlist)
   const snd = window.game.sound, rmenu = $('radiomenu'), rbtn = $('radiobtn'), ytbox = $('ytbox');
-  const STATIONS = ['Yavatmal Nights · Desi Hip-Hop', 'Dhol Tasha · Utsav Drop', 'Maidan Dance · Bollywood Club', 'Bhangra Bounce', 'Lo-fi Chaha · Samata Maidan'];
+  const STATIONS = ['Disco Deewane · Bollywood Pop', 'Maidan Masala · Filmi Dance', 'Shaam-e-Yavatmal · Indi-Pop', 'Dhol Baja · Bhangra Pop', 'Aaj Ki Raat · Club Bollywood'];
   const ICR = ['headphones', 'celebration', 'nightlife', 'music_note', 'coffee'];
   const lire = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const ecrire = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* stockage indisponible */ } };
@@ -138,13 +138,14 @@ pret(() => {
   });
   majCoupe();
   const zone = document.createElement('div');
-  zone.innerHTML = '<div class="h">Your music · YouTube</div><div class="yt"><input type="url" placeholder="Paste a YouTube song or playlist link" aria-label="YouTube link"><button>Play</button></div><div class="note">Plays in a small YouTube player; the built-in radio goes quiet.</div>';
+  zone.innerHTML = '<div class="h">Your music · YouTube</div><div class="yt"><input type="url" placeholder="Paste a YouTube song or playlist link" aria-label="YouTube link"><button>Play</button></div><button class="ytstop" type="button">Stop YouTube music</button><div class="note">Plays in the background with no video popup; the built-in radio goes quiet.</div>';
   rmenu.appendChild(zone);
-  const champ = zone.querySelector('input'), go = zone.querySelector('.yt button');
+  const champ = zone.querySelector('input'), go = zone.querySelector('.yt button'), ytStop = zone.querySelector('.ytstop');
   champ.value = lire('ytl_youtube') || '';
   champ.addEventListener('pointerdown', (e) => e.stopPropagation());
   champ.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') jouerYT(); });
   go.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); jouerYT(); });
+  ytStop.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); arreterYT(); snd.radioJoue && snd.radioJoue(snd.radioI || 0); rmarquer(); });
   function lienYT(u) {
     try {
       const x = new URL(u.trim()), list = x.searchParams.get('list');
@@ -167,13 +168,14 @@ pret(() => {
     f.src = src; f.allow = 'autoplay; encrypted-media'; f.title = 'Your music'; f.referrerPolicy = 'strict-origin-when-cross-origin';
     ytbox.appendChild(f); ytbox.classList.add('on');
     yt = true; coupe = false; ecrire('ytl_musique', 'on'); majCoupe(); snd.radioOn = false;
+    ytStop.classList.add('on');
     rItems.forEach(b => b.classList.remove('sel'));
-    rfermer(); bulle('smart_display', 'Playing your music');
+    rfermer(); bulle('smart_display', 'Playing YouTube in background');
   }
   function arreterYT() {
     if (!yt) return;
     ytbox.querySelector('iframe')?.remove(); ytbox.classList.remove('on');
-    yt = false; snd.radioOn = !coupe;
+    yt = false; ytStop.classList.remove('on'); snd.radioOn = !coupe;
   }
   ytbox.querySelector('.barre button').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); arreterYT(); snd.radioJoue && snd.radioJoue(snd.radioI || 0); });
   const rmarquer = () => rItems.forEach((b, i) => b.classList.toggle('sel', !yt && !coupe && i === snd.radioI));
@@ -223,7 +225,7 @@ pret(() => {
       if (cle === hint.dataset.mode) return;
       hint.dataset.mode = cle;
       const R = !actif ? [['←→', 'steer'], ['↑', 'drive'], ['Space', 'brake'], ['G', 'walk'], ['B', 'RX100'], ['V', 'camera'], ['T', 'weather'], ['C', 'crash mode']]
-        : mode === 'pied' ? [['WASD', 'walk'], ['Shift', 'run'], ['Space', 'jump'], ['J / click', 'punch'], ['K', 'kick'], ['F', 'ride or drive'], ['drag', 'look'], ['G', 'back to the road']]
+        : mode === 'pied' ? [['WASD', 'walk'], ['Shift', 'run'], ['Space', 'jump'], ['J / click', 'punch / bat'], ['K', 'kick'], ['C', 'sit'], ['F', 'ride or grab'], ['drag', 'look'], ['G', 'road']]
           : mode === 'heli' ? [['W S', 'forward / back'], ['A D', 'turn'], ['Space', 'up'], ['Shift', 'down'], ['J / hold click', 'machine gun'], ['K / right click', 'rocket'], ['drag', 'aim'], ['F', 'jump out']]
             : [['W', 'throttle'], ['S', 'brake / back'], ['A D', 'steer'], ['F', 'get off'], ['drag', 'look'], ['G', 'back to the road']];
       hint.innerHTML = R.map(([k, t]) => `<span class="k"><kbd>${k}</kbd>${t}</span>`).join('');
