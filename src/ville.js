@@ -1087,7 +1087,7 @@ function buildMaidan(B, rnd) {
   const L = MAP.lm, W = (e, n) => [-e, n];        // east, north (metres from the middle of the ground)
   // the entrance on the north side: integrated directly into the compound wall line with stepped wing walls joining the perimeter piers
   {
-    const F = B.frame(L.gate[0], L.gate[1], L.gate[2]);
+    const F = B.frame(-17.5, 66.15, Math.atan2(-1.7, 15));
     for (const s of [-1, 1]) { F.box(s * 4.1, 0, 0, 0.62, 4.9, 0.62, lin('#c9b28c')); F.box(s * 4.1, 4.9, 0, 0.80, 0.18, 0.80, TERRA); F.ball(s * 4.1, 5.35, 0, 0.24, 0.3, 0.24, WHITE, M.lamp, 8, 5); }
     F.box(0, 3.85, 0, 8.8, 0.95, 0.42, lin('#b4552f'), M.plain, { bottom: true });
     F.sign(0, 3.9, 0.23, 4.6, 0.86, 'maidan'); F.sign(0, 3.9, -0.23, 4.6, 0.86, 'maidan', true);
