@@ -211,6 +211,16 @@ export class Gunship {
       if (c.passant) ajoute({ k: 'passant', cle: c.passant, c, x: c.x, z: c.z, y: 0, ray: 0.6, h: 1.8 });
       else ajoute({ k: 'pnj', cle: c, n: c, x: c.x, z: c.z, y: c.y || 0, ray: 0.6, h: 1.8 });
     }
+    if (r.forces) {
+      if (r.forces.heli && !r.forces.heli.departing) {
+        const eh = r.forces.heli;
+        ajoute({ k: 'eheli', cle: eh, h: eh, x: eh.x, z: eh.z, y: eh.y - 1.5, ray: 3.6, h: 3.4 });
+      }
+      if (r.forces.tank && r.mode !== 'tank') {
+        const tk = r.forces.tank;
+        ajoute({ k: 'tank', cle: tk, tk, x: tk.x, z: tk.z, y: tk.hy || 0, ray: 3.1, h: 2.3 });
+      }
+    }
     for (const c of w.traffic) {
       if (Math.abs(c.s - r.sCourant) > 270) continue;
       w.road.at(c.s, a);
@@ -305,6 +315,8 @@ export class Gunship {
     const vs = (d[0] * Math.sin(q.th) + d[2] * Math.cos(q.th)), vd = (d[0] * Math.cos(q.th) - d[2] * Math.sin(q.th)), nh = Math.hypot(d[0], d[2]) || 1;
     if (!e) { this.mobilier(P, s, q.d, vs, vd); return; }
     if (e.k === 'pnj') r.blesser(e.n, 16 + Math.random() * 6, d[0] / nh, d[2] / nh, 0.22);
+    else if (e.k === 'eheli' && r.forces) r.forces._damageHeli(18, r);
+    else if (e.k === 'tank' && r.forces) r.forces._damageTank(18, r);
     else if (e.k === 'passant') {
       const v = 6;
       if (r.world.projeter(e.c.passant.k, vs / nh * v, vd / nh * v, 3.2)) { r.crime(0.4); r.gagner(50); r.fx('cri', { gain: 0.5, rate: 0.95 + Math.random() * 0.2 }); }

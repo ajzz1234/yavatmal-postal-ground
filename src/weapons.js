@@ -392,10 +392,27 @@ export class Weapons {
     }
     if (this.fireCool > 0) return true;
     const j = roam.j, air = j.y > (roam.sup || 0) + 0.08;
-    // Aim horizontally/3D along camera look yaw & slight pitch when shooting
-    const aimYaw = roam.cam.libre > 0.05 ? roam.cam.yaw : j.th;
-    const cp = Math.cos(clamp(roam.cam.pitch - 0.12, -0.35, 0.45));
-    const dx = Math.sin(aimYaw) * cp, dy = clamp(-roam.cam.pitch + 0.08, -0.35, 0.35), dz = Math.cos(aimYaw) * cp;
+    // Aim horizontally/3D along camera look yaw & pitch, with smart vertical lock onto 5-star Chopper or Tank
+    let aimYaw = roam.cam.libre > 0.05 ? roam.cam.yaw : j.th;
+    const cp0 = Math.cos(clamp(roam.cam.pitch - 0.12, -0.78, 0.45));
+    let dx = Math.sin(aimYaw) * cp0, dy = clamp(-roam.cam.pitch + 0.08, -0.35, 0.82), dz = Math.cos(aimYaw) * cp0;
+    if ((this.active === 'gun' || this.active === 'rpg') && roam.forces) {
+      const candidates = [];
+      if (roam.forces.heli && !roam.forces.heli.departing) candidates.push({ x: roam.forces.heli.x, y: roam.forces.heli.y - 0.4, z: roam.forces.heli.z });
+      if (roam.forces.tank && roam.mode !== 'tank') candidates.push({ x: roam.forces.tank.x, y: (roam.forces.tank.hy || 0) + 1.1, z: roam.forces.tank.z });
+      let bestAng = 0.52;
+      for (const tg of candidates) {
+        const tx = tg.x - j.x, tz = tg.z - j.z, hd = Math.hypot(tx, tz);
+        if (hd < 2 || hd > 95) continue;
+        const aDiff = Math.abs(ecartAngle(Math.atan2(tx, tz) - aimYaw));
+        if (aDiff < bestAng) {
+          bestAng = aDiff;
+          const ty = tg.y - (j.y + 1.45);
+          dx = tx; dy = ty; dz = tz;
+          aimYaw = Math.atan2(tx, tz);
+        }
+      }
+    }
     const dl = Math.hypot(dx, dy, dz) || 1;
     const vx = dx / dl, vy = dy / dl, vz = dz / dl;
 
@@ -456,10 +473,11 @@ export class Weapons {
     }
     const ents = roam.gun.entites();
     for (const e of ents) {
-      const toX = e.x - ox, toZ = e.z - oz, proj = toX * dx + toZ * dz;
+      const toX = e.x - ox, toY = (e.y + e.h * 0.5) - oy, toZ = e.z - oz;
+      const proj = toX * dx + toY * dy + toZ * dz;
       if (proj < 1 || proj > bestT) continue;
       const px = ox + dx * proj, py = oy + dy * proj, pz = oz + dz * proj;
-      if (Math.hypot(px - e.x, pz - e.z) <= e.ray + 0.35 && py >= e.y - 0.2 && py <= e.y + e.h + 0.4) {
+      if (Math.hypot(px - e.x, pz - e.z) <= e.ray + 0.45 && py >= e.y - 0.3 && py <= e.y + e.h + 0.5) {
         bestT = proj; hitEnt = e;
       }
     }
@@ -471,20 +489,10 @@ export class Weapons {
       cr.etinc(hx, hy, hz, -dx * 5 + (Math.random() - 0.5) * 4, 2 + Math.random() * 3, -dz * 5 + (Math.random() - 0.5) * 4, 1);
     }
     roam.crime(0.18);
-    if (roam.forces && roam.forces.heli && !roam.forces.heli.departing) {
-      const h = roam.forces.heli, fh = Math.hypot(h.x - ox, h.z - oz);
-      if (fh < 95) {
-        const t = ((h.x - ox) * dx + (h.y - oy) * dy + (h.z - oz) * dz);
-        if (t > 2 && t < bestT) {
-          const px = ox + dx * t, py = oy + dy * t, pz = oz + dz * t;
-          if (Math.hypot(px - h.x, pz - h.z) < 4.5 && Math.abs(py - h.y) < 3.2) {
-            roam.forces._damageHeli(48, roam);
-          }
-        }
-      }
-    }
     if (hitEnt) {
       if (hitEnt.k === 'pnj') roam.blesser(hitEnt.n, 42, dx, dz, 0.5);
+      else if (hitEnt.k === 'eheli' && roam.forces) roam.forces._damageHeli(48, roam);
+      else if (hitEnt.k === 'tank' && roam.forces) roam.forces._damageTank(28, roam);
       else if (hitEnt.k === 'passant') {
         const q = roam.gun.proche(hx, hz, roam.indice);
         const vs = dx * Math.sin(q.th) + dz * Math.cos(q.th), vd = dx * Math.cos(q.th) - dz * Math.sin(q.th);
@@ -591,7 +599,7 @@ export class Weapons {
       if (!boom && ents) for (const en of ents) if (Math.hypot(q.x - en.x, q.z - en.z) < en.ray + 0.85 && q.y > en.y - 0.4 && q.y < en.y + en.h + 0.8) { boom = true; break; }
       if (boom) {
         this.rockets.splice(i, 1);
-        roam.gun.blast(q.x, q.y, q.z, 11.5, 1.4, true);
+        roam.gun.blast(q.x, q.y, q.z, 12.5, 1.45, true);
       }
     }
     // Kamehameha state machine

@@ -1408,7 +1408,7 @@ window.game.acteurs = acteurs;
     });
   }
 
-  const CACHE_NAME = 'yavatmal-local-v7';
+  const CACHE_NAME = 'yavatmal-local-v8';
   const CORE_FILES = [
     './', './index.html', './manifest.webmanifest',
     './src/acteurs.js', './src/ajzz.js', './src/audio.js', './src/boutiques.js', './src/carmesh.js',

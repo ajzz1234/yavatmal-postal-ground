@@ -229,11 +229,11 @@ export class Forces {
   }
 
   _spawnHeli(roam) {
-    const j = roam.j, a = Math.random() * 6.2832;
+    const j = roam.j, a = roam.cam ? roam.cam.yaw + (Math.random() - 0.5) * 0.8 : Math.random() * 6.2832;
     this.heli = {
-      x: j.x + Math.sin(a) * 68,
-      y: Math.max(36, (j.y || 0) + 38),
-      z: j.z + Math.cos(a) * 68,
+      x: j.x + Math.sin(a) * 32,
+      y: Math.max(17, (j.y || 0) + 17),
+      z: j.z + Math.cos(a) * 32,
       th: a + Math.PI,
       ang: a,
       rot: 0,
@@ -241,9 +241,9 @@ export class Forces {
       tang: 0.14,
       roul: 0,
       tube: 0,
-      pv: 160,
+      pv: 140,
       burst: 0,
-      cool: 1.5,
+      cool: 1.0,
       shootT: 0,
       departing: false,
     };
@@ -262,41 +262,43 @@ export class Forces {
       return;
     }
 
-    // Orbit player aggressively & track target
-    h.ang += dt * 0.42;
-    const rad = 36 + 8 * Math.sin(h.ang * 1.7);
+    // Orbit in clear visible low-altitude air combat range (15..20m up, 22..30m out)
+    h.ang += dt * 0.48;
+    const rad = 24 + 5 * Math.sin(h.ang * 1.5);
     const tx = j.x + Math.sin(h.ang) * rad, tz = j.z + Math.cos(h.ang) * rad;
-    const ty = Math.max((j.y || 0) + 30, roam.obst.haut(tx, tz, 2.5, 180) + 22);
+    const groundBelow = roam.obst.haut(tx, tz, 2.5, 180);
+    const ty = clamp(Math.max((j.y || 0) + 14.5, groundBelow + 8.5), 14, 34);
     const dx = tx - h.x, dy = ty - h.y, dz = tz - h.z;
-    h.x += dx * (1 - Math.exp(-dt * 1.5));
-    h.y += dy * (1 - Math.exp(-dt * 1.4));
-    h.z += dz * (1 - Math.exp(-dt * 1.5));
+    h.x += dx * (1 - Math.exp(-dt * 1.9));
+    h.y += dy * (1 - Math.exp(-dt * 1.8));
+    h.z += dz * (1 - Math.exp(-dt * 1.9));
     const vx = j.x - h.x, vz = j.z - h.z, horiz = Math.hypot(vx, vz) || 1;
-    h.th = vers(h.th, Math.atan2(vx, vz), 1 - Math.exp(-dt * 4.5));
-    h.tang = clamp((horiz - 26) * 0.008, -0.1, 0.24);
+    h.th = vers(h.th, Math.atan2(vx, vz), 1 - Math.exp(-dt * 5.0));
+    h.tang = clamp((horiz - 18) * 0.01, -0.08, 0.22);
     h.roul = 0.16;
 
-    // Periodic minigun burst toward hero
+    // Periodic minigun burst toward hero with bright visible aerial tracers
     h.cool -= dt;
-    if (h.cool <= 0 && horiz < 85 && !roam.horsJeu() && !roam.message) {
-      h.burst = 6;
-      h.cool = 2.4 + Math.random() * 1.1;
+    if (h.cool <= 0 && horiz < 80 && !roam.horsJeu() && !roam.message) {
+      h.burst = 7;
+      h.cool = 2.0 + Math.random() * 0.9;
       h.shootT = 0;
     }
     if (h.burst > 0) {
       h.shootT -= dt;
       if (h.shootT <= 0) {
-        h.shootT = 0.11;
+        h.shootT = 0.10;
         h.burst--;
         h.tube += 0.9;
         const spread = (roam.mode === 'tank' ? 1.0 : 1.75);
         const ax = j.x + (Math.random() - 0.5) * spread * 2;
         const ay = (j.y || 0) + 0.9 + (Math.random() - 0.5) * 1.1;
         const az = j.z + (Math.random() - 0.5) * spread * 2;
-        const mx = h.x + Math.sin(h.th) * 2.1, my = h.y - 0.9, mz = h.z + Math.cos(h.th) * 2.1;
-        this.tracers.push({ x0: mx, y0: my, z0: mz, x1: ax, y1: ay, z1: az, t: 0, dur: 0.14, col: [1.0, 0.72, 0.18], w: 0.045 });
+        const mx = h.x + Math.sin(h.th) * 2.1, my = h.y - 0.85, mz = h.z + Math.cos(h.th) * 2.1;
+        this.tracers.push({ x0: mx, y0: my, z0: mz, x1: ax, y1: ay, z1: az, t: 0, dur: 0.22, col: [1.0, 0.55, 0.12], w: 0.085 });
         if (roam.crash) {
           roam.crash.gNow = ay;
+          roam.crash.etinc(mx, my, mz, (ax - mx) * 0.4, -2, (az - mz) * 0.4, 1);
           roam.crash.etinc(ax, ay + 0.08, az, (Math.random() - 0.5) * 4, 2.5, (Math.random() - 0.5) * 4, 1);
         }
         if (Math.hypot(ax - j.x, az - j.z) < (roam.mode === 'tank' ? 1.8 : 1.05)) {
@@ -320,7 +322,7 @@ export class Forces {
       if (q.choc) continue;
       const th = Math.atan2(j.x - x, j.z - z);
       this.tank = {
-        x, z, th, turretYaw: th, v: 0, hy: 0, hvy: 0, hp: 500,
+        x, z, th, turretYaw: th, v: 0, hy: 0, hvy: 0, hp: 220,
         hasDriver: true, stolen: false, fireCd: 2.2, mgCd: 0, smokeT: 0, aiT: 0,
       };
       return;
@@ -364,6 +366,7 @@ export class Forces {
       roam.dire(['Indian Army Battle Tank ready! Click / J se Cannon chalao!']);
     }
     tk.stolen = true;
+    tk.hp = Math.max(tk.hp, 500);
     tk.v = 0;
     roam.mode = 'tank';
     roam.cam.yaw = tk.th;
@@ -468,15 +471,23 @@ export class Forces {
   hitExplosive(x, y, z, rad, dmg, roam) {
     if (this.heli && !this.heli.departing) {
       const d = Math.hypot(this.heli.x - x, this.heli.y - y, this.heli.z - z);
-      if (d < rad + 5.5) this._damageHeli(dmg * (1 - d / (rad + 7)), roam);
+      if (d < rad + 6.5) this._damageHeli(dmg * (1 - d / (rad + 8.5)), roam);
     }
     if (this.tank && roam.mode !== 'tank') {
       const d = Math.hypot(this.tank.x - x, 1.2 - y, this.tank.z - z);
-      if (d < rad + 3.5) {
-        this.tank.hp -= dmg * 1.4;
-        if (this.tank.hp <= 0) this._destroyTank(roam);
-      }
+      if (d < rad + 4.0) this._damageTank(dmg * 1.45 * (1 - d / (rad + 6.0)), roam);
     }
+  }
+
+  _damageTank(dmg, roam) {
+    const tk = this.tank;
+    if (!tk || roam.mode === 'tank') return;
+    tk.hp -= dmg;
+    if (roam.crash) {
+      roam.crash.gNow = tk.hy || 0;
+      roam.crash.etinc(tk.x, (tk.hy || 0) + 1.2, tk.z, (Math.random() - 0.5) * 9, 4, (Math.random() - 0.5) * 9, 2);
+    }
+    if (tk.hp <= 0) this._destroyTank(roam);
   }
 
   _damageHeli(dmg, roam) {
@@ -665,9 +676,20 @@ export class Forces {
       if (tk.hasDriver) this._drawSolid(this.meshes.driver, this.m, setCommon);
     }
 
-    if (this.shells.length || this.tracers.length) {
+    if (this.shells.length || this.tracers.length || this.heli) {
       gl.disable(gl.CULL_FACE);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false);
+      // Flashing red/blue police strobe beacon under the 5-star attack chopper so it is unmistakable in the sky!
+      if (this.heli && !this.heli.departing) {
+        const h = this.heli, red = Math.floor(performance.now() / 160) % 2 === 0;
+        const bc = red ? [1.0, 0.16, 0.14] : [0.16, 0.52, 1.0];
+        matSRT(h.x - ox, h.y - 1.15, h.z - oz, 0, 0, 0.52, 0.52, 0.52, this.m);
+        this._drawGlow(this.meshes.sphere, this.m, bc, 0.92, setCommon);
+        if (h.burst > 0) {
+          matSRT(h.x + Math.sin(h.th) * 2.2 - ox, h.y - 0.85, h.z + Math.cos(h.th) * 2.2 - oz, 0, 0, 0.45, 0.45, 0.45, this.m);
+          this._drawGlow(this.meshes.sphere, this.m, [1.0, 0.72, 0.2], 0.95, setCommon);
+        }
+      }
       for (const q of this.shells) {
         matSRT(q.x - ox, q.y, q.z - oz, 0, 0, 0.34, 0.34, 0.34, this.m);
         this._drawGlow(this.meshes.sphere, this.m, q.enemy ? [1.0, 0.28, 0.1] : [1.0, 0.78, 0.25], 0.95, setCommon);

@@ -1,5 +1,5 @@
 // Yavatmal — Offline-First Persistent Local Device Service Worker
-const CACHE = 'yavatmal-local-v7';
+const CACHE = 'yavatmal-local-v8';
 
 const APP_SHELL = [
   './',
