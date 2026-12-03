@@ -1,0 +1,11 @@
+{
+  "name": "Yavatmal · Postal Ground",
+  "short_name": "Yavatmal 3D",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#17120b",
+  "theme_color": "#17120b",
+  "description": "Open-world Yavatmal Samata Maidan driving, free roam, sports & powers game cached locally on device."
+}

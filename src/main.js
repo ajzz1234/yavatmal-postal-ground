@@ -1375,24 +1375,91 @@ window.game.acteurs = acteurs;
     });
   }
 
-  async function warmCacheInBackground() {
+  const CACHE_NAME = 'yavatmal-local-v2';
+  const CORE_FILES = [
+    './', './index.html', './manifest.webmanifest',
+    './src/acteurs.js', './src/ajzz.js', './src/audio.js', './src/boutiques.js', './src/carmesh.js',
+    './src/carte.js', './src/casse.js', './src/crash.js', './src/crash_cam.js', './src/crash_phys.js',
+    './src/glx.js', './src/gunship.js', './src/habits.js', './src/helico.js', './src/main.js',
+    './src/mapdata.js', './src/meshes.js', './src/mocap_data.js', './src/motosfixes.js', './src/oeuf.js',
+    './src/persos_gen.js', './src/pietons3d.js', './src/raga.js', './src/roam.js', './src/rx100.js',
+    './src/score.js', './src/sfx.js', './src/sh_car.js', './src/sh_carmesh.js', './src/sh_casse.js',
+    './src/sh_common.js', './src/sh_fx.js', './src/sh_objects.js', './src/sh_post.js', './src/sh_ville.js',
+    './src/sh_world.js', './src/sports.js', './src/tenues.js', './src/ui.js', './src/ville.js',
+    './src/weapons.js', './src/world.js',
+  ];
+
+  async function ensureLocalAssets(prog) {
+    let persisted = false;
+    if (navigator.storage && navigator.storage.persist) {
+      try { persisted = await navigator.storage.persist(); } catch (_) {}
+    }
     if (!('caches' in window)) return;
     try {
-      const cache = await caches.open('yavatmal-assets-v1');
-      const urls = [];
-      for (const n of NOMS) urls.push(`persos/${n}.bin`, `persos/${n}.jpg`);
-      for (const d of ['fx', 'moto']) {
-        const list = await fetch(`sons/${d}/liste.json`).then(r => r.ok ? r.json() : []).catch(() => []);
-        for (const f of list) urls.push(`sons/${d}/${f}.mp3`);
+      const cache = await caches.open(CACHE_NAME);
+      const urls = [...CORE_FILES];
+      for (const n of NOMS) urls.push(`./persos/${n}.bin`, `./persos/${n}.jpg`);
+      for (const d of ['fx', 'moto', 'ajzz']) {
+        const listUrl = `./sons/${d}/liste.json`;
+        urls.push(listUrl);
+        let list = await cache.match(listUrl, { ignoreSearch: true }).then(r => r ? r.json() : null).catch(() => null);
+        if (!list) list = await fetch(listUrl).then(r => { if (r && r.ok) { cache.put(listUrl, r.clone()).catch(() => {}); return r.json(); } return []; }).catch(() => []);
+        if (Array.isArray(list)) for (const f of list) urls.push(f.endsWith('.mp3') ? `./sons/${d}/${f}` : `./sons/${d}/${f}.mp3`);
       }
-      const sJson = await fetch('sons/sons.json').then(r => r.ok ? r.json() : null).catch(() => null);
-      if (sJson) for (const n of [...(sJson.boucles || []), ...(sJson.coups || [])]) urls.push(`sons/${n}.mp3`);
-      const next = (idx) => {
-        if (idx >= urls.length) return;
-        const u = urls[idx];
-        cache.match(u, { ignoreSearch: true }).then((hit) => hit ? null : fetch(u).then((res) => { if (res && res.ok) return cache.put(u, res); }).catch(() => {})).finally(() => setTimeout(() => next(idx + 1), lowPerf || lowGpu ? 260 : 180));
+      const sJsonUrl = './sons/sons.json';
+      urls.push(sJsonUrl);
+      let sJson = await cache.match(sJsonUrl, { ignoreSearch: true }).then(r => r ? r.json() : null).catch(() => null);
+      if (!sJson) sJson = await fetch(sJsonUrl).then(r => { if (r && r.ok) { cache.put(sJsonUrl, r.clone()).catch(() => {}); return r.json(); } return null; }).catch(() => null);
+      if (sJson) for (const n of [...(sJson.boucles || []), ...(sJson.coups || [])]) urls.push(`./sons/${n}.mp3`);
+
+      const missing = [];
+      await Promise.all(urls.map(async (u) => {
+        const hit = await cache.match(u, { ignoreSearch: true });
+        if (!hit) missing.push(u);
+      }));
+
+      const total = urls.length;
+      let done = total - missing.length;
+      window.__localCache = { total, cached: done, persisted };
+      dispatchEvent(new CustomEvent('localcache', { detail: window.__localCache }));
+
+      if (missing.length === 0) {
+        prog(88, 'Loaded from local device storage ⚡');
+        return;
+      }
+
+      prog(25, `Downloading game data to device (${done}/${total})…`);
+      let ptr = 0;
+      const tStart = performance.now();
+      const worker = async () => {
+        while (ptr < missing.length) {
+          if (performance.now() - tStart > 14000) break;      // start playing after 14s, rest continues quietly in background
+          const u = missing[ptr++];
+          try {
+            const res = await fetch(u);
+            if (res && res.ok) await cache.put(u, res);
+          } catch (_) {}
+          done++;
+          prog(25 + (done / total) * 63, `Saving game on device (${done}/${total})…`);
+        }
       };
-      setTimeout(() => next(0), 6000);
+      await Promise.all(Array.from({ length: 6 }, worker));
+      window.__localCache = { total, cached: done, persisted };
+      dispatchEvent(new CustomEvent('localcache', { detail: window.__localCache }));
+
+      // Finish any remaining audio files quietly in the background if timed out on slow connection
+      if (ptr < missing.length) {
+        const finishBg = async () => {
+          while (ptr < missing.length) {
+            const u = missing[ptr++];
+            try { const res = await fetch(u); if (res && res.ok) await cache.put(u, res); } catch (_) {}
+            done++;
+            window.__localCache = { total, cached: done, persisted };
+            dispatchEvent(new CustomEvent('localcache', { detail: window.__localCache }));
+          }
+        };
+        setTimeout(finishBg, 500);
+      }
     } catch (_) {}
   }
 
@@ -1415,17 +1482,13 @@ window.game.acteurs = acteurs;
         if (pctEl) pctEl.textContent = `${Math.min(100, Math.round(pct))}%`;
         if (msg && msgEl) msgEl.textContent = msg;
       };
-      prog(18, 'Building Samata Maidan…');
-      let step = 22;
-      const tickProg = setInterval(() => { step = Math.min(82, step + 6); prog(step, 'Downloading 3D players & city assets…'); }, 140);
-      await loadPromise;
-      clearInterval(tickProg);
-      prog(90, 'Warming up graphics shaders…');
+      prog(14, 'Checking local device game cache…');
+      await Promise.all([loadPromise, ensureLocalAssets(prog)]);
+      prog(92, 'Warming up graphics shaders…');
       await new Promise((r) => requestAnimationFrame(r));
       try { tick(0.016); } catch (_) {}
-      prog(100, 'Ready!');
-      if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 400); }
-      warmCacheInBackground();
+      prog(100, 'Ready · Running from device!');
+      if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 350); }
       requestAnimationFrame(loop);
     })();
   }

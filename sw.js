@@ -1,8 +1,66 @@
-// Yavatmal — Service Worker for local offline/smooth asset caching on mobile & desktop browsers.
-const CACHE = 'yavatmal-assets-v1';
+// Yavatmal — Offline-First Persistent Local Device Service Worker
+const CACHE = 'yavatmal-local-v2';
+
+const APP_SHELL = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './src/acteurs.js',
+  './src/ajzz.js',
+  './src/audio.js',
+  './src/boutiques.js',
+  './src/carmesh.js',
+  './src/carte.js',
+  './src/casse.js',
+  './src/crash.js',
+  './src/crash_cam.js',
+  './src/crash_phys.js',
+  './src/glx.js',
+  './src/gunship.js',
+  './src/habits.js',
+  './src/helico.js',
+  './src/main.js',
+  './src/mapdata.js',
+  './src/meshes.js',
+  './src/mocap_data.js',
+  './src/motosfixes.js',
+  './src/oeuf.js',
+  './src/persos_gen.js',
+  './src/pietons3d.js',
+  './src/raga.js',
+  './src/roam.js',
+  './src/rx100.js',
+  './src/score.js',
+  './src/sfx.js',
+  './src/sh_car.js',
+  './src/sh_carmesh.js',
+  './src/sh_casse.js',
+  './src/sh_common.js',
+  './src/sh_fx.js',
+  './src/sh_objects.js',
+  './src/sh_post.js',
+  './src/sh_ville.js',
+  './src/sh_world.js',
+  './src/sports.js',
+  './src/tenues.js',
+  './src/ui.js',
+  './src/ville.js',
+  './src/weapons.js',
+  './src/world.js',
+];
 
 self.addEventListener('install', (e) => {
-  self.skipWaiting();
+  e.waitUntil(
+    caches.open(CACHE).then(async (cache) => {
+      await Promise.all(
+        APP_SHELL.map((u) =>
+          cache.match(u, { ignoreSearch: true }).then((hit) =>
+            hit ? null : fetch(u).then((res) => (res && res.ok ? cache.put(u, res) : null)).catch(() => {})
+          )
+        )
+      );
+    }).then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -19,9 +77,10 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  const isHeavyAsset = /\.(bin|jpg|png|mp3|json|glb)$/i.test(url.pathname);
-  if (isHeavyAsset) {
-    // Cache-first for heavy models, textures, and audio so gameplay reads locally without network stalls
+  const isBinaryAsset = /\.(bin|jpg|png|mp3|json|glb)$/i.test(url.pathname) || /mapdata\.js$/i.test(url.pathname);
+
+  if (isBinaryAsset) {
+    // Pure local Cache-First: zero network traffic once stored on device
     e.respondWith(
       caches.open(CACHE).then(async (cache) => {
         const hit = await cache.match(req, { ignoreSearch: true });
@@ -34,18 +93,23 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Network-first with cache fallback for HTML & JS so latest game pushes apply right away
+  // Instant Local Load (Stale-While-Revalidate): serves immediately from local device drive on every click,
+  // and silently refreshes updates in the background when online.
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
-      try {
-        const res = await fetch(req);
+      const hit = await cache.match(req, { ignoreSearch: true });
+      const bgUpdate = fetch(req).then((res) => {
         if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
         return res;
-      } catch (_) {
-        const hit = await cache.match(req, { ignoreSearch: true });
-        if (hit) return hit;
-        throw _;
+      }).catch(() => null);
+
+      if (hit) {
+        e.waitUntil(bgUpdate);
+        return hit;
       }
+      const res = await bgUpdate;
+      if (res) return res;
+      throw new Error('Offline & uncached: ' + url.pathname);
     })
   );
 });

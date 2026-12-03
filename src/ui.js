@@ -231,6 +231,16 @@ pret(() => {
     });
     addEventListener('pointerdown', (e) => { if (!e.target.closest('#gfxmenu, #gfxbtn')) gfermer(); });
     addEventListener('keydown', (e) => { if (e.key === 'Escape') gfermer(); });
+    const gstat = document.createElement('div');
+    gstat.id = 'gfxstatus';
+    gstat.style.cssText = 'padding:8px 14px 4px;font:600 11px/1.3 var(--font);color:#9ef09e;opacity:.9;';
+    const majCache = () => {
+      const c = window.__localCache;
+      gstat.textContent = c ? `Saved on device: ${c.cached}/${c.total} files` : 'Caching game assets locally…';
+    };
+    majCache();
+    addEventListener('localcache', majCache);
+    gmenu.appendChild(gstat);
     addEventListener('gfxchange', (e) => { gmarquer(); bulle(gfx.modes[e.detail.i].icone, `${e.detail.nom} graphics`); });
   }
 
