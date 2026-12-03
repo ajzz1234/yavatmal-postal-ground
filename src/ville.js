@@ -320,6 +320,15 @@ function buildGround(B) {
     const y = t === 1 ? -0.055 : t === 8 ? -0.045 : -0.12 + (i % 40) * 0.0011;
     B.poly(pairs(f), y, col, mat, (i * 0.137) % 1);
   });
+  // full driving-loop asphalt base under the dynamic road ribbon so the road stays visible everywhere around town (including Tiranga Chowk / Khau Galli)
+  {
+    const R = MAP.route, loopPts = [];
+    for (let i = 0; i < MAP.n; i++) loopPts.push([R[i * 3], R[i * 3 + 1]]);
+    loopPts.push([R[0], R[1]]);
+    B.sansDalle = true;
+    B.ribbon(loopPts, 7.6, -0.025, 0);
+    B.sansDalle = false;
+  }
   MAP.roads.forEach(([half, kind, f], i) => B.ribbon(pairs(f), half, -0.012 - kind * 0.006 - (i % 5) * 0.0006, kind));
 }
 
@@ -667,20 +676,67 @@ function camion(B, x, z, a) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// KHAU GALLI: the food lane behind the steps at the south end of the Postal Ground. Two rows of small tin-roofed eateries (thirteen a side,
-// shoulder to shoulder, each with its own board, counter and queue of customers) face an aisle crowded with strollers and full
-// of plastic tables and chairs under strings of bulbs (Street View, Feb 2023: Wah Momos' yellow board, the fruit carts, the blue
-// stools, the tree over the shed; Google Maps names: Wah Momos, Rolls Nation, Rio Foods, Momo G, Chaat Khazana, MH29 Chaha, Premacha
-// Chaha, Pizza Puzzle). Row A (north) faces south, row B (south) faces north; x runs west, z north.
-export const GALLI = { x: -12, z: -89.5 };
+// KHAU GALLI: the food street behind the stepped gallery at the south end of the Postal Ground (marked खाऊ गल्ली on the minimap).
+// Twenty-six small tin-roofed eateries stand shoulder-to-shoulder in a curved series with their backs against the Postal Ground wall
+// and their counters, canopies and signboards facing outwards towards the curved road. A beige-tiled forecourt, plastic tables with
+// diners, fruit/snack carts, string lights, an entrance banner and parked scooters sit on the road side in front of them.
+const GALLI_CTRL = [[53, -60], [46, -69.5], [32, -79.5], [16, -86.8], [0, -90.7], [-15, -88.8]];
+const GALLI_ARC = (() => {
+  const curve = [];
+  for (let i = 0; i < GALLI_CTRL.length - 1; i++) {
+    const p0 = GALLI_CTRL[Math.max(0, i - 1)], p1 = GALLI_CTRL[i], p2 = GALLI_CTRL[i + 1], p3 = GALLI_CTRL[Math.min(GALLI_CTRL.length - 1, i + 2)];
+    for (let k = (i === 0 ? 0 : 1); k <= 24; k++) {
+      const t = k / 24, t2 = t * t, t3 = t2 * t;
+      curve.push([
+        0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+        0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
+      ]);
+    }
+  }
+  const s = [0];
+  for (let i = 1; i < curve.length; i++) s.push(s[i - 1] + Math.hypot(curve[i][0] - curve[i - 1][0], curve[i][1] - curve[i - 1][1]));
+  return { curve, s, total: s[s.length - 1] };
+})();
+export function galliAt(s, off = 0) {
+  const { curve, s: arc, total } = GALLI_ARC, sc = Math.max(0, Math.min(total, s));
+  let i = 1; while (i < arc.length - 1 && arc[i] < sc) i++;
+  const t = (sc - arc[i - 1]) / (arc[i] - arc[i - 1] || 1);
+  const bx = curve[i - 1][0] + (curve[i][0] - curve[i - 1][0]) * t, bz = curve[i - 1][1] + (curve[i][1] - curve[i - 1][1]) * t;
+  const dx = curve[i][0] - curve[i - 1][0], dz = curve[i][1] - curve[i - 1][1], l = Math.hypot(dx, dz) || 1;
+  let nx = dz / l, nz = -dx / l;
+  if (nx * bx + nz * bz < 0) { nx = -nx; nz = -nz; }
+  return { x: bx + nx * off, z: bz + nz * off, nx, nz, tx: dx / l, tz: dz / l, a: Math.atan2(nx, nz), total };
+}
+const _galliMid = galliAt(GALLI_ARC.total * 0.5, 6.2);
+export const GALLI = { x: _galliMid.x, z: _galliMid.z };
 function buildKhauGalli(B) {
-  const rnd = rng32(7711), CX = GALLI.x, ZA = -84, ZB = -98, ZC = (ZA + ZB) / 2;      // the two rows of stalls and the middle of the aisle between them
+  const rnd = rng32(7711), total = GALLI_ARC.total;
   const TIN2 = lin('#9aa0a4'), STEEL = lin('#c9ccd0'), PLAST = [lin('#e6b422'), lin('#2f5fa0'), lin('#c4161c'), lin('#2e8b57'), lin('#e9e5dc')];
   const TOITS = [TIN2, lin('#b9402a'), TIN2, lin('#2f5fa0'), lin('#8d9196'), lin('#d9a21c')];
   const peau = [lin('#8a5a3c'), lin('#a06a48'), lin('#7a4a30'), lin('#946040')], pantalons = [lin('#2a3a5a'), lin('#2a2a30'), lin('#4a4034'), lin('#1f2f4a')];
   const chemises = ['#c4161c', '#2f5fa0', '#e6e0d0', '#2a2a30', '#6a3a6a', '#e8a31c', '#2e8b57', '#8c5a30', '#d96a1c', '#4a8fb8'].map(lin);
-  // the paved forecourt: warm beige tiles under the sheds (Street View 360, Aug 2022)
-  B.frame(CX, GALLI.z, 0).box(0, -0.03, 0, 76, 0.1, 24, lin('#b4a487'), M.pavers, { noSolid: true });
+  // the paved forecourt: warm beige tiles following the curved crescent between the Postal Ground wall and the road (never on the asphalt)
+  {
+    const dist = routeIndex(), inner = [], outer = [];
+    for (let k = 0; k <= 28; k++) {
+      const s = -0.8 + k / 28 * (total + 1.6), p0 = galliAt(s, -0.2);
+      inner.push([p0.x, p0.z]);
+      const pEnd = galliAt(s, 14.5), dEnd = dist(pEnd.x, pEnd.z, 30);
+      let off = 14.5;
+      if (dEnd < 7.7) {
+        for (let d = 14.0; d >= 7.0; d -= 0.4) {
+          const q = galliAt(s, d);
+          if (dist(q.x, q.z, 30) >= 7.7) { off = d; break; }
+          off = 7.0;
+        }
+      }
+      const p1 = galliAt(s, off);
+      outer.push([p1.x, p1.z]);
+    }
+    B.sansDalle = true;
+    B.poly([...inner, [-22, -84], [-28, -83], [-31, -87], [-27, -99], [-20, -107], ...outer.reverse()], 0.015, lin('#b4a487'), M.pavers, 0.25);
+    B.sansDalle = false;
+  }
   // a person standing at (x, z) looking along heading th (the front is (sin th, cos th)); k picks the clothes
   const gens = (x, z, th, k) => {
     const F = B.frame(x, z, th), femme = k % 5 === 2, sh = chemises[k % chemises.length];
@@ -691,17 +747,17 @@ function buildKhauGalli(B) {
     if (k % 3 === 0) F.box(0.14, 1.04, 0.2, 0.14, 0.12, 0.14, lin('#e8e0d0'), M.plain, { noSolid: true });       // a plate or a cup in the hand
   };
   let nPers = 0;
-  // a small eatery: stone plinth two treads above the aisle, a tin canopy, a counter, a signboard and the crowd waiting at it.
+  // a small eatery: stone plinth two treads above the forecourt, a tin canopy, a counter, a signboard and the crowd waiting at it.
   // kind: 'snack' | 'chai' | 'steam' (momo steamer) | 'tawa' (griddle) | 'glass' (sweets cabinet)
-  const stall = (x, z, face, key, wall, kind, i) => {
-    const w = 2.8, rot = face > 0 ? Math.PI : 0, LIFT = 0.34, F0 = B.frame(x, z, rot), F = B.frame(x, z, rot, LIFT), D = 2.6, ET = 1.3;
+  const stall = (x, z, rot, key, wall, kind, i) => {
+    const w = 2.75, LIFT = 0.34, F0 = B.frame(x, z, rot), F = B.frame(x, z, rot, LIFT), D = 2.6, ET = 1.3;
     const blk = (cx, cz, bw, bd, top) => { F0.box(cx, 0, cz, bw, top, bd, lin('#a9a59c'), M.stone, { noSolid: true }); const p = F0.pt(cx, 0, cz); B.solids.push([p[0], p[2], F0.a, bw / 2, bd / 2, top]); };
-    blk(0, 0.58, w + 1.0, 3.7, LIFT); blk(0, 2.65, w + 1.0, 0.4, LIFT / 2);
+    blk(0, 0.58, w + 0.3, 3.7, LIFT); blk(0, 2.65, w + 0.3, 0.4, LIFT / 2);
     F.box(0, 0, 0, w, 2.5, D, wall, M.house, { front: M.shop, topMat: M.roof, topCol: CONC });
-    F.box(0, 0, ET + 0.25, w - 0.5, 0.95, 0.65, lin('#cfc8b8'), M.plain);                                  // the counter
-    F.box(0, 2.55, ET + 1.0, w + 0.8, 0.09, 2.7, TOITS[i % TOITS.length], M.tin, { noSolid: true });        // the tin canopy over the customers
-    for (const sx of [-w / 2 - 0.25, w / 2 + 0.25]) F.cyl(sx, -LIFT, ET + 2.2, 0.05, 0.05, 2.55 + LIFT, IRON, M.metal, 5);
-    F.sign(0, 2.0, ET + 2.4, w + 0.2, (w + 0.2) * SH / SW, key);
+    F.box(0, 0, ET + 0.25, w - 0.45, 0.95, 0.65, lin('#cfc8b8'), M.plain);                                  // the counter
+    F.box(0, 2.52 + (i % 3) * 0.04, ET + 1.0, w + 0.22, 0.09, 2.7, TOITS[i % TOITS.length], M.tin, { noSolid: true }); // tin canopy over the customers
+    for (const sx of [-w / 2 - 0.12, w / 2 + 0.12]) F.cyl(sx, -LIFT, ET + 2.2, 0.05, 0.05, 2.55 + LIFT, IRON, M.metal, 5);
+    F.sign(0, 2.0, ET + 2.4, w + 0.12, (w + 0.12) * SH / SW, key);
     for (const k of [-1, 1]) F.ball(k * (w / 3), 2.35, ET + 1.6, 0.09, 0.12, 0.09, [1.0, 0.86, 0.5], M.lamp, 6, 4);   // bare bulbs
     F.box(-w / 2 + 0.3, 1.1, ET + 0.7, 0.5, 0.7, 0.04, lin('#1d2a22'), M.plain, { noSolid: true });          // a chalk menu board hanging from the counter
     F.cyl(w / 2 - 0.12, 0, ET + 0.3, 0.16, 0.16, 0.5, lin('#c4161c'), M.metal, 8);                          // the gas cylinder
@@ -727,13 +783,22 @@ function buildKhauGalli(B) {
     return F;
   };
   const MUR = [lin('#d9d2c2'), lin('#c9bba0'), lin('#b8c4cc'), lin('#d9c8a0'), lin('#c6b0a0'), lin('#cbb08a')];
-  // row A (north, faces south) and row B (south, faces north): thirteen small eateries in each, shoulder to shoulder, 3.6 m apart
+  // 26 eateries in one curved series along the back of the Postal Ground steps, facing outwards towards the road
   // (Premacha Chaha is NOT in the lane: Google Maps and Street View put it across the road at Tiranga Chowk, see buildPremacha)
-  const RA = [['wahmomos', 'steam'], ['rolls', 'tawa'], ['s7', 'glass'], ['chaat', 'snack'], ['vada', 'tawa'], ['mh29', 'chai'], ['pizzapuz', 'tawa'], ['dosa', 'tawa'], ['juice', 'snack'], ['s8', 'snack'], ['pavbhaji', 'tawa'], ['vadacafe', 'snack'], ['icecream', 'glass']];
-  const RB = [['riofoods', 'snack'], ['momog', 'steam'], ['chinese', 'tawa'], ['chaha', 'chai'], ['misal', 'snack'], ['s10', 'glass'], ['biryani', 'steam'], ['rolls', 'tawa'], ['vada', 'snack'], ['dosa', 'tawa'], ['chaat', 'snack'], ['pizzapuz', 'tawa'], ['s7', 'glass']];
-  RA.forEach(([k, kind], i) => stall(9.4 - 3.6 * i, ZA, 1, k, MUR[i % MUR.length], kind, i));
-  RB.forEach(([k, kind], i) => stall(9.4 - 3.6 * i - 0.9, ZB, -1, k, MUR[(i + 2) % MUR.length], kind, i + 1));
-  // street vendors at the west end of the aisle: fruit, sugar-cane juice, a snack cart under a red-and-white umbrella
+  const EATERIES = [
+    ['wahmomos', 'steam'], ['riofoods', 'snack'], ['rolls', 'tawa'], ['momog', 'steam'],
+    ['s7', 'glass'], ['chinese', 'tawa'], ['chaat', 'snack'], ['chaha', 'chai'],
+    ['vada', 'tawa'], ['misal', 'snack'], ['mh29', 'chai'], ['s10', 'glass'],
+    ['pizzapuz', 'tawa'], ['biryani', 'steam'], ['dosa', 'tawa'], ['rolls', 'tawa'],
+    ['juice', 'snack'], ['vada', 'snack'], ['s8', 'snack'], ['dosa', 'tawa'],
+    ['pavbhaji', 'tawa'], ['chaat', 'snack'], ['vadacafe', 'snack'], ['pizzapuz', 'tawa'],
+    ['icecream', 'glass'], ['s7', 'glass']
+  ];
+  EATERIES.forEach(([k, kind], i) => {
+    const s = 1.6 + i * ((total - 3.2) / (EATERIES.length - 1)), p = galliAt(s, 1.42);
+    stall(p.x, p.z, p.a, k, MUR[i % MUR.length], kind, i);
+  });
+  // street vendors on the wide Tiranga Chowk forecourt in front of the stalls: fruit, sugar-cane juice, and the snack cart
   const chariot = (x, z, couleur, fruit, a = 0) => {
     const F = B.frame(x, z, a);
     F.box(0, 0.62, 0, 2.2, 0.12, 1.1, lin('#8a6a3c'), M.plain, { noSolid: true });
@@ -742,21 +807,26 @@ function buildKhauGalli(B) {
     if (fruit) for (let k = 0; k < 12; k++) F.ball(-0.8 + (k % 6) * 0.32, 1.02, -0.2 + Math.floor(k / 6) * 0.4, 0.15, 0.13, 0.15, fruit[k % fruit.length], M.plain, 6, 4);
     F.cyl(0.9, 0.7, -0.4, 0.04, 0.04, 1.8, IRON, M.metal, 5); F.cyl(0, 2.45, -0.4, 1.3, 1.3, 0.05, lin('#e8731c'), M.cloth, 10);
   };
-  chariot(-38.5, ZC + 1.9, lin('#6a4a22'), [lin('#e8b820'), lin('#e08a10'), lin('#c4161c')]);
-  chariot(-38.5, ZC - 1.9, lin('#2a7f3a'), [lin('#e8b820'), lin('#7ab030')]);
-  chariot(-44, ZC + 0.4, lin('#c4161c'), null, 0.2);
-  {      // the snack cart (Rio Foods 360 photo)
-    const F = B.frame(-41.5, ZC - 1.4, 0.3);
+  {
+    const c1 = galliAt(60, 11.4), c2 = galliAt(65, 12.0), c3 = galliAt(74.5, 11.2), sc = galliAt(69.8, 12.2);
+    chariot(c1.x, c1.z, lin('#6a4a22'), [lin('#e8b820'), lin('#e08a10'), lin('#c4161c')], c1.a + 0.1);
+    chariot(c2.x, c2.z, lin('#2a7f3a'), [lin('#e8b820'), lin('#7ab030')], c2.a - 0.15);
+    chariot(c3.x, c3.z, lin('#c4161c'), null, c3.a + 0.2);
+    const F = B.frame(sc.x, sc.z, sc.a + 0.25);      // the snack cart (Rio Foods 360 photo)
     F.box(0, 0.5, 0, 1.6, 0.8, 0.9, lin('#c9ccd0'), M.metal);
     for (const s of [-0.6, 0.6]) F.cyl(s, 0, 0.5, 0.26, 0.26, 0.06, lin('#2a2a2a'), M.metal, 10);
     F.cyl(0, 1.3, 0, 0.03, 0.03, 1.15, IRON, M.metal, 5);
     F.cyl(0, 2.05, 0, 1.45, 0.08, 0.45, lin('#c4161c'), M.cloth, 12);
     F.cyl(0, 1.86, 0, 1.5, 1.45, 0.2, lin('#f1ede2'), M.cloth, 12);
   }
-  // the plastic tables and chairs down the middle of the aisle, nearly every chair taken
+  // the plastic tables and chairs on the road-facing forecourt (in the wide SW and SE bays, well clear of the kerb)
   let n = 0;
-  for (let t = 0; t < 10; t++) {
-    const tx = 8 - t * 4.4 + (t % 2) * 0.5, tz = ZC + (t % 2 ? 0.6 : -0.6), F = B.frame(tx, tz, 0);
+  const TABLES = [
+    [2.0, 6.8], [5.5, 6.8], [9.0, 6.8],
+    [53.0, 7.6], [57.0, 9.2], [61.0, 7.6], [65.0, 9.4], [69.0, 7.6], [73.0, 9.2], [76.5, 7.6]
+  ];
+  for (let t = 0; t < TABLES.length; t++) {
+    const p = galliAt(TABLES[t][0], TABLES[t][1]), F = B.frame(p.x, p.z, p.a);
     F.cyl(0, 0, 0, 0.5, 0.5, 0.72, lin('#e9e5dc'), M.plain, 10);
     F.cyl(0, 0.72, 0, 0.5, 0.5, 0.04, lin('#d8d2c4'), M.plain, 10);
     for (let c = 0; c < 4; c++) {
@@ -772,29 +842,34 @@ function buildKhauGalli(B) {
     }
     for (const [dx, dz, c] of [[0.12, 0.1, '#e8e0d0'], [-0.2, -0.15, '#d8b070']]) F.cyl(dx, 0.76, dz, 0.035, 0.03, 0.09, lin(c), M.plain, 6);
   }
-  // the people strolling and queueing in the walkways between the stalls and the tables
+  // the people strolling along the curved road-facing walkway in front of the stalls
   for (let k = 0; k < 28; k++) {
-    const x = 11 - rnd() * 46, side = k % 2 ? 1 : -1, z = ZC + side * (2.05 + rnd() * 0.7);
-    gens(x, z, rnd() < 0.5 ? Math.PI / 2 + (rnd() - 0.5) * 0.6 : -Math.PI / 2 + (rnd() - 0.5) * 0.6, nPers++);
+    const s = 1.5 + rnd() * (total - 3.0), off = 5.4 + rnd() * 2.0, p = galliAt(s, off);
+    const tangentHeading = Math.atan2(p.tx, p.tz);
+    gens(p.x, p.z, rnd() < 0.5 ? tangentHeading + (rnd() - 0.5) * 0.6 : tangentHeading + Math.PI + (rnd() - 0.5) * 0.6, nPers++);
   }
-  // string lights across the aisle, a banner over the entrance, the old shed with its water tank, a neem
-  for (let x = 12; x > -37; x -= 3.2) { const F = B.frame(x, ZC, 0); for (let k = -3; k <= 3; k++) F.ball(0, 3.45 - 0.06 * (3 - Math.abs(k)) * 0.5, k * 1.0, 0.06, 0.08, 0.06, [1.0, 0.8, 0.4], M.lamp, 5, 3); }
-  {
-    const F = B.frame(14, ZC, Math.PI / 2);      // across the aisle at the east entrance
-    for (const s of [-1, 1]) F.cyl(s * 5.2, 0, 0, 0.08, 0.08, 4.4, IRON, M.metal, 6);
-    F.box(0, 3.8, 0, 11, 0.9, 0.1, lin('#b3151c'), M.plain, { noSolid: true });
-    F.sign(0, 3.72, 0.12, 10.4, 10.4 * SH / SW, 'khau'); F.sign(0, 3.72, -0.12, 10.4, 10.4 * SH / SW, 'khau', true);
+  // string lights along the curved canopy edge, a banner over the Tiranga Chowk entrance, and a neem tree
+  for (let s = 2.0; s <= total - 2.0; s += 3.2) {
+    const p = galliAt(s, 4.9), F = B.frame(p.x, p.z, p.a);
+    for (let k = -1; k <= 1; k++) F.ball(k * 1.0, 3.35 - 0.06 * Math.abs(k), 0, 0.06, 0.08, 0.06, [1.0, 0.8, 0.4], M.lamp, 5, 3);
   }
   {
-    const S = B.frame(CX - 38, GALLI.z - 4, 0);
-    S.box(0, 0, 0, 7, 3.1, 5, lin('#cdbf9e'), M.house, { front: M.shop, topMat: M.roof, topCol: CONC });
-    S.cyl(1.5, 3.1, 0.5, 1.0, 1.0, 1.4, lin('#e9e5dc'), M.plain, 14);
-    const N = B.frame(CX - 20, GALLI.z + 9, 0);
+    const bp = galliAt(total - 0.5, 9.0), F = B.frame(bp.x, bp.z, Math.atan2(bp.tx, bp.tz));
+    for (const s of [-1, 1]) F.cyl(s * 3.4, 0, 0, 0.08, 0.08, 4.4, IRON, M.metal, 6);
+    F.box(0, 3.8, 0, 7.4, 0.9, 0.1, lin('#b3151c'), M.plain, { noSolid: true });
+    F.sign(0, 3.72, 0.12, 7.0, 7.0 * SH / SW, 'khau'); F.sign(0, 3.72, -0.12, 7.0, 7.0 * SH / SW, 'khau', true);
+    const w0 = galliAt(0, 8.5), N = B.frame(w0.x - w0.tx * 3.5, w0.z - w0.tz * 3.5, 0);
     N.cyl(0, 0, 0, 0.34, 0.24, 4.2, lin('#5a4030'), M.plain, 8); N.ball(0, 6.0, 0, 4.4, 2.6, 4.4, lin('#3f6b2e'), M.leaf, 10, 6);
   }
-  // scooters parked at the edge of the forecourt, towards the road
-  const bk = B.frame(0, 0, 0);
-  for (let k = 0; k < 9; k++) bike(bk, 12 - k * 5.6, -100.5, 1.6 + 0.2 * (k % 3), lin(['#161618', '#8c1c14', '#16306a', '#9aa0a4'][k % 4]));
+  // scooters parked at the kerbside edge of the wide Khau Galli forecourt, facing the road
+  const bk = B.frame(0, 0, 0), rDist = routeIndex();
+  for (let k = 0; k < 9; k++) {
+    const s = 61 + k * 1.9;
+    let off = 13.6;
+    while (off > 7.5 && rDist(galliAt(s, off).x, galliAt(s, off).z, 30) < 9.2) off -= 0.4;
+    const sp = galliAt(s, off);
+    bike(bk, sp.x, sp.z, sp.a + 1.57 + 0.2 * (k % 3), lin(['#161618', '#8c1c14', '#16306a', '#9aa0a4'][k % 4]));
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------

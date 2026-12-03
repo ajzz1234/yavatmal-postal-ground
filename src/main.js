@@ -5,12 +5,14 @@ import { Ville, NATRAJ } from './ville.js';
 import { Acteurs } from './acteurs.js';
 import { Rx100 } from './rx100.js';
 import { Helico } from './helico.js';
+import { Sports } from './sports.js';
 import { Roam } from './roam.js';
 import { MotosFixes } from './motosfixes.js';
 import { BOX_VS, BOX_FS, PALM_VS, PALM_FS, PEOPLE_VS, PEOPLE_FS, CARD_VS, CARD_FS, BIRD_VS, BIRD_FS } from './sh_objects.js';
 import { CAR_VS, CAR_FS, MONU_FS } from './sh_car.js';
 import { FS_VS, DOWN_FS, UP_FS, COMPOSITE_FS, FINAL_FS } from './sh_post.js';
 import { World, CAR_PAINTS, mulberry32, genre, LOOP, jS, jNext, jNear, jZebra, jctDist } from './world.js';
+import { MAP } from './mapdata.js';
 // le genre de chaque véhicule (world.genre)
 const G = (c) => c.g || genre(c);      // MUMBAI : genre du véhicule (world.genre)
 const AUTO = (c) => G(c) === 'auto';
@@ -125,6 +127,12 @@ const ldrFmt = { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE };
 // --- monde et textures de données ---
 const world = new World();
 world.p.s = num('s0', 815);
+if (Q.has('vue') && !Q.has('s0')) {
+  const v = Q.get('vue').split(',').map(Number), tx = -(v[3] ?? v[0] ?? 0), tz = v[4] ?? v[1] ?? 0;
+  let bi = 0, bd = 1e18;
+  for (let i = 0; i < MAP.n; i++) { const d = (MAP.route[i * 3] - tx) ** 2 + (MAP.route[i * 3 + 1] - tz) ** 2; if (d < bd) { bd = d; bi = i; } }
+  world.p.s = bi * (MAP.L / MAP.n);
+}
 world.p.d = num('d0', 1.95);
 world.cruise = num('cruise', 12.5);
 world.p.v = world.cruise;
@@ -573,12 +581,12 @@ if (Q.get('mesh') === '1') heroMesh.load(Q.get('glb') || 'car/coupe.glb').then((
 // >>> PIETONS passants en volume près de la caméra ; sans leurs fichiers (ou avec ?pietons=0), les silhouettes plates restent partout
 const pietons = new Pietons3d(gl);
 // YAVATMAL : le mode libre, ses personnages et la RX100
-const acteurs = new Acteurs(gl), rx100 = new Rx100(gl), helico = new Helico(gl);
+const acteurs = new Acteurs(gl), rx100 = new Rx100(gl), helico = new Helico(gl), sports = new Sports(gl);
 // les deux-roues garés du décor : de vraies RX100 qui tombent, glissent et se renversent en dominos (motosfixes.js)
 const fixes = new MotosFixes();
 crash.fixes = fixes;      // le souffle des explosions les jette à terre
 fixes.ctx = { crash, son: (nom, gain) => { if (sound.pret) sound.play(nom, { gain }); }, etincelles: (x, y, z, vx, vz, s) => { for (let i = 0; i < 3; i++) crash.spark(x, y, z, vx, vz, s); } };
-const roam = new Roam({ world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes });
+const roam = new Roam({ world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes, sports });
 // les véhicules de la circulation que l'on peut voler, et à quoi ils ressemblent une fois au volant
 roam.aspectDe = (c) => {
   const g = G(c);
@@ -589,8 +597,8 @@ roam.aspectDe = (c) => {
   if (g === 'moderne') { const p = CAR_PAINTS[c.paint]; return { genre: 'voiture', nom: 'car', paint: p, paint2: p, stripes: 0, shape: [SHAPES[c.shape][0], SHAPES[c.shape][1], 0.3], len: 1 }; }
   return null;      // le car de l'État, le tracteur et le char à bœufs ne se volent pas
 };
-let scene = null;
-if (Q.get('pietons') !== '0') pietons.load().catch(e => console.warn(String(e)));
+let scene = null, ambientGens = null;
+if (Q.get('pietons') !== '0') { pietons.load().catch(e => console.warn(String(e))); acteurs.charger().catch(() => {}); }
 // <<< PIETONS
 const MESH_CULL = { front: gl.FRONT, back: gl.BACK }[Q.get('mcull')] || 0;
 let heros = null;
@@ -758,9 +766,10 @@ function drawWorld(principal) {
   if (principal) {
     // >>> PIETONS
     pietons.draw(setCommon);
-    if (scene) acteurs.draw(setCommon, scene.gens, world.origin);
+    { const drawGens = scene ? scene.gens : ambientGens; if (drawGens && drawGens.length) acteurs.draw(setCommon, drawGens, world.origin); }
     { const fixe = fixes.liste(cam.pos[0] + world.origin.x, cam.pos[2] + world.origin.z, cam.f[0], cam.f[2]), lm = (scene ? scene.motos.concat(motosCasse) : motosCasse).concat(fixe); if (lm.length) rx100.draw(setCommon, lm, world.origin); }
     helico.draw(setCommon, roam.gun.liste(), world.origin);      // l'hélicoptère de l'académie Natraj : posé sur son toit, ou en vol avec ses roquettes
+    sports.draw(setCommon, world.origin, roam, time);
     // <<< PIETONS
     setCommon(P.people);
     P.people.set('uVolume', pietons.pret ? PORTEE : 0);       // PIETONS : les silhouettes proches laissent la place aux personnages en volume
@@ -968,6 +977,10 @@ function render() {
     ville.updateShadow([cam.pos[0] + ox + cam.f[0] / fl * 55, cam.pos[2] + oz + cam.f[2] / fl * 55], world.sun, world.origin, time); }
   gatherCars();
   scene = roam.actif ? roam.scene() : null;
+  if (!scene && acteurs.pret) {
+    ambientGens = sports.actors(cam.pos[0] + ox, cam.pos[2] + oz);
+    for (const g of ambientGens) { g.alt = -0.05; acteurs.animer(g, time); }
+  } else ambientGens = null;
   tex(0, noiseTex); tex(1, palmTex);
   put(inst.carbox.ib, carBoxes, nCarBox * 16);
   put(inst.carboxAll.ib, carBoxesAll, nCarBoxAll * 16);
@@ -1143,7 +1156,7 @@ function tick(dt) {
   while (left > 1e-5) {
     const h = Math.min(left, 1 / 120);
     if (roam.actif) { world.stepLibre(h); roam.step(h); /* >>> LIBRE les épaves continuent de vivre */ crash.stepLibre(h); casse.stepLibre(h, time); /* <<< LIBRE */ }
-    else { world.step(h, input); /* >>> CRASH */ crash.step(h, input); /* <<< CRASH */ /* >>> CASSE */ casse.step(h, input, time); /* <<< CASSE */ stepFixesRoute(h); }
+    else { world.step(h, input); /* >>> CRASH */ crash.step(h, input); /* <<< CRASH */ /* >>> CASSE */ casse.step(h, input, time); /* <<< CASSE */ stepFixesRoute(h); sports.step(h, null); }
     left -= h;
   }
   time += dt;
