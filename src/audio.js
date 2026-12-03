@@ -53,7 +53,7 @@ export class Sound {
     // MUMBAI : la radio joue de la musique indienne synthétisée en direct (raga, tala, tabla, sitar, bansuri, dhol)
     if (true) {      // MUMBAI : la radio est toujours montée ; « musique coupée » ne fait que la rendre muette
       const rhp = ctx.createBiquadFilter(); rhp.type = 'highpass'; rhp.frequency.value = 50;
-      this.radioLP = ctx.createBiquadFilter(); this.radioLP.type = 'lowpass'; this.radioLP.frequency.value = 14000; this.radioLP.Q.value = 0.5;
+      this.radioLP = ctx.createBiquadFilter(); this.radioLP.type = 'lowpass'; this.radioLP.frequency.value = 3800; this.radioLP.Q.value = 0.5;
       this.radioG = ctx.createGain(); this.radioG.gain.value = 0;
       rhp.connect(this.radioLP); this.radioLP.connect(this.radioG); this.radioG.connect(this.master);
       this.rhp = rhp;
@@ -240,7 +240,7 @@ export class Sound {
     // --- radio : discrète sous la voix, étouffée et ralentie pendant le ralenti
     if (this.radioInd) {
       this.radioG.gain.setTargetAtTime(this.radioOn ? 0.86 * (t < this.voixFin ? 0.16 : 1) * (0.7 + 0.3 * sl) : 0, t, 0.18);
-      this.radioLP.frequency.setTargetAtTime(sl < 0.98 ? 700 + 9000 * sl * sl : 14000, t, 0.1);
+      this.radioLP.frequency.setTargetAtTime(sl < 0.98 ? 700 + 3100 * sl * sl : 3800, t, 0.1);
     }
     // --- moteur : régime tiré de la vitesse et du rapport
     const gears = [0, 17, 31, 47, 76];

@@ -324,22 +324,8 @@ export class World {
     this._a = {}; this._b = {}; this._c = {};
     this.joueurs = this.placerJoueurs();
   }
-  // les joueurs du maidan : des points du terrain, ramenés dans le repère de la route
-  placerJoueurs() {
-    const rng = mulberry32(1947), F = MAP.field, out = [], R = MAP.route, n = MAP.n, ds = MAP.L / n;
-    const dedans = (x, z) => { let c = false; for (let i = 0, j = F.length - 2; i < F.length; j = i, i += 2) if ((F[i + 1] > z) !== (F[j + 1] > z) && x < (F[j] - F[i]) * (z - F[i + 1]) / (F[j + 1] - F[i + 1]) + F[i]) c = !c; return c; };
-    for (let k = 0; k < 900 && out.length < 74; k++) {
-      const x = -75 + rng() * 140, z = -85 + rng() * 150;
-      if (!dedans(x, z)) continue;
-      let best = 1e9, bi = 0;
-      for (let i = 0; i < n; i++) { const dx = R[i * 3] - x, dz = R[i * 3 + 1] - z, q = dx * dx + dz * dz; if (q < best) { best = q; bi = i; } }
-      const th = R[bi * 3 + 2], dx = x - R[bi * 3], dz = z - R[bi * 3 + 1];
-      const d = dx * Math.cos(th) - dz * Math.sin(th), s = bi * ds + dx * Math.sin(th) + dz * Math.cos(th);
-      if (Math.abs(d) < 13 || Math.abs(d) > 75) continue;
-      out.push({ s, d, h: 1.35 + rng() * 0.45, seed: rng(), vel: rng() < 0.5 ? 0 : (rng() - 0.5) * 1.4 });
-    }
-    return out;
-  }
+  // les joueurs du maidan sont animés en 3D par sports.js ; pas de silhouettes 2D figées sur le terrain
+  placerJoueurs() { return []; }
 
   static stripIndices(rows, k) {
     const idx = new Uint16Array((rows - 1) * (k - 1) * 6);
@@ -824,13 +810,8 @@ export class World {
           for (let i = 0; i < 4; i++) this.addPerson(s - 1.6 + i * 1.0 + rng() * 0.3, side * (9.6 + rng() * 0.4), 0.16, 1.55 + rng() * 0.25, rng(), 0);
         }
       }
-      // les bêtes de la rue
-      for (let i = 0, m = Math.floor(rng() * 1.8); i < m; i++) { const s = S0 + 4 + rng() * (len - 8); if (libreJusqua(s, side) > 10.2) this.animal(7, s, side * (8.9 + rng() * 1.4), this.curbH(s, side), rng, rng() < 0.5 ? 1 : -1); }
-      if (rng() < 0.16) { const s = S0 + 8 + rng() * (len - 16); if (libreJusqua(s, side) > 10.4 && jctDist(s) > 15) this.vache(s, side * 9.6, this.curbH(s, side), rng, rng() < 0.5 ? 1 : -1); }
-      if (rng() < 0.08) { const s = S0 + 8 + rng() * (len - 16); if (libreJusqua(s, side) > 10.4) this.animal(8, s, side * 10, this.curbH(s, side), rng, rng() < 0.5 ? 1 : -1); }
+      // (animaux errants retirés pour garder une cadence fluide sur téléphone)
     }
-    // des vaches couchées au beau milieu de la rue, de temps en temps sur le terre-plein
-    if (b % 11 === 6) { const s = S0 + 20 + rng() * 20; if (jctDist(s) > 25) this.vache(s, 0, 0.2, rng, rng() < 0.5 ? 1 : -1); }
     // les guirlandes de la Durga Utsav, tendues au-dessus de la rue autour du maidan, et les fanions safran
     if (maidan) for (let s = S0 + 7; s < S1; s += 21) {
       if (jctDist(s) < 12) continue;
@@ -989,10 +970,12 @@ export class World {
     // >>> CRASH voiture en perdition : c'est le module crash qui la déplace
     if (this.crash && this.crash.playerDyn) { this.stepTraffic(dt); this.stepCross(dt); this.stepRagdolls(dt); return; }
     // <<< CRASH
-    const cruise = this.cruise || 12.5, vmax = 52;
+    const cruise = this.cruise || 12.5, useNos = !!(input.nos && p.nos > 1 && input.brake <= 0), vmax = useNos ? 74 : 52;
+    p.nos = useNos ? Math.max(0, (p.nos ?? 100) - 28 * dt) : Math.min(100, (p.nos ?? 100) + 12 * dt);
+    p.nosOn = useNos;
     let acc;
     if (input.brake > 0) acc = -30 * input.brake;
-    else if (input.gas > 0) acc = 17 * (1 - Math.pow(p.v / vmax, 2.2)) * input.gas;
+    else if (input.gas > 0 || useNos) acc = (17 + (useNos ? 20 : 0)) * (1 - Math.pow(p.v / vmax, 2.2)) * Math.max(input.gas, useNos ? 1 : 0);
     else acc = clamp((cruise - p.v) * 0.55, -3.5, 3.0);
     // YAVATMAL : aux coins de rue, la voiture lève le pied d'elle-même (en mode crash, au joueur de le faire)
     if (!(this.crash && this.crash.on) && !(input.brake > 0)) {

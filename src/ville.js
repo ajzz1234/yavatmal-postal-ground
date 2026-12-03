@@ -277,7 +277,7 @@ class Frame {
   box(cx, y0, cz, w, h, d, col, mat = M.plain, o = {}) {
     // solids : [x, z, angle, half-width, half-depth, top, base]. Upper tiers, stair heads and rooftop blocks count too (a solid whose base is
     // above head height never blocks someone on the ground) : you can land on a roof with the jetpack and stand on any tier of a building
-    if (!o.noSolid && y0 + h > 0.45 && h > 0.35 && (y0 < 1.3 || (h >= 0.5 && w >= 0.5 && d >= 0.5))) { const p = this.pt(cx, 0, cz); this.b.solids.push([p[0], p[2], this.a, w / 2, d / 2, y0 + h, y0]); }
+    if (!o.noSolid && ((y0 + h > 0.45 && h > 0.35) || o.forceSolid) && (y0 < 1.3 || (h >= 0.5 && w >= 0.5 && d >= 0.5) || o.forceSolid)) { const p = this.pt(cx, 0, cz); this.b.solids.push([p[0], p[2], this.a, w / 2, d / 2, y0 + h, y0]); }
     const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2, y1 = y0 + h, seed = o.seed === undefined ? 0.37 : o.seed;
     const front = o.front === undefined ? mat : o.front, sides = [
       [[x0, z1], [x1, z1], [0, 0, 1], w, front], [[x1, z0], [x0, z0], [0, 0, -1], w, mat],
@@ -1085,15 +1085,25 @@ function stall(F, x, z, key, cloth, rnd) {
 
 function buildMaidan(B, rnd) {
   const L = MAP.lm, W = (e, n) => [-e, n];        // east, north (metres from the middle of the ground)
-  // the entrance on the north side: square pillars, the terracotta beam with its name, iron leaves, a stepped wall
+  // the entrance on the north side: integrated directly into the compound wall line with stepped wing walls joining the perimeter piers
   {
     const F = B.frame(L.gate[0], L.gate[1], L.gate[2]);
-    for (const s of [-1, 1]) { F.box(s * 4.1, 0, 0, 0.55, 4.9, 0.55, lin('#c9b28c')); F.box(s * 4.1, 4.9, 0, 0.75, 0.18, 0.75, TERRA); F.ball(s * 4.1, 5.35, 0, 0.24, 0.3, 0.24, WHITE, M.lamp, 8, 5); }
-    F.box(0, 3.85, 0, 8.8, 0.95, 0.4, lin('#b4552f'), M.plain, { bottom: true });
-    F.sign(0, 3.9, 0.22, 4.6, 0.86, 'maidan'); F.sign(0, 3.9, -0.22, 4.6, 0.86, 'maidan', true);
+    for (const s of [-1, 1]) { F.box(s * 4.1, 0, 0, 0.62, 4.9, 0.62, lin('#c9b28c')); F.box(s * 4.1, 4.9, 0, 0.80, 0.18, 0.80, TERRA); F.ball(s * 4.1, 5.35, 0, 0.24, 0.3, 0.24, WHITE, M.lamp, 8, 5); }
+    F.box(0, 3.85, 0, 8.8, 0.95, 0.42, lin('#b4552f'), M.plain, { bottom: true });
+    F.sign(0, 3.9, 0.23, 4.6, 0.86, 'maidan'); F.sign(0, 3.9, -0.23, 4.6, 0.86, 'maidan', true);
     gateLeaves(F, 7.4, 2.35);
-    for (let i = 0; i < 7; i++) { F.box(5.0 + i * 0.7, 0, 0, 0.72, 1.5 + i * 0.42, 0.45, lin('#e0c492')); F.box(-5.0 - i * 0.7, 0, 0, 0.72, 1.5 + Math.max(0, 2 - i) * 0.42, 0.45, lin('#e0c492')); }
-    F.box(4.1, 2.6, 0.32, 0.34, 1.2, 0.05, lin('#1d4290'));
+    // stepped wing walls connecting both gate piers flush into the (-10, 67) .. (-25, 65.3) compound wall ends (total span ~15.1m -> +-7.55m)
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const wx = s * (4.76 + i * 0.82), wh = 2.6 - i * 0.35;
+        F.box(wx, -0.1, 0, 0.86, wh + 0.1, 0.42, CREAM);
+        F.box(wx, wh, 0, 0.90, 0.14, 0.50, TERRA, M.plain, { noSolid: true });
+      }
+      // outer end pillar overlapping the perimeter compound wall seamlessly
+      F.box(s * 7.55, -0.1, 0, 0.52, 1.9, 0.52, CREAM);
+      F.box(s * 7.55, 1.8, 0, 0.62, 0.14, 0.62, TERRA, M.plain, { noSolid: true });
+    }
+    F.box(4.1, 2.6, 0.34, 0.34, 1.2, 0.05, lin('#1d4290'));
   }
   // the cream ceremonial arch on B. C. Mor Marg
   {
@@ -1112,10 +1122,12 @@ function buildMaidan(B, rnd) {
       if (Math.sin(ang) * (c[0] - mx) + Math.cos(ang) * (c[1] - mz) < 0) ang += Math.PI;
       const F = B.frame(mx, mz, ang);
       for (let t = 0; t < 6; t++) {
-        const z = 2.4 - t * 0.82, h = 0.42 * (t + 1);
-        F.box(0, -0.1, z, len + 0.35, h, 0.84, t % 2 ? lin('#c98d6b') : lin('#d8b48c'), M.plain, { topCol: lin('#a8442c'), seed: t * 0.13 });
+        // top step (t=5) extends flush to the back wall (-2.75) so there is zero gap or pit behind the top step
+        const z = t < 5 ? 2.4 - t * 0.82 : -2.02, d = t < 5 ? 0.88 : 1.48, h = 0.42 * (t + 1);
+        F.box(0, -0.1, z, len + 0.75, h, d, t % 2 ? lin('#c98d6b') : lin('#d8b48c'), M.plain, { topCol: lin('#a8442c'), seed: t * 0.13, forceSolid: true });
       }
-      F.box(0, -0.1, -2.7, len + 0.4, 3.5, 0.3, lin('#d9c49c')); F.box(0, 3.4, -2.7, len + 0.45, 0.16, 0.45, TERRA);
+      F.box(0, -0.1, -2.75, len + 1.4, 3.8, 0.60, lin('#d9c49c'), M.plain, { forceSolid: true });
+      F.box(0, 3.7, -2.75, len + 1.45, 0.18, 0.72, TERRA);
     }
   }
   const field = B.frame(0, 0, 0);

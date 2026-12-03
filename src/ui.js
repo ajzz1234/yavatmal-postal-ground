@@ -244,9 +244,9 @@ pret(() => {
       if (cle === hint.dataset.mode) return;
       hint.dataset.mode = cle;
       const R = !actif ? [['←→', 'steer'], ['↑', 'drive'], ['Space', 'brake'], ['G', 'walk'], ['B', 'RX100'], ['V', 'camera'], ['T', 'weather'], ['C', 'crash mode']]
-        : mode === 'pied' ? [['WASD', 'walk'], ['Shift', 'run'], ['Space', 'jump'], ['J / click', 'punch / bat'], ['K', 'kick'], ['C', 'sit'], ['F', 'ride or grab'], ['drag', 'look'], ['G', 'road']]
+        : mode === 'pied' ? [['WASD', 'walk'], ['Shift', 'run'], ['Space', 'jump'], ['J / click', 'hit / punch'], ['K', 'kick / sixer'], ['C', 'sit'], ['F', 'ride or grab'], ['drag', 'look'], ['G', 'road']]
           : mode === 'heli' ? [['W S', 'forward / back'], ['A D', 'turn'], ['Space', 'up'], ['Shift', 'down'], ['J / hold click', 'machine gun'], ['K / right click', 'rocket'], ['drag', 'aim'], ['F', 'jump out']]
-            : [['W', 'throttle'], ['S', 'brake / back'], ['A D', 'steer'], ['F', 'get off'], ['drag', 'look'], ['G', 'back to the road']];
+            : [['W', 'throttle'], ['S', 'brake / back'], ['A D', 'steer'], ['N / Shift', 'NOS boost'], ['F', 'get off'], ['drag', 'look'], ['G', 'back to road']];
       hint.innerHTML = R.map(([k, t]) => `<span class="k"><kbd>${k}</kbd>${t}</span>`).join('');
       hint.classList.add('on'); clearTimeout(hint._t); hint._t = setTimeout(() => hint.classList.remove('on'), 7000);
       if (actif) bulle(mode === 'heli' ? 'flight' : mode === 'moto' ? 'two_wheeler' : mode === 'auto' ? 'directions_car' : 'directions_walk', mode === 'heli' ? 'Natraj gunship' : mode === 'moto' ? 'Yamaha RX100' : mode === 'auto' ? ((window.game.roam.auto && window.game.roam.auto.look && window.game.roam.auto.look.nom) || 'Padmini') : 'Free roam');
@@ -259,12 +259,13 @@ pret(() => {
   let shown = -1;
   sp.classList.add('on');
   const tick = () => {
-    const p = window.game.world.p, kmh = Math.round(Math.abs(p.v || 0) * 3.6);
+    const p = window.game.world.p, r = window.game.roam, kmh = Math.round(Math.abs(p.v || 0) * 3.6);
     if (kmh !== shown) {
       shown = kmh; num.textContent = kmh;
-      val.setAttribute('stroke-dasharray', `${Math.min(75, kmh / 180 * 75).toFixed(1)} 100`);
+      val.setAttribute('stroke-dasharray', `${Math.min(75, kmh / 200 * 75).toFixed(1)} 100`);
       sp.classList.toggle('fast', kmh > 120);
     }
+    sp.classList.toggle('nos', !!((r && r.actif && r.nosActive) || p.nosOn));
     requestAnimationFrame(tick);
   };
   tick();

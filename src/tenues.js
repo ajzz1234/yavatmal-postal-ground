@@ -14,6 +14,9 @@ export const TENUES = {
   dada: { chemise: '#141416', fleurs: ['#c9a227', '#8c1c14'], gilet: '#141416', manches: 0.30, ceinture: '#5a3a1c', boucle: '#d9d9d9',
     pantalon: '#d8d2c4', delave: '#ece7da', chaussures: '#1b130d', semelle: '#1b130d', foulard: ['#c4121f', '#141416'], chaine: true },
   police: { chemise: '#9c8456', manches: 0.55, ceinture: '#4a2e14', boucle: '#e0b84a', pantalon: '#8a734a', delave: '#9a8358', chaussures: '#16100b', semelle: '#16100b', casquette: '#6e5a36' },
+  footA: { chemise: '#e86a17', manches: 0.15, ceinture: '#162038', boucle: '#162038', pantalon: '#162038', delave: '#233258', chaussures: '#f2f2f2', semelle: '#111111' },
+  footB: { chemise: '#1b64d8', manches: 0.15, ceinture: '#f2efe8', boucle: '#f2efe8', pantalon: '#ece9e0', delave: '#ffffff', chaussures: '#1c1d22', semelle: '#e8b62c' },
+  cricket: { chemise: '#f4f2eb', manches: 0.25, ceinture: '#14539a', boucle: '#e8b62c', pantalon: '#f2efe6', delave: '#ffffff', chaussures: '#f4f4f4', semelle: '#2260a8', casquette: '#14539a' },
 };
 // le tapori avec son jetpack (sac rouge, tuyères), et avec ses flammes
 TENUES.tapori_jet = { ...TENUES.tapori, jetpack: true };

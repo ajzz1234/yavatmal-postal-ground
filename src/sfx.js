@@ -174,7 +174,7 @@ function synth(nom, sr) {
     passeBas(d, sr, 900);
   }
   else if (nom === 'petarade') { for (const a of [0, 0.11, 0.19]) for (let i = Math.floor(a * sr); i < n; i++) { const x = i / sr - a; d[i] += bruit() * Math.exp(-x * 45) + Math.sin(TAU * 90 * x) * Math.exp(-x * 30); } passeBas(d, sr, 1800); }
-  else if (nom === 'carillon') { for (const [a, f] of [[0, 1318.5], [0.18, 1046.5]]) for (let i = Math.floor(a * sr); i < n; i++) { const x = i / sr - a; d[i] += (Math.sin(TAU * f * x) + 0.3 * Math.sin(TAU * f * 2.76 * x)) * Math.exp(-x * 3.5) * 0.5; } }
+  else if (nom === 'carillon') { for (const [a, f] of [[0, 659.25], [0.18, 523.25]]) for (let i = Math.floor(a * sr); i < n; i++) { const x = i / sr - a; d[i] += Math.sin(TAU * f * x) * Math.exp(-x * 4.2) * 0.4; } }
   normaliser(d, boucle ? 0.6 : 0.9);
   return d;
 }

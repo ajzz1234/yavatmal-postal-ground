@@ -85,11 +85,32 @@ function angles(A, temps) {
       q.bras[c] = { p: -(court ? 0.95 : 0.40) * s + (court ? 0.15 : 0), a: 0.10 + roule * 0.16 + (court ? 0.04 : 0), c: court ? 1.45 : 0.22 + 0.3 * Math.max(0, -s) };
     }
     q.lean = court ? 0.24 : 0.04; q.twist = (court ? 0.16 : 0.07 + roule * 0.12) * Math.sin(f); q.roll = roule * 0.055 * Math.sin(f);      // la démarche roulée du tapori
-  } else if (A.mode === 'garde' || A.mode === 'poing' || A.mode === 'pied' || A.mode === 'touche') {
+  } else if (A.mode === 'garde' || A.mode === 'poing' || A.mode === 'bat' || A.mode === 'pied' || A.mode === 'touche') {
     q.lean = 0.10; q.jambe = [{ h: 0.28, a: 0.10, g: 0.26 }, { h: -0.22, a: 0.10, g: 0.20 }];
     q.bras = [{ p: 0.75, a: 0.12, c: 1.85 }, { p: 0.65, a: 0.12, c: 1.95 }];
     q.roll = 0.012 * Math.sin(temps * 5);
-    if (A.mode === 'poing') {
+    if (A.mode === 'bat') {
+      // Realistic cricket / slugger bat swing: wind-up backlift (0..0.28) -> fast whip through impact (0.28..0.58) -> high follow-through (0.58..1)
+      const loft = A.smash ? 0.35 : 0;
+      if (t < 0.28) {
+        const u = doux(t / 0.28);
+        q.twist = lerp(0.10, 0.72, u); q.lean = lerp(0.10, -0.02, u); q.roll = -0.10 * u;
+        q.bras[1] = { p: lerp(0.55, -0.75, u), a: lerp(0.14, 0.58, u), c: lerp(1.6, 1.45, u) };
+        q.bras[0] = { p: lerp(0.65, 0.20, u), a: lerp(0.12, -0.18, u), c: lerp(1.6, 1.35, u) };
+        q.jambe = [{ h: 0.28 + 0.10 * u, a: 0.12, g: 0.28 + 0.12 * u }, { h: -0.22, a: 0.12, g: 0.24 }];
+      } else if (t < 0.58) {
+        const u = doux((t - 0.28) / 0.30);
+        q.twist = lerp(0.72, -0.92, u); q.lean = lerp(-0.02, 0.26 - loft * 0.2, u); q.roll = lerp(-0.10, 0.16, u);
+        q.bras[1] = { p: lerp(-0.75, 1.55 + loft, u), a: lerp(0.58, -0.38, u), c: lerp(1.45, 0.24, u) };
+        q.bras[0] = { p: lerp(0.20, 0.95, u), a: lerp(-0.18, 0.45, u), c: lerp(1.35, 1.65, u) };
+        q.jambe = [{ h: lerp(0.38, 0.46, u), a: 0.12, g: lerp(0.40, 0.32, u) }, { h: lerp(-0.22, -0.34, u), a: 0.12, g: 0.18 }];
+      } else {
+        const u = doux((t - 0.58) / 0.42);
+        q.twist = lerp(-0.92, 0.05, u); q.lean = lerp(0.26 - loft * 0.2, 0.10, u); q.roll = lerp(0.16, 0, u);
+        q.bras[1] = { p: lerp(1.55 + loft, 0.55, u), a: lerp(-0.38, 0.16, u), c: lerp(0.24, 1.60, u) };
+        q.bras[0] = { p: lerp(0.95, 0.65, u), a: lerp(0.45, 0.12, u), c: lerp(1.65, 1.60, u) };
+      }
+    } else if (A.mode === 'poing') {
       const e = Math.pow(Math.sin(Math.PI * clamp(t * 1.05, 0, 1)), 0.7), b = A.bras || 0, sg = b ? 1 : -1;
       q.bras[b] = { p: lerp(0.55, 1.55, e), a: lerp(0.12, -0.06, e), c: lerp(2.05, 0.04, e) };
       q.twist = sg * 0.50 * e; q.lean = 0.10 + 0.16 * e; q.jambe[0].h += 0.12 * e;
@@ -231,6 +252,9 @@ export class Acteurs {
       this.monter('heros', enTenue(jeune, 'tapori'), 4);
       this.monter('dada', enTenue(await brut('lin'), 'dada'), 4);
       this.monter('police', enTenue(await brut('chemise'), 'police'), 4);
+      this.monter('footA', enTenue(jeune, 'footA'), 4);
+      this.monter('footB', enTenue(jeune, 'footB'), 4);
+      this.monter('cricket', enTenue(jeune, 'cricket'), 4);
       this.scan = !!jeune;
       this.pret = true;
       // les versions avec jetpack, préparées après coup pour ne pas retarder le jeu

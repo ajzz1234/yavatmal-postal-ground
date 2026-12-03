@@ -115,22 +115,22 @@ export class RadioIndienne {
     s.connect(bp); bp.connect(g); g.connect(this.bus);
     s.start(t); s.stop(t + dur + 1.0);
   }
-  // Bright Bollywood pop synth / brass / pluck lead
+  // Warm Bollywood pop synth / brass / pluck lead (softened top-end, zero shrill harmonics)
   synthLead(t, f, vol, dur, style) {
     const c = this.ctx, g = c.createGain(), flt = c.createBiquadFilter();
     flt.type = 'lowpass';
-    const cutHi = style === 'brass' ? 4200 : style === 'pluckPop' ? 4800 : 3400;
+    const cutHi = style === 'brass' ? 2300 : style === 'pluckPop' ? 2500 : 2100;
     flt.frequency.setValueAtTime(cutHi, t);
-    flt.frequency.exponentialRampToValueAtTime(style === 'pluckPop' ? 750 : 1400, t + Math.min(dur, 0.28));
-    flt.Q.value = style === 'brass' ? 2.2 : 1.5;
+    flt.frequency.exponentialRampToValueAtTime(style === 'pluckPop' ? 620 : 950, t + Math.min(dur, 0.28));
+    flt.Q.value = style === 'brass' ? 1.4 : 1.0;
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(vol, t + (style === 'brass' ? 0.025 : 0.01));
     g.gain.setTargetAtTime(0, t + dur * 0.8, style === 'pluckPop' ? 0.06 : 0.09);
     flt.connect(g); g.connect(this.bus);
-    const dets = style === 'synthPop' || style === 'brass' ? [-7, 7] : [-4, 4];
+    const dets = style === 'synthPop' || style === 'brass' ? [-6, 6] : [-3, 3];
     for (const dt of dets) {
       const o = c.createOscillator();
-      o.type = style === 'pluckPop' ? 'square' : 'sawtooth';
+      o.type = style === 'pluckPop' ? 'triangle' : 'sawtooth';
       o.frequency.setValueAtTime(f, t);
       o.detune.value = dt;
       o.connect(flt); o.start(t); o.stop(t + dur + 0.35);
@@ -221,13 +221,10 @@ export class RadioIndienne {
     while (this.tm < horizon) {
       const step64 = this.mat % 64, k = this.mat % 16, bar = Math.floor(step64 / 16), phraseBar = Math.floor(this.mat / 64) % 2;
       const t = this.tm, ch = m.chords[bar];
-      // Pop & dance drums
+      // Warm Bollywood pop drums (punchy kick, clap, dhol — no piercing high-hat or tasha ticks)
       if (m.kick[k] !== '.') this.kick(t, m.kick[k] === 'x' ? 1 : 0.65);
-      if (m.snare[k] !== '.') this.clap(t, m.snare[k] === 'x' ? 1 : 0.6);
-      if (m.hat[k] !== '.') this.hat(t, m.hat[k] === 'x' ? 0.75 : 1, m.hat[k] === 'o');
-      if (m.trap && k >= 12 && bar === 3) { this.hat(t + dc / 3, 0.55, false); this.hat(t + 2 * dc / 3, 0.55, false); }
+      if (m.snare[k] !== '.') this.clap(t, m.snare[k] === 'x' ? 0.85 : 0.5);
       if (m.dhol && (k === 0 || k === 6 || k === 10)) this.dhol(t, k === 0);
-      if (m.dhol && k % 2 === 1) this.tasha(t, 0.48);
       // Pumping pop bassline (root + octave bounce)
       const bp = m.bass[k];
       if (bp !== '.') this.basse(t, hz(ch[0] + (bp === 'o' ? 12 : 0), -2), dc * 1.45);
@@ -236,19 +233,18 @@ export class RadioIndienne {
         const fs = ch.map(d => hz(d, 0));
         this.accord(t, fs, dc * (k === 0 ? 5.5 : 3.5), k === 0 ? 0.095 : 0.065);
       }
-      // Bright pop chord arpeggiator
+      // Warm mid-register pop chord arpeggiator
       if (m.arp && k % 2 === 0) {
         const note = ch[(k / 2) % ch.length];
-        this.pince(t, hz(note, 1), 0.075, dc * 1.6, 0, false, 0.65);
+        this.pince(t, hz(note, 0), 0.065, dc * 1.6, 0, false, 0.5);
       }
-      // Composed Bollywood pop hook melody (verse/chorus contrast on 2nd 4-bar cycle)
+      // Composed Bollywood pop hook melody kept in warm mid-range
       if (this.mat >= 16) {
         for (const [hs, deg, len] of m.hook) {
           if (hs === step64) {
-            const octShift = phraseBar === 1 && m.lead !== 'bansuri' ? 1 : 0;
-            const f = hz(deg, octShift), dur = dc * len * 0.92;
-            if (m.lead === 'bansuri') this.souffle(t, f * 2, 0.10, dur, 0, 'bansuri');
-            else if (m.lead === 'tumbi') this.pince(t, f * 2, 0.19, dur, 0, true, 0.9);
+            const f = hz(deg, 0), dur = dc * len * 0.92;
+            if (m.lead === 'bansuri') this.souffle(t, f * 1.5, 0.09, dur, 0, 'bansuri');
+            else if (m.lead === 'tumbi') this.pince(t, f, 0.16, dur, 0, false, 0.65);
             else this.synthLead(t, f, 0.13, dur, m.lead);
           }
         }

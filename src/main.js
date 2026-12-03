@@ -97,7 +97,7 @@ import { CarMesh } from './carmesh.js';
 import { Score } from './score.js';
 // <<< POINTS
 // >>> PIETONS
-import { Pietons3d, PORTEE } from './pietons3d.js';
+import { Pietons3d, PORTEE, NOMS } from './pietons3d.js';
 // <<< PIETONS
 // >>> CRASH mode crash
 import { Crash } from './crash.js';
@@ -109,6 +109,8 @@ import { Casse } from './casse.js';
 const Q = new URLSearchParams(location.search);
 const num = (k, d) => (Q.has(k) && !Number.isNaN(parseFloat(Q.get(k))) ? parseFloat(Q.get(k)) : d);
 const CAP = Q.has('cap');
+const isTouch = matchMedia('(pointer: coarse)').matches;
+const lowPerf = isTouch || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 6) || (navigator.deviceMemory && navigator.deviceMemory <= 4);
 const canvas = document.getElementById('c');
 const hint = document.getElementById('hint');
 const errBox = document.getElementById('err');
@@ -216,7 +218,7 @@ try {
 } catch (e) { fail(String(e.message || e)); throw e; }
 // la ville : bâtie une fois pour toutes à partir de la carte
 let ville;
-try { ville = new Ville(gl, { shadowSize: matchMedia('(pointer: coarse)').matches ? 2048 : 3072 }); } catch (e) { fail(String(e.message || e)); throw e; }
+try { ville = new Ville(gl, { shadowSize: lowPerf ? 1536 : 3072 }); } catch (e) { fail(String(e.message || e)); throw e; }
 
 // --- géométrie ---
 const F = Float32Array.BYTES_PER_ELEMENT;
@@ -322,9 +324,8 @@ function uploadWorld(quoi = 'tout') {
 }
 
 // --- cibles de rendu et résolution ---
-const SCALES = [1, 0.9, 0.8];      // jamais en dessous de 80 % : une image floue n'est pas une option
+const SCALES = lowPerf ? [0.95, 0.82, 0.72] : [1, 0.9, 0.8];
 const fixedScale = num('scale', 0);
-const isTouch = matchMedia('(pointer: coarse)').matches;
 let scaleIdx = 0;      // MUMBAI : pleine résolution d'emblée sur ordinateur
 const T = { scene: null, ldr: null, down: [], up: [] };
 let tirSuite = 0;      // DÉTAIL : compteur des tirages par voiture
@@ -345,16 +346,16 @@ function allocTargets() {
   }
 }
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, num('dpr', 2));
+  const dpr = Math.min(window.devicePixelRatio || 1, num('dpr', lowPerf ? 1.35 : 2));
   let w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
-  const m = Math.max(w, h), cap = 1920;
+  const m = Math.max(w, h), cap = lowPerf ? 1440 : 1920;
   if (m > cap) { w = Math.round(w * cap / m); h = Math.round(h * cap / m); }
   w = Math.max(2, w); h = Math.max(2, h);
   if (canvas.width !== w || canvas.height !== h || !T.scene) { canvas.width = w; canvas.height = h; allocTargets(); }
 }
 
 // --- commandes ---
-const input = { steer: 0, gas: 0, brake: 0 };
+const input = { steer: 0, gas: 0, brake: 0, nos: false };
 const keys = new Set();
 const pointers = new Map();
 const tilt = { on: false, raw: 0, asked: false, off: Q.get('tilt') === '0' };
@@ -436,6 +437,7 @@ function readInput(dt) {
   const kg = keys.has('ArrowUp') || keys.has('w') || keys.has('z');
   input.brake = (kb || pointers.size >= 2) ? 1 : 0;
   input.gas = (!input.brake && (kg || pointers.size === 1)) ? 1 : 0;
+  input.nos = !!(keys.has('n') || keys.has('Shift'));
 }
 
 // --- caméra ---
@@ -495,6 +497,7 @@ function updateCamera(dt) {
     const aspect = canvas.width / canvas.height;
     let tanY = Math.tan(32.5 * Math.PI / 180) * 9 / 16;
     if (aspect < 16 / 9) tanY = Math.min(Math.tan(37 * Math.PI / 180), Math.tan(32.5 * Math.PI / 180) / aspect);
+    if (roam.nosActive) tanY *= 1.08;
     cam.tanY = tanY; cam.tanX = tanY * aspect;
     perspective(proj, 2 * Math.atan(tanY), aspect, 0.2, 26000);
     viewFromBasis(view, r, u, f, pos);
@@ -598,7 +601,7 @@ roam.aspectDe = (c) => {
   return null;      // le car de l'État, le tracteur et le char à bœufs ne se volent pas
 };
 let scene = null, ambientGens = null;
-if (Q.get('pietons') !== '0') { pietons.load().catch(e => console.warn(String(e))); acteurs.charger().catch(() => {}); }
+const loadPromise = Q.get('pietons') !== '0' ? Promise.all([pietons.load().catch(e => console.warn(String(e))), acteurs.charger().catch(() => {})]) : Promise.resolve();
 // <<< PIETONS
 const MESH_CULL = { front: gl.FRONT, back: gl.BACK }[Q.get('mcull')] || 0;
 let heros = null;
@@ -648,7 +651,7 @@ const carsA = new Float32Array(32), carsB = new Float32Array(32);
 const carRot = new Float32Array(9);
 const drawList = [];
 const parked = [];
-const NSDF = num('nsdf', 18), MAXCARBOX = 2400;
+const NSDF = num('nsdf', lowPerf ? 8 : 18), MAXCARBOX = 2400;
 const carBoxes = new Float32Array(MAXCARBOX * 16), carBoxesAll = new Float32Array(MAXCARBOX * 16);
 let nCarBox = 0, nCarBoxAll = 0;
 const tB = {};
@@ -791,7 +794,7 @@ function drawWorld(principal) {
 }
 
 // Cube d'environnement : la scène vue depuis la voiture, pour de vraies réflexions sur la carrosserie.
-const ENV = { on: Q.get('env') !== '0', size: num('envsize', 128), palms: !isTouch, tex: null, fbs: [], tick: 0, pos: [0, 1, 0],
+const ENV = { on: Q.get('env') !== '0', size: num('envsize', lowPerf ? 64 : 128), palms: !isTouch, tex: null, fbs: [], tick: 0, pos: [0, 1, 0],
   faces: [
     { f: [1, 0, 0], r: [0, 0, -1], u: [0, -1, 0] }, { f: [-1, 0, 0], r: [0, 0, 1], u: [0, -1, 0] },
     { f: [0, 1, 0], r: [1, 0, 0], u: [0, 0, 1] }, { f: [0, -1, 0], r: [1, 0, 0], u: [0, 0, -1] },
@@ -827,6 +830,7 @@ function initEnv() {
 function renderEnv(cx, cz) {
   if (!ENV.on) return;
   ENV.tick++;
+  if (lowPerf && ENV.tick > 6 && ENV.tick % 2 === 1) return;
   // YAVATMAL : la ville est dense : une face du cube par image suffit (toutes au démarrage)
   const faces = [[0, 4, 1, 5, 2, 4, 0, 5, 1, 3][ENV.tick % 10]];
   ENV.pos = [cx, 1.05, cz];
@@ -934,9 +938,8 @@ function gatherCars() {
       boite(carBoxesAll, nCarBoxAll++, CAB_OFF[c.shape] * c.dir, 0.84, CAB_LEN[c.shape], CAB_H[c.shape], 1.54, 11, col[0], col[1], col[2]);
     }
   }
-  // MUMBAI : préchauffage : pendant les premières images, un animal invisible (sous le sol) force la compilation du programme
-  // des monuments dès le chargement, au lieu d'un gel d'une seconde la première fois qu'un chien ou la Porte entre à l'écran
-  if ((gatherCars.n = (gatherCars.n || 0) + 1) < 4) { const b = world.road.at(p.s + 30, tA);
+  // MUMBAI : préchauffage pour l'idole uniquement quand un événement est proche
+  if (world.evt && (gatherCars.n = (gatherCars.n || 0) + 1) < 4) { const b = world.road.at(p.s + 30, tA);
     drawList.push({ s: p.s + 30, d: 0, y: -40, heading: b.th, yawRel: 0, roll: 0, pitch: 0, wheel: 0, brake: 0, steer: 0, v: 0, hero: 0,
       paint: [0.5, 0.4, 0.3], paint2: [0.5, 0.4, 0.3], stripes: 0, th: b.th, shape: [7, 0, 0], len: 1, ech: 1 }); }
   // MUMBAI : les animaux des rues, tracés au rayon : ils flânent de quelques mètres autour de leur place, ou dorment
@@ -1279,9 +1282,63 @@ window.game.casse = casse;       // CASSE
 window.game.ville = ville;
 window.game.roam = roam;
 window.game.acteurs = acteurs;
-if (Q.get('libre') === '1' || Q.get('libre') === 'moto') roam.entrer(Q.get('libre') === 'moto' ? 'moto' : null);
-if (CAP) {
-  window.__frame = (ms) => { tick(ms / 1000); };
-  window.__shot = (q = 0.92) => canvas.toDataURL('image/jpeg', q);
-  window.__ready = true;
-} else requestAnimationFrame(loop);
+  // Start inside Postal Ground Free Roam facing the Samata Pravesh gate by default (unless ?vue, ?bot, or ?libre=0)
+  const qLibre = Q.get('libre');
+  const startGround = !Q.has('vue') && !BOT && qLibre !== '0';
+  if (qLibre === 'moto') roam.entrer('moto', true);
+  else if (qLibre === '1' || startGround) roam.entrer(null, true);
+
+  async function warmCacheInBackground() {
+    if (!('caches' in window)) return;
+    try {
+      const cache = await caches.open('yavatmal-assets-v1');
+      const urls = [];
+      for (const n of NOMS) urls.push(`persos/${n}.bin`, `persos/${n}.jpg`);
+      for (const d of ['fx', 'moto']) {
+        const list = await fetch(`sons/${d}/liste.json`).then(r => r.ok ? r.json() : []).catch(() => []);
+        for (const f of list) urls.push(`sons/${d}/${f}.mp3`);
+      }
+      const sJson = await fetch('sons/sons.json').then(r => r.ok ? r.json() : null).catch(() => null);
+      if (sJson) for (const n of [...(sJson.boucles || []), ...(sJson.coups || [])]) urls.push(`sons/${n}.mp3`);
+      const next = (idx) => {
+        if (idx >= urls.length) return;
+        const u = urls[idx];
+        cache.match(u, { ignoreSearch: true }).then((hit) => hit ? null : fetch(u).then((res) => { if (res && res.ok) return cache.put(u, res); }).catch(() => {})).finally(() => setTimeout(() => next(idx + 1), lowPerf ? 180 : 80));
+      };
+      next(0);
+    } catch (_) {}
+  }
+
+  if (CAP) {
+    window.__frame = (ms) => { tick(ms / 1000); };
+    window.__shot = (q = 0.92) => canvas.toDataURL('image/jpeg', q);
+    window.__ready = true;
+    const ld = document.getElementById('loader'); if (ld) ld.remove();
+  } else {
+    (async () => {
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+      const ld = document.getElementById('loader');
+      const bar = document.getElementById('ld-bar');
+      const pctEl = document.getElementById('ld-pct');
+      const msgEl = document.getElementById('ld-msg');
+      const prog = (pct, msg) => {
+        if (bar) bar.style.width = `${Math.min(100, Math.round(pct))}%`;
+        if (pctEl) pctEl.textContent = `${Math.min(100, Math.round(pct))}%`;
+        if (msg && msgEl) msgEl.textContent = msg;
+      };
+      prog(18, 'Building Samata Maidan…');
+      let step = 22;
+      const tickProg = setInterval(() => { step = Math.min(82, step + 6); prog(step, 'Downloading 3D players & city assets…'); }, 140);
+      await loadPromise;
+      clearInterval(tickProg);
+      prog(90, 'Warming up graphics shaders…');
+      await new Promise((r) => requestAnimationFrame(r));
+      try { tick(0.016); } catch (_) {}
+      prog(100, 'Ready!');
+      if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 400); }
+      warmCacheInBackground();
+      requestAnimationFrame(loop);
+    })();
+  }

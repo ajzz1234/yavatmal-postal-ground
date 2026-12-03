@@ -53,16 +53,16 @@ function geometrie(dessin) {
   dessin(B, B.frame(0, 0, 0));
   const v = [], i = [];
   for (const c of B.chunks.values()) { const base = v.length / 15; for (const x of c.v) v.push(x); for (const k of c.i) i.push(base + k); }
-  return { v: new Float32Array(v), i: new Uint32Array(i) };
+  return { v: new Float32Array(v), i: new Uint16Array(i) };
 }
 
 function meshFootball() {
   return geometrie((B, F) => {
-    const r = 0.21;
-    F.ball(0, 0, 0, r, r, r, BLANC, M_PEINT, 14, 8);
+    const r = 0.25;
+    F.ball(0, 0, 0, r, r, r, BLANC, M_PEINT, 16, 10);
     // dark pentagon patches around the ball so spin is immediately visible
-    for (const [dx, dy, dz] of [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) {
-      F.ball(dx * r * 0.62, dy * r * 0.62, dz * r * 0.62, r * 0.48, r * 0.48, r * 0.48, NOIR, M_MAT, 8, 5);
+    for (const [dx, dy, dz] of [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0.7, 0.7, 0], [-0.7, 0.7, 0], [0, 0.7, 0.7], [0, 0.7, -0.7]]) {
+      F.ball(dx * r * 0.62, dy * r * 0.62, dz * r * 0.62, r * 0.45, r * 0.45, r * 0.45, NOIR, M_MAT, 8, 5);
     }
   });
 }
@@ -117,7 +117,7 @@ function matBall(p, rx, ry, rz, out) {
 const GOAL_N = { x: 8, z: 42, a: Math.PI - 0.30 };
 const GOAL_S = { x: -22, z: -56, a: -0.30 };
 const FIELD_Y = -0.055;
-const R_FB = 0.21, R_CB = 0.085;
+const R_FB = 0.25, R_CB = 0.085;
 
 export class Sports {
   constructor(gl) {
@@ -154,28 +154,30 @@ export class Sports {
       { x: 30.5, z: 24.5, cool: 0 },
     ];
     this.footballers = [
-      // Team A (attacks north goal [8, 42])
-      { team: 0, role: 'keeper', homeX: -21.0, homeZ: -52.5, x: -21.0, z: -52.5, th: 0.3, look: 'civil0', tirage: 0.12 },
-      { team: 0, role: 'mid', homeX: -14.0, homeZ: -20.0, x: -14.0, z: -20.0, th: 0.3, look: 'civil2', tirage: 0.18 },
-      { team: 0, role: 'striker', homeX: -8.0, homeZ: 6.0, x: -8.0, z: 6.0, th: 0.3, look: 'civil4', tirage: 0.22 },
-      // Team B (attacks south goal [-22, -56])
-      { team: 1, role: 'keeper', homeX: 7.0, homeZ: 38.5, x: 7.0, z: 38.5, th: 3.44, look: 'civil1', tirage: 0.65 },
-      { team: 1, role: 'mid', homeX: -3.0, homeZ: 12.0, x: -3.0, z: 12.0, th: 3.44, look: 'civil3', tirage: 0.72 },
-      { team: 1, role: 'striker', homeX: -13.0, homeZ: -18.0, x: -13.0, z: -18.0, th: 3.44, look: 'civil5', tirage: 0.80 },
+      // Team A (Saffron/Navy kits, attacks north goal [8, 42])
+      { team: 0, role: 'keeper', homeX: -21.0, homeZ: -52.5, x: -21.0, z: -52.5, th: 0.3, look: 'footA', tirage: 0.12 },
+      { team: 0, role: 'def', homeX: -16.5, homeZ: -31.0, x: -16.5, z: -31.0, th: 0.3, look: 'footA', tirage: 0.28 },
+      { team: 0, role: 'mid', homeX: -13.0, homeZ: -16.0, x: -13.0, z: -16.0, th: 0.3, look: 'footA', tirage: 0.44 },
+      { team: 0, role: 'striker', homeX: -7.5, homeZ: 6.0, x: -7.5, z: 6.0, th: 0.3, look: 'footA', tirage: 0.62 },
+      // Team B (Royal Blue/White kits, attacks south goal [-22, -56])
+      { team: 1, role: 'keeper', homeX: 7.0, homeZ: 38.5, x: 7.0, z: 38.5, th: 3.44, look: 'footB', tirage: 0.15 },
+      { team: 1, role: 'def', homeX: 2.0, homeZ: 18.0, x: 2.0, z: 18.0, th: 3.44, look: 'footB', tirage: 0.36 },
+      { team: 1, role: 'mid', homeX: -3.5, homeZ: -2.0, x: -3.5, z: -2.0, th: 3.44, look: 'footB', tirage: 0.54 },
+      { team: 1, role: 'striker', homeX: -12.5, homeZ: -18.0, x: -12.5, z: -18.0, th: 3.44, look: 'footB', tirage: 0.80 },
     ].map((p, i) => Object.assign(p, {
-      sport: 'football', y: 0, h: 1.68 + (i % 3) * 0.04, pv: 65, etat: 'actif', t: 0, cool: 0,
+      sport: 'football', y: 0, h: 1.70 + (i % 3) * 0.03, pv: 65, etat: 'actif', t: 0, cool: 0,
       phase: i * 1.1, kickAnim: 0, kickCool: 0, anim: { mode: 'repos' }, bras: 0, agace: 0, provoque: false,
     }));
 
     this.cricketers = [
-      { role: 'batsman', homeX: 0.4, homeZ: -11.9, x: 0.4, z: -11.9, th: 0.0, look: 'civil6', tirage: 0.08, bat: true },
-      { role: 'keeper', homeX: 0.5, homeZ: -15.0, x: 0.5, z: -15.0, th: 0.0, look: 'civil7', tirage: 0.42 },
-      { role: 'bowler', homeX: 0.5, homeZ: 11.5, x: 0.5, z: 11.5, th: Math.PI, look: 'civil0', tirage: 0.51 },
-      { role: 'fielder', homeX: 11.5, homeZ: -3.0, x: 11.5, z: -3.0, th: -1.57, look: 'civil2', tirage: 0.33 },
-      { role: 'fielder', homeX: 15.5, homeZ: -17.0, x: 15.5, z: -17.0, th: -1.0, look: 'civil4', tirage: 0.88 },
-      { role: 'fielder', homeX: 11.5, homeZ: 10.0, x: 11.5, z: 10.0, th: -2.2, look: 'civil1', tirage: 0.94 },
+      { role: 'batsman', homeX: 0.4, homeZ: -11.9, x: 0.4, z: -11.9, th: 0.0, look: 'cricket', tirage: 0.08, bat: true },
+      { role: 'keeper', homeX: 0.5, homeZ: -15.0, x: 0.5, z: -15.0, th: 0.0, look: 'cricket', tirage: 0.42 },
+      { role: 'bowler', homeX: 0.5, homeZ: 11.5, x: 0.5, z: 11.5, th: Math.PI, look: 'cricket', tirage: 0.51 },
+      { role: 'fielder', homeX: 11.5, homeZ: -3.0, x: 11.5, z: -3.0, th: -1.57, look: 'cricket', tirage: 0.33 },
+      { role: 'fielder', homeX: 15.5, homeZ: -17.0, x: 15.5, z: -17.0, th: -1.0, look: 'cricket', tirage: 0.88 },
+      { role: 'fielder', homeX: 11.5, homeZ: 10.0, x: 11.5, z: 10.0, th: -2.2, look: 'cricket', tirage: 0.94 },
     ].map((p, i) => Object.assign(p, {
-      sport: 'cricket', y: 0, h: 1.67 + (i % 3) * 0.04, pv: 65, etat: 'actif', t: 0, cool: 0,
+      sport: 'cricket', y: 0, h: 1.69 + (i % 3) * 0.03, pv: 65, etat: 'actif', t: 0, cool: 0,
       phase: i * 0.9, swingAnim: 0, anim: { mode: 'repos' }, bras: 1, agace: 0, provoque: false,
     }));
     this.cricketPhase = 'runup';
@@ -183,7 +185,7 @@ export class Sports {
   }
 
   actors(camX, camZ) {
-    if (Math.hypot(camX, camZ) > 170) return [];
+    if (Math.hypot(camX, camZ) > 260) return [];
     const out = [];
     for (const p of this.footballers) out.push(p);
     for (const p of this.cricketers) out.push(p);
@@ -449,7 +451,7 @@ export class Sports {
     if (bat.etat === 'actif') {
       if (bat.swingAnim > 0) {
         bat.swingAnim = Math.max(0, bat.swingAnim - dt);
-        bat.anim = { mode: 'poing', t: 1 - bat.swingAnim / 0.46, bras: 1, var: 0 };
+        bat.anim = { mode: 'bat', t: 1 - bat.swingAnim / 0.46, bras: 1, var: 0 };
       } else if (this.cricketPhase !== 'runup') {
         bat.anim = { mode: 'garde' };
       }
@@ -539,11 +541,27 @@ export class Sports {
     const hx = P[27], hy = P[28], hz = P[29];
     const ex = P[24], ey = P[25], ez = P[26];
     let ux = hx - ex, uy = hy - ey, uz = hz - ez;
-    // Angle bat forward & slightly down from the hand; swing forward during attack
-    const act = a.anim && (a.anim.mode === 'poing' || a.anim.mode === 'pied') ? Math.sin(Math.PI * clamp(a.anim.t || 0, 0, 1)) : 0;
-    let bx = ux * 0.25 - 0.18 - act * 0.45;
-    let by = uy * 0.45 - 0.72 + act * 0.85;
-    let bz = uz * 0.45 + 0.65 + act * 0.55;
+    let bx, by, bz;
+    if (a.anim && a.anim.mode === 'bat') {
+      const t = clamp(a.anim.t || 0, 0, 1);
+      // Realistic sweep: cocked back over right shoulder -> whips across horizontally forward at impact (t~0.45) -> follow-through left
+      const sw = clamp((t - 0.20) / 0.45, 0, 1);
+      const ang = -1.65 + sw * 3.15;
+      const lift = t < 0.25 ? 0.55 : t < 0.60 ? -0.10 + (a.anim.smash ? 0.35 : 0) : 0.65;
+      bx = Math.sin(ang);
+      by = lift;
+      bz = Math.cos(ang);
+    } else if (a.anim && (a.anim.mode === 'poing' || a.anim.mode === 'pied')) {
+      const act = Math.sin(Math.PI * clamp(a.anim.t || 0, 0, 1));
+      bx = ux * 0.25 - 0.18 - act * 0.45;
+      by = uy * 0.45 - 0.72 + act * 0.85;
+      bz = uz * 0.45 + 0.65 + act * 0.55;
+    } else {
+      // Casual carry: angled forward & down naturally along forearm
+      bx = ux * 0.35 - 0.10;
+      by = uy * 0.45 - 0.68;
+      bz = uz * 0.45 + 0.52;
+    }
     const bl = Math.hypot(bx, by, bz) || 1; bx /= bl; by /= bl; bz /= bl;
     // Transform local hand & bat axis into world coordinates (minus origin)
     const wp = [a.x - origin.x + c * hx + s * hz, (a.y || 0) + (a.alt || 0) + hy, a.z - origin.z - s * hx + c * hz];
