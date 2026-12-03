@@ -396,20 +396,22 @@ export class Weapons {
     let aimYaw = roam.cam.libre > 0.05 ? roam.cam.yaw : j.th;
     const cp0 = Math.cos(clamp(roam.cam.pitch - 0.12, -0.78, 0.45));
     let dx = Math.sin(aimYaw) * cp0, dy = clamp(-roam.cam.pitch + 0.08, -0.35, 0.82), dz = Math.cos(aimYaw) * cp0;
+    let lockKind = null;
     if ((this.active === 'gun' || this.active === 'rpg') && roam.forces) {
       const candidates = [];
-      if (roam.forces.heli && !roam.forces.heli.departing) candidates.push({ x: roam.forces.heli.x, y: roam.forces.heli.y - 0.4, z: roam.forces.heli.z });
-      if (roam.forces.tank && roam.mode !== 'tank') candidates.push({ x: roam.forces.tank.x, y: (roam.forces.tank.hy || 0) + 1.1, z: roam.forces.tank.z });
-      let bestAng = 0.52;
+      if (roam.forces.heli && !roam.forces.heli.departing) candidates.push({ kind: 'eheli', x: roam.forces.heli.x, y: roam.forces.heli.y - 0.3, z: roam.forces.heli.z });
+      if (roam.forces.tank && roam.mode !== 'tank') candidates.push({ kind: 'tank', x: roam.forces.tank.x, y: (roam.forces.tank.hy || 0) + 1.1, z: roam.forces.tank.z });
+      let bestAng = this.active === 'rpg' ? 0.78 : 0.56;
       for (const tg of candidates) {
         const tx = tg.x - j.x, tz = tg.z - j.z, hd = Math.hypot(tx, tz);
-        if (hd < 2 || hd > 95) continue;
+        if (hd < 2 || hd > 105) continue;
         const aDiff = Math.abs(ecartAngle(Math.atan2(tx, tz) - aimYaw));
         if (aDiff < bestAng) {
           bestAng = aDiff;
           const ty = tg.y - (j.y + 1.45);
           dx = tx; dy = ty; dz = tz;
           aimYaw = Math.atan2(tx, tz);
+          lockKind = tg.kind;
         }
       }
     }
@@ -440,7 +442,7 @@ export class Weapons {
       this.fireCool = 0.85;
       this._synth('rpg', roam);
       const ox = j.x + Math.sin(j.th) * 0.9, oy = j.y + 1.52, oz = j.z + Math.cos(j.th) * 0.9;
-      this.rockets.push({ x: ox, y: oy, z: oz, dx: vx, dy: vy, dz: vz, v: 42, t: 0, maxT: 3.5 });
+      this.rockets.push({ x: ox, y: oy, z: oz, dx: vx, dy: vy, dz: vz, v: 46, t: 0, maxT: 3.5, lockKind });
       if (roam.crash) {
         roam.crash.gNow = roam.sup || 0;
         roam.crash.fum(0, 2, ox - vx * 0.7, oy, oz - vz * 0.7, -vx * 4, 0.6, -vz * 4, 1.0, 0.3, 0.6, 0.6, 0.6, 0.5, 0.8);
@@ -589,13 +591,28 @@ export class Weapons {
     const O = roam.obst, ents = this.rockets.length ? roam.gun.entites() : null;
     for (let i = this.rockets.length - 1; i >= 0; i--) {
       const q = this.rockets[i];
-      q.t += dt; q.v = Math.min(86, q.v + 55 * dt);
+      q.t += dt; q.v = Math.min(92, q.v + 55 * dt);
+      if (q.lockKind && roam.forces) {
+        const tg = q.lockKind === 'eheli' ? roam.forces.heli : roam.forces.tank;
+        if (tg && !tg.departing) {
+          const ty = q.lockKind === 'eheli' ? tg.y - 0.3 : (tg.hy || 0) + 1.1;
+          const tx = tg.x - q.x, tdy = ty - q.y, tz = tg.z - q.z, tl = Math.hypot(tx, tdy, tz) || 1;
+          q.dx = lerp(q.dx, tx / tl, 1 - Math.exp(-dt * 7.5));
+          q.dy = lerp(q.dy, tdy / tl, 1 - Math.exp(-dt * 7.5));
+          q.dz = lerp(q.dz, tz / tl, 1 - Math.exp(-dt * 7.5));
+          const ql = Math.hypot(q.dx, q.dy, q.dz) || 1; q.dx /= ql; q.dy /= ql; q.dz /= ql;
+        }
+      }
       q.x += q.dx * q.v * dt; q.y += q.dy * q.v * dt; q.z += q.dz * q.v * dt;
       if (roam.crash) {
         roam.crash.gNow = Math.max(0, O.haut(q.x, q.z, 0.2, q.y + 0.3));
         roam.crash.fum(0, 2, q.x - q.dx * 0.9, q.y - q.dy * 0.9, q.z - q.dz * 0.9, (Math.random() - 0.5) * 0.8, 0.3, (Math.random() - 0.5) * 0.8, 1.1, 0.22, 0.55, 0.55, 0.55, 0.5, 0.9);
       }
       let boom = q.t > q.maxT || q.y <= Math.max(0, O.haut(q.x, q.z, 0.15, 999)) + 0.08;
+      if (!boom && roam.forces && roam.forces.heli && !roam.forces.heli.departing) {
+        const eh = roam.forces.heli;
+        if (Math.hypot(q.x - eh.x, q.y - eh.y, q.z - eh.z) < 5.2) boom = true;
+      }
       if (!boom && ents) for (const en of ents) if (Math.hypot(q.x - en.x, q.z - en.z) < en.ray + 0.85 && q.y > en.y - 0.4 && q.y < en.y + en.h + 0.8) { boom = true; break; }
       if (boom) {
         this.rockets.splice(i, 1);

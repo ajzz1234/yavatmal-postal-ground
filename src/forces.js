@@ -71,63 +71,70 @@ function buildGeo(fn) {
 
 function meshTankHull() {
   return buildGeo((B, F) => {
-    const s = { noSolid: true };
-    const armor = lin('#485734'), darkArmor = lin('#344025'), steel = lin('#20241d'), track = lin('#181a16');
-    const tire = lin('#2b2f26'), saffron = lin('#ff8c1a'), green = lin('#138808'), light = lin('#fff2bf'), tail = lin('#ff2418');
-    // Main armored lower & upper hull
-    F.box(0, 0.56, 0.0, 2.38, 0.52, 5.15, darkArmor, 1, s);
-    F.box(0, 0.90, -0.08, 2.32, 0.28, 4.75, armor, 1, s);
-    F.box(0, 0.72, 2.52, 2.28, 0.34, 0.65, armor, 1, s); // sloped front glacis feel
-    // Engine deck louver & exhaust rear
-    F.box(0, 1.06, -1.68, 1.95, 0.08, 1.35, steel, 1, s);
-    F.box(-0.78, 0.94, -2.56, 0.32, 0.16, 0.16, steel, 1, s);
-    F.box(0.78, 0.94, -2.56, 0.32, 0.16, 0.16, steel, 1, s);
-    // Side armored track skirts + left/right heavy track pods
+    const s = { noSolid: true, bottom: true };
+    const armor = lin('#4d5e37'), darkArmor = lin('#364326'), steel = lin('#21261f'), track = lin('#171915');
+    const wheel = lin('#2f3529'), saffron = lin('#ff8c1a'), white = lin('#f2f2f2'), green = lin('#138808'), light = lin('#fff2bf'), tail = lin('#ff2418');
+    // Main armored lower tub & upper hull Deck (flush y0..y1)
+    F.box(0, 0.24, 0.0, 2.30, 0.62, 5.10, darkArmor, 1, s);     // lower armored hull (y: 0.24..0.86)
+    F.box(0, 0.78, -0.06, 2.52, 0.34, 4.95, armor, 1, s);        // upper sponsons & deck (y: 0.78..1.12)
+    F.box(0, 0.56, 2.48, 2.34, 0.42, 0.72, armor, 1, s);         // heavy front glacis armor (y: 0.56..0.98)
+    // Engine deck louver & rear twin exhausts
+    F.box(0, 1.12, -1.68, 2.02, 0.10, 1.38, steel, 1, s);
+    F.box(-0.78, 0.96, -2.56, 0.34, 0.18, 0.18, steel, 1, s);
+    F.box(0.78, 0.96, -2.56, 0.34, 0.18, 0.18, steel, 1, s);
+    // Left & Right full armored track assemblies + skirts + roadwheels
     for (const side of [-1, 1]) {
-      F.box(side * 1.34, 0.42, 0.0, 0.56, 0.72, 5.28, track, 0, s);
-      F.box(side * 1.38, 0.66, 0.0, 0.62, 0.24, 5.36, darkArmor, 1, s);
+      F.box(side * 1.38, 0.02, 0.0, 0.58, 0.76, 5.24, track, 0, s);      // solid tracks touching ground (y: 0.02..0.78)
+      F.box(side * 1.42, 0.66, 0.0, 0.64, 0.32, 5.36, darkArmor, 1, s);  // side armored skirts (y: 0.66..0.98)
       for (let w = -2.1; w <= 2.15; w += 0.85) {
-        F.box(side * 1.63, 0.31, w, 0.08, 0.44, 0.44, tire, 1, s);
+        F.box(side * 1.66, 0.08, w, 0.10, 0.46, 0.46, wheel, 1, s);
       }
-      // Army tricolor & ID plate on side skirts
-      F.box(side * 1.70, 0.68, 0.4, 0.03, 0.08, 0.46, saffron, 1, s);
-      F.box(side * 1.70, 0.60, 0.4, 0.03, 0.08, 0.46, green, 1, s);
+      // Clear Indian Army tricolor insignia on each skirt
+      F.box(side * 1.75, 0.84, 0.4, 0.04, 0.07, 0.52, saffron, 1, s);
+      F.box(side * 1.75, 0.77, 0.4, 0.04, 0.07, 0.52, white, 1, s);
+      F.box(side * 1.75, 0.70, 0.4, 0.04, 0.07, 0.52, green, 1, s);
     }
-    // Front headlamps & rear brake lamps
-    F.box(-0.88, 0.86, 2.66, 0.22, 0.14, 0.06, light, 2, s);
-    F.box(0.88, 0.86, 2.66, 0.22, 0.14, 0.06, light, 2, s);
-    F.box(-0.88, 0.84, -2.62, 0.24, 0.12, 0.06, tail, 2, s);
-    F.box(0.88, 0.84, -2.62, 0.24, 0.12, 0.06, tail, 2, s);
+    // Front headlamps & rear tail lamps
+    F.box(-0.88, 0.74, 2.86, 0.24, 0.14, 0.08, light, 2, s);
+    F.box(0.88, 0.74, 2.86, 0.24, 0.14, 0.08, light, 2, s);
+    F.box(-0.88, 0.84, -2.56, 0.26, 0.14, 0.08, tail, 2, s);
+    F.box(0.88, 0.84, -2.56, 0.26, 0.14, 0.08, tail, 2, s);
   });
 }
 
 function meshTankTurret() {
   return buildGeo((B, F) => {
-    const s = { noSolid: true };
-    const armor = lin('#50613a'), darkArmor = lin('#394729'), steel = lin('#222620'), bore = lin('#111310');
-    // Turret ring & composite turret head
-    F.box(0, 1.15, 0.12, 1.85, 0.16, 2.1, steel, 1, s);
-    F.box(0, 1.44, 0.06, 2.18, 0.48, 2.62, armor, 1, s);
-    F.box(0, 1.46, 1.42, 1.74, 0.38, 0.56, darkArmor, 1, s); // gun mantlet
-    F.box(0, 1.50, -1.34, 1.88, 0.36, 0.62, darkArmor, 1, s); // turret bustle
-    // Commander cupola + roof coaxial MG
-    F.box(-0.56, 1.76, -0.18, 0.62, 0.22, 0.62, darkArmor, 1, s);
-    F.box(0.56, 1.78, 0.12, 0.16, 0.22, 0.92, steel, 1, s);
-    // 120mm main smoothbore cannon + bore evacuator + muzzle
-    B.tube([0, 1.45, 1.45], [0, 1.46, 5.15], 0.12, 0.10, darkArmor, 1, 10, true, true);
-    B.tube([0, 1.455, 2.65], [0, 1.458, 3.35], 0.16, 0.16, armor, 1, 10, true, true);
-    B.tube([0, 1.46, 5.10], [0, 1.46, 5.32], 0.13, 0.13, bore, 1, 10, true, true);
+    const s = { noSolid: true, bottom: true };
+    const armor = lin('#54673d'), darkArmor = lin('#3a482a'), steel = lin('#21251f');
+    // Turret base collar sits flush inside hull deck (y: 1.06..1.26) & solid armored turret (y: 1.22..1.78)
+    F.box(0, 1.06, 0.10, 1.98, 0.22, 2.18, steel, 1, s);
+    F.box(0, 1.22, 0.04, 2.26, 0.54, 2.68, armor, 1, s);
+    F.box(0, 1.28, 1.38, 1.78, 0.42, 0.62, darkArmor, 1, s);  // heavy gun mantlet
+    F.box(0, 1.32, -1.36, 1.92, 0.40, 0.66, darkArmor, 1, s); // rear turret bustle
+    // Commander cupola + roof coaxial MG mount
+    F.box(-0.56, 1.74, -0.18, 0.64, 0.22, 0.64, darkArmor, 1, s);
+    F.box(0.56, 1.74, 0.12, 0.18, 0.22, 0.96, steel, 1, s);
+  });
+}
+
+function meshTankBarrel() {
+  return buildGeo((B) => {
+    const armor = lin('#54673d'), darkArmor = lin('#3a482a'), bore = lin('#111310');
+    // Local origin at turret trunnion pivot (0, 1.50, 1.35) so cannon can elevate smoothly up/down!
+    B.tube([0, 0, 0.0], [0, 0, 3.95], 0.13, 0.105, darkArmor, 1, 12, true, true);
+    B.tube([0, 0, 1.25], [0, 0, 2.05], 0.17, 0.17, armor, 1, 12, true, true);
+    B.tube([0, 0, 3.85], [0, 0, 4.12], 0.135, 0.135, bore, 1, 12, true, true);
   });
 }
 
 function meshTankDriver() {
   return buildGeo((B, F) => {
-    const s = { noSolid: true };
+    const s = { noSolid: true, bottom: true };
     const helmet = lin('#2e3722'), skin = lin('#9c6848'), olive = lin('#4a5a32'), visor = lin('#15181c');
-    F.box(-0.56, 1.94, -0.18, 0.38, 0.26, 0.30, olive, 0, s); // shoulders
-    F.box(-0.56, 2.14, -0.16, 0.22, 0.22, 0.22, skin, 0, s); // face
-    F.box(-0.56, 2.22, -0.16, 0.26, 0.16, 0.26, helmet, 1, s); // tank crew helmet
-    F.box(-0.56, 2.18, -0.04, 0.18, 0.06, 0.04, visor, 1, s); // goggles
+    F.box(-0.56, 1.92, -0.18, 0.40, 0.26, 0.32, olive, 0, s);
+    F.box(-0.56, 2.16, -0.16, 0.24, 0.22, 0.24, skin, 0, s);
+    F.box(-0.56, 2.34, -0.16, 0.28, 0.16, 0.28, helmet, 1, s);
+    F.box(-0.56, 2.24, -0.04, 0.20, 0.07, 0.06, visor, 1, s);
   });
 }
 
@@ -174,6 +181,7 @@ export class Forces {
     this.meshes = {
       hull: mount(meshTankHull()),
       turret: mount(meshTankTurret()),
+      barrel: mount(meshTankBarrel()),
       driver: mount(meshTankDriver()),
       sphere: mount(meshSphere()),
       cyl: mount(meshCyl()),
@@ -322,7 +330,7 @@ export class Forces {
       if (q.choc) continue;
       const th = Math.atan2(j.x - x, j.z - z);
       this.tank = {
-        x, z, th, turretYaw: th, v: 0, hy: 0, hvy: 0, hp: 220,
+        x, z, th, turretYaw: th, cannonPitch: 0.04, v: 0, hy: 0, hvy: 0, hp: 220,
         hasDriver: true, stolen: false, fireCd: 2.2, mgCd: 0, smokeT: 0, aiT: 0,
       };
       return;
@@ -394,19 +402,34 @@ export class Forces {
     roam.annoncer();
   }
 
+  _aimAtHeli(roam, yaw, basePitch) {
+    const tk = this.tank, h = this.heli;
+    if (!tk || !h || h.departing) return null;
+    const dx = h.x - tk.x, dz = h.z - tk.z, hd = Math.hypot(dx, dz);
+    if (hd < 3 || hd > 95) return null;
+    const ang = Math.atan2(dx, dz);
+    if (Math.abs(ecartAngle(ang - yaw)) > 0.62 && roam.cam.pitch > 0.08) return null;
+    const dy = (h.y - 0.3) - ((tk.hy || 0) + 1.50);
+    const L = Math.hypot(dx, dy, dz) || 1;
+    return { yaw: ang, pitch: Math.asin(clamp(dy / L, -0.2, 0.85)), dx: dx / L, dy: dy / L, dz: dz / L, h };
+  }
+
   fireCannon(roam) {
     const tk = this.tank;
     if (!tk || roam.mode !== 'tank' || tk.fireCd > 0 || roam.message) return false;
-    tk.fireCd = 1.05;
-    const yaw = tk.turretYaw;
-    const pitch = clamp(-roam.cam.pitch * 0.65 + 0.04, -0.15, 0.55);
+    tk.fireCd = 0.95;
+    let yaw = tk.turretYaw;
+    let pitch = clamp(-roam.cam.pitch * 0.95 + 0.05, -0.15, 0.82);
+    const lock = this._aimAtHeli(roam, yaw, pitch);
+    if (lock) { yaw = lock.yaw; pitch = lock.pitch; tk.turretYaw = yaw; }
+    tk.cannonPitch = pitch;
     const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(yaw) * cp;
-    const ox = tk.x + Math.sin(yaw) * 5.2, oy = (tk.hy || 0) + 1.46, oz = tk.z + Math.cos(yaw) * 5.2;
-    this.shells.push({ x: ox, y: oy, z: oz, dx, dy, dz, spd: 115, t: 0, enemy: false });
+    const bx = tk.x + Math.sin(yaw) * 1.35 + dx * 4.1, by = (tk.hy || 0) + 1.50 + dy * 4.1, bz = tk.z + Math.cos(yaw) * 1.35 + dz * 4.1;
+    this.shells.push({ x: bx, y: by, z: bz, dx, dy, dz, spd: 120, t: 0, enemy: false, lockHeli: !!lock });
     if (roam.crash) {
       roam.crash.gNow = 0;
-      for (let i = 0; i < 6; i++) roam.crash.etinc(ox, oy, oz, dx * 18 + (Math.random() - 0.5) * 6, dy * 18 + Math.random() * 4, dz * 18 + (Math.random() - 0.5) * 6, 1);
-      roam.crash.fum(2, 1, ox, oy, oz, dx * 6, 1.8, dz * 6, 1.4, 0.55, 0.72, 0.68, 0.62, 0.6, 0.9);
+      for (let i = 0; i < 6; i++) roam.crash.etinc(bx, by, bz, dx * 18 + (Math.random() - 0.5) * 6, dy * 18 + Math.random() * 4, dz * 18 + (Math.random() - 0.5) * 6, 1);
+      roam.crash.fum(2, 1, bx, by, bz, dx * 6, 1.8, dz * 6, 1.4, 0.55, 0.72, 0.68, 0.62, 0.6, 0.9);
     }
     roam.bosse = Math.min(1, (roam.bosse || 0) + 0.65);
     if (roam.sound && roam.sound.pret) roam.sound.play('explosion_1', { gain: 0.75, rate: 0.92, sortie: 'film' });
@@ -417,13 +440,15 @@ export class Forces {
   fireMG(roam) {
     const tk = this.tank;
     if (!tk || roam.mode !== 'tank' || tk.mgCd > 0 || roam.message) return false;
-    tk.mgCd = 0.14;
-    const yaw = tk.turretYaw + (Math.random() - 0.5) * 0.04;
-    const pitch = clamp(-roam.cam.pitch * 0.6 + 0.01, -0.18, 0.52);
+    tk.mgCd = 0.13;
+    let yaw = tk.turretYaw + (Math.random() - 0.5) * 0.03;
+    let pitch = clamp(-roam.cam.pitch * 0.95 + 0.03, -0.18, 0.82);
+    const lock = this._aimAtHeli(roam, tk.turretYaw, pitch);
+    if (lock) { yaw = lock.yaw + (Math.random() - 0.5) * 0.02; pitch = lock.pitch + (Math.random() - 0.5) * 0.02; }
     const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(yaw) * cp;
-    const ox = tk.x + Math.sin(yaw) * 1.8, oy = (tk.hy || 0) + 1.82, oz = tk.z + Math.cos(yaw) * 1.8;
-    const hitPos = this._raycastHit(roam, ox, oy, oz, dx, dy, dz, 110, 48);
-    this.tracers.push({ x0: ox, y0: oy, z0: oz, x1: hitPos[0], y1: hitPos[1], z1: hitPos[2], t: 0, dur: 0.12, col: [1.0, 0.78, 0.2], w: 0.04 });
+    const ox = tk.x + Math.sin(yaw) * 1.8, oy = (tk.hy || 0) + 1.85, oz = tk.z + Math.cos(yaw) * 1.8;
+    const hitPos = this._raycastHit(roam, ox, oy, oz, dx, dy, dz, 115, 48);
+    this.tracers.push({ x0: ox, y0: oy, z0: oz, x1: hitPos[0], y1: hitPos[1], z1: hitPos[2], t: 0, dur: 0.14, col: [1.0, 0.78, 0.2], w: 0.05 });
     if (roam.sound && roam.sound.pret) roam.sound.play('choc_leger_1', { gain: 0.45, rate: 1.5, sortie: 'film' });
     return true;
   }
@@ -525,6 +550,9 @@ export class Forces {
       const steer = e ? -e.cote : 0;
       tk.th += steer * 1.65 * dt * (tk.v < -0.5 ? -1 : 1);
       tk.turretYaw = vers(tk.turretYaw, roam.cam.yaw, 1 - Math.exp(-dt * 7.5));
+      const wantPitch = clamp(-roam.cam.pitch * 0.95 + 0.04, -0.15, 0.78);
+      const lock = this._aimAtHeli(roam, tk.turretYaw, wantPitch);
+      tk.cannonPitch = lerp(tk.cannonPitch || 0.04, lock ? lock.pitch : wantPitch, 1 - Math.exp(-dt * 7.5));
       tk.x += Math.sin(tk.th) * tk.v * dt;
       tk.z += Math.cos(tk.th) * tk.v * dt;
       Object.assign(j, { x: tk.x, z: tk.z, th: tk.th, v: Math.abs(tk.v), y: 0 });
@@ -608,6 +636,14 @@ export class Forces {
     for (let i = this.shells.length - 1; i >= 0; i--) {
       const q = this.shells[i];
       q.t += dt;
+      if (q.lockHeli && this.heli && !this.heli.departing) {
+        const tx = this.heli.x - q.x, ty = (this.heli.y - 0.3) - q.y, tz = this.heli.z - q.z;
+        const tl = Math.hypot(tx, ty, tz) || 1;
+        q.dx = lerp(q.dx, tx / tl, 1 - Math.exp(-dt * 7));
+        q.dy = lerp(q.dy, ty / tl, 1 - Math.exp(-dt * 7));
+        q.dz = lerp(q.dz, tz / tl, 1 - Math.exp(-dt * 7));
+        const ql = Math.hypot(q.dx, q.dy, q.dz) || 1; q.dx /= ql; q.dy /= ql; q.dz /= ql;
+      }
       q.x += q.dx * q.spd * dt;
       q.y += q.dy * q.spd * dt;
       q.z += q.dz * q.spd * dt;
@@ -621,7 +657,7 @@ export class Forces {
         if (q.y <= g + 0.1) boom = true;
       }
       if (!boom && !q.enemy && this.heli && !this.heli.departing) {
-        if (Math.hypot(q.x - this.heli.x, q.y - this.heli.y, q.z - this.heli.z) < 5.5) boom = true;
+        if (Math.hypot(q.x - this.heli.x, q.y - this.heli.y, q.z - this.heli.z) < 6.8) boom = true;
       }
       if (!boom && q.t > 0.1 && Math.hypot(q.x - roam.j.x, q.z - roam.j.z) < 2.2 && q.enemy) boom = true;
       if (!boom && !q.enemy && q.t > 0.09) {
@@ -668,12 +704,19 @@ export class Forces {
     const gl = this.gl, ox = origin.x, oz = origin.z;
     if (this.tank) {
       const tk = this.tank, ty = tk.hy || 0;
-      gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+      // Disable backface culling in Yavatmal's mirrored projection (same as Helico & Ville) so all armor faces render 100% solid!
+      gl.disable(gl.CULL_FACE);
       matSRT(tk.x - ox, ty, tk.z - oz, tk.th, 0, 1, 1, 1, this.m);
       this._drawSolid(this.meshes.hull, this.m, setCommon);
       matSRT(tk.x - ox, ty, tk.z - oz, tk.turretYaw, 0, 1, 1, 1, this.m);
       this._drawSolid(this.meshes.turret, this.m, setCommon);
-      if (tk.hasDriver) this._drawSolid(this.meshes.driver, this.m, setCommon);
+      const bx = tk.x + Math.sin(tk.turretYaw) * 1.35, bz = tk.z + Math.cos(tk.turretYaw) * 1.35;
+      matSRT(bx - ox, ty + 1.50, bz - oz, tk.turretYaw, -(tk.cannonPitch || 0.04), 1, 1, 1, this.m);
+      this._drawSolid(this.meshes.barrel, this.m, setCommon);
+      if (tk.hasDriver) {
+        matSRT(tk.x - ox, ty, tk.z - oz, tk.turretYaw, 0, 1, 1, 1, this.m);
+        this._drawSolid(this.meshes.driver, this.m, setCommon);
+      }
     }
 
     if (this.shells.length || this.tracers.length || this.heli) {

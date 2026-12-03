@@ -244,7 +244,7 @@ export class Roam {
       if (!this.actif || !p || e.pointerId !== p.id) return;
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       p.x = e.clientX; p.y = e.clientY;
-      this.cam.yaw -= dx * 0.0065; this.cam.pitch = clamp(this.cam.pitch + dy * 0.0042, -0.10, 1.25); this.cam.libre = 1.8;
+      this.cam.yaw -= dx * 0.0065; this.cam.pitch = clamp(this.cam.pitch + dy * 0.0042, -0.62, 1.25); this.cam.libre = 1.8;
     });
     addEventListener('pointerup', (e) => {
       if (e.pointerType !== 'touch' && this.gun.feu) this.gun.feu = false;
@@ -1258,8 +1258,8 @@ export class Roam {
       else if (wId === 'kame') { t = '<kbd>Click / J</kbd> KAMEHAMEHA!! · <kbd>U</kbd> Switch'; act = () => this.frapper('poing'); }
       else if (wId !== 'fist') { t = '<kbd>Click / J</kbd> Fire / Use · <kbd>U</kbd> Switch weapon'; act = () => this.frapper('poing'); }
     } else if (this.mode === 'tank' && this.forces && this.forces.tank) {
-      const tk = this.forces.tank;
-      t = `<kbd>Click / J</kbd> 120mm Cannon ${tk.fireCd > 0 ? 'Loading…' : 'READY'} · <kbd>K</kbd> MG · Armor ${Math.round(tk.hp)} · <kbd>F</kbd> Exit`;
+      const tk = this.forces.tank, lock = this.forces._aimAtHeli(this, tk.turretYaw, 0);
+      t = `<kbd>Click / J</kbd> 120mm ${lock ? 'LOCKED ON CHOPPER!' : (tk.fireCd > 0 ? 'Loading…' : 'READY')} · <kbd>K</kbd> MG · Armor ${Math.round(tk.hp)} · <kbd>F</kbd> Exit`;
       act = () => this.monter();
     } else if (this.mode === 'moto' || this.mode === 'auto') {
       const nosPct = Math.round(this.nos || 0), hp = Math.round(this.mode === 'auto' && this.auto.crashBody ? (this.auto.crashBody.hp ?? 100) : (this.moto.hp ?? 100));
