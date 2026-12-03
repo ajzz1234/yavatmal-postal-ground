@@ -120,8 +120,9 @@ const fail = (msg) => { errBox.textContent = msg; errBox.style.display = 'block'
 const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: CAP });
 if (!gl) { fail('WebGL2 indisponible sur cet appareil.'); throw new Error('no webgl2'); }
 const dbgRen = (() => { try { const ext = gl.getExtension('WEBGL_debug_renderer_info'); return ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : ''; } catch (_) { return ''; } })();
-const softGpu = /(swiftshader|llvmpipe|software|microsoft basic)/i.test(dbgRen);
-const lowGpu = softGpu || /(intel|uhd|iris|hd graphics|vega\s?\d|radeon\(tm\) graphics)/i.test(dbgRen);
+const softGpu = !isTouch && /(swiftshader|llvmpipe|software|microsoft basic)/i.test(dbgRen);
+const lowGpu = !isTouch && (softGpu || /(intel|uhd|iris|hd graphics|vega\s?\d|radeon\(tm\) graphics)/i.test(dbgRen));
+const pcLow = !isTouch && lowGpu;
 
 let LDR = Q.has('ldr') || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
 const hdrFmt = () => (LDR
@@ -222,7 +223,7 @@ try {
 } catch (e) { fail(String(e.message || e)); throw e; }
 // la ville : bâtie une fois pour toutes à partir de la carte
 let ville;
-try { ville = new Ville(gl, { shadowSize: (lowPerf || lowGpu) ? 1536 : 2048 }); } catch (e) { fail(String(e.message || e)); throw e; }
+try { ville = new Ville(gl, { shadowSize: (isTouch || lowPerf || pcLow) ? 1536 : 2048 }); } catch (e) { fail(String(e.message || e)); throw e; }
 
 // --- géométrie ---
 const F = Float32Array.BYTES_PER_ELEMENT;
@@ -328,12 +329,12 @@ function uploadWorld(quoi = 'tout') {
 }
 
 // --- cibles de rendu et résolution ---
-const SCALES = (lowPerf || lowGpu) ? [0.90, 0.76, 0.64, 0.54] : [1, 0.86, 0.74, 0.62];
+const SCALES = isTouch ? [0.95, 0.82, 0.72] : pcLow ? [0.90, 0.76, 0.64, 0.54] : [1, 0.86, 0.74, 0.62];
 const fixedScale = num('scale', 0);
-let scaleIdx = 0;      // adaptive scaling keeps Chrome smooth without removing detail
+let scaleIdx = 0;      // full original clarity on phone; adaptive scaling on PC Chrome
 const T = { scene: null, ldr: null, down: [], up: [] };
 let tirSuite = 0;      // DÉTAIL : compteur des tirages par voiture
-const NB = (lowPerf || lowGpu) ? 4 : 5;
+const NB = pcLow ? 4 : 5;
 function allocTargets() {
   freeTarget(gl, T.scene); freeTarget(gl, T.ldr);
   T.down.forEach(t => freeTarget(gl, t)); T.up.forEach(t => freeTarget(gl, t));
@@ -350,9 +351,9 @@ function allocTargets() {
   }
 }
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, num('dpr', (lowPerf || lowGpu) ? 1.15 : 1.5));
+  const dpr = Math.min(window.devicePixelRatio || 1, num('dpr', isTouch ? 1.35 : pcLow ? 1.15 : 1.5));
   let w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
-  const m = Math.max(w, h), cap = (lowPerf || lowGpu) ? 1280 : 1600;
+  const m = Math.max(w, h), cap = isTouch ? 1440 : pcLow ? 1280 : 1600;
   if (m > cap) { w = Math.round(w * cap / m); h = Math.round(h * cap / m); }
   w = Math.max(2, w); h = Math.max(2, h);
   if (canvas.width !== w || canvas.height !== h || !T.scene) { canvas.width = w; canvas.height = h; allocTargets(); }
@@ -656,7 +657,7 @@ const carsA = new Float32Array(32), carsB = new Float32Array(32);
 const carRot = new Float32Array(9);
 const drawList = [];
 const parked = [];
-const NSDF = num('nsdf', (lowPerf || lowGpu) ? 7 : 14), MAXCARBOX = 2400;
+const NSDF = num('nsdf', isTouch ? 8 : pcLow ? 7 : 14), MAXCARBOX = 2400;
 const carBoxes = new Float32Array(MAXCARBOX * 16), carBoxesAll = new Float32Array(MAXCARBOX * 16);
 let nCarBox = 0, nCarBoxAll = 0;
 const tB = {};
@@ -800,7 +801,7 @@ function drawWorld(principal) {
 }
 
 // Cube d'environnement : la scène vue depuis la voiture, pour de vraies réflexions sur la carrosserie.
-const ENV = { on: Q.get('env') !== '0', size: num('envsize', (lowPerf || lowGpu) ? 64 : 96), palms: !isTouch && !lowGpu, tex: null, fbs: [], tick: 0, pos: [0, 1, 0],
+const ENV = { on: Q.get('env') !== '0', size: num('envsize', (isTouch || pcLow) ? 64 : 96), palms: !isTouch && !pcLow, tex: null, fbs: [], tick: 0, pos: [0, 1, 0],
   faces: [
     { f: [1, 0, 0], r: [0, 0, -1], u: [0, -1, 0] }, { f: [-1, 0, 0], r: [0, 0, 1], u: [0, -1, 0] },
     { f: [0, 1, 0], r: [1, 0, 0], u: [0, 0, 1] }, { f: [0, -1, 0], r: [1, 0, 0], u: [0, 0, -1] },
@@ -837,9 +838,12 @@ function renderEnv(cx, cz) {
   if (!ENV.on) return;
   ENV.tick++;
   if (ENV.tick > 6) {
-    if (QUAL.niveau >= 2) return;
-    const mod = roam.actif && roam.mode !== 'auto' ? 10 : (lowPerf || lowGpu) ? 4 : 2;
-    if (ENV.tick % mod !== 0) return;
+    if (isTouch) { if (ENV.tick % 2 === 1) return; }
+    else {
+      if (QUAL.niveau >= 2) return;
+      const mod = roam.actif && roam.mode !== 'auto' ? 10 : pcLow ? 4 : 2;
+      if (ENV.tick % mod !== 0) return;
+    }
   }
   // YAVATMAL : la ville est dense : une face du cube par image suffit (toutes au démarrage)
   const faces = [[0, 4, 1, 5, 2, 4, 0, 5, 1, 3][ENV.tick % 10]];
