@@ -1,5 +1,5 @@
 // Yavatmal — Offline-First Persistent Local Device Service Worker
-const CACHE = 'yavatmal-local-v4';
+const CACHE = 'yavatmal-local-v7';
 
 const APP_SHELL = [
   './',
@@ -15,6 +15,7 @@ const APP_SHELL = [
   './src/crash.js',
   './src/crash_cam.js',
   './src/crash_phys.js',
+  './src/forces.js',
   './src/glx.js',
   './src/gunship.js',
   './src/habits.js',

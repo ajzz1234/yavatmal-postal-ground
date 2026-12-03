@@ -395,6 +395,7 @@ export class Gunship {
       r.blesser(n, 150 * f * f + 40 * f, dx / nh, dz / nh, 1.2 + 3.5 * f);
     }
     r.crime(0.7);
+    if (r.forces) r.forces.hitExplosive(x, y, z, R, 110 * k, r);
     // le contrecoup sur la machine si on est trop près
     if (!propre && h && !h.detruit) { const dh = Math.hypot(h.x - x, h.y - y, h.z - z); if (dh < 8) this.abimer((1 - dh / 8) * 38); }
   }

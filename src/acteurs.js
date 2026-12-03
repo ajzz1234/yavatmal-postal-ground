@@ -280,7 +280,9 @@ export class Acteurs {
       const jeune = await brut('coureur');
       this.monter('heros', enTenue(jeune, 'tapori'), 4);
       this.monter('dada', enTenue(await brut('lin'), 'dada'), 4);
-      this.monter('police', enTenue(await brut('chemise'), 'police'), 4);
+      const copBase = await brut('chemise');
+      this.monter('police', enTenue(copBase, 'police'), 4);
+      this.monter('army', enTenue(copBase, 'army'), 4);
       this.monter('footA', enTenue(jeune, 'footA'), 4);
       this.monter('footB', enTenue(jeune, 'footB'), 4);
       this.monter('cricket', enTenue(jeune, 'cricket'), 4);

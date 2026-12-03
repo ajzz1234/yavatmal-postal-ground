@@ -82,6 +82,7 @@ uniform highp sampler2D uDepth;
 uniform vec4 uDof;         // x: focus distance (m), y: aperture strength (0 = off), z: max CoC blur radius, w: crisp hero deadzone (m)
 uniform float uNear;       // active camera near plane (0.2 roam, 0.4 drive)
 uniform float uBokeh;      // >0.5 enables optical circular highlight bokeh (GTA 5/6 High mode)
+uniform vec4 uEnvFog;      // xyz: linear environmental mist color, w: low-intensity mist amount
 float zLin(vec2 uv){
   float n = uNear > 0.0 ? uNear : 0.4;
   float d = texture(uDepth, uv).r * 2.0 - 1.0;
@@ -124,26 +125,25 @@ void main(){
     }
     col = acc / ws;
   }
-  // >>> PROFONDEUR de champ + GTA 5/6 main-character focus & gradual far background bokeh
+  // >>> PROFONDEUR de champ + GTA 5/6 main-character focus, ultra-light far blur & low-intensity environmental fog
+  float zCenter = zLin(uv);
   if (uDof.y > 0.0) {
-    float z = zLin(uv), c = cocDe(z);
-    if (c > 0.00035) {
+    float z = zCenter, c = cocDe(z);
+    if (c > 0.0002) {
       bool optical = uBokeh > 0.5;
-      float ws = optical ? 0.9 : 1.0;
+      float ws = optical ? 1.15 : 1.0;
       vec3 acc = col * ws;
       float a0 = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
       if (optical) {
-        for (int i = 1; i <= 24; i++) {
-          float r = sqrt(float(i) / 24.0) * c, an = float(i) * 2.39996 + a0;
+        for (int i = 1; i <= 18; i++) {
+          float r = sqrt(float(i) / 18.0) * c, an = float(i) * 2.39996 + a0;
           vec2 q = clamp(uv + vec2(cos(an) / uAspect, sin(an)) * r, vec2(0.001), vec2(0.999));
           float zs = zLin(q);
-          // Protect sharp foreground / mid-ground objects from bleeding into far background bokeh
           float fg = zs >= z - 0.5 ? 1.0 : clamp(cocDe(zs) / max(c, 1e-4), 0.0, 1.0);
           vec3 s = dec(texture(uScene, q).rgb);
           float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
-          // Soft-compress extreme 1px HDR specular glints so optical bokeh stays silky without dotted fireflies
-          if (lum > 2.4) s *= (2.4 + (lum - 2.4) * 0.08) / lum;
-          float bokehW = 1.0 + smoothstep(0.85, 2.4, min(lum, 2.4)) * 0.4;
+          if (lum > 2.2) s *= (2.2 + (lum - 2.2) * 0.06) / lum;
+          float bokehW = 1.0 + smoothstep(0.9, 2.2, min(lum, 2.2)) * 0.28;
           float w = fg * bokehW;
           acc += s * w; ws += w;
         }
@@ -158,6 +158,11 @@ void main(){
       }
       col = acc / ws;
     }
+  }
+  if (uEnvFog.w > 0.001) {
+    float fd = max(0.0, zCenter - 28.0);
+    float fogAmt = (1.0 - exp(-fd * 0.0034)) * uEnvFog.w * (1.0 - smoothstep(4500.0, 14000.0, zCenter));
+    col = mix(col, uEnvFog.rgb, clamp(fogAmt, 0.0, uEnvFog.w));
   }
   // <<< PROFONDEUR
   col += dec(texture(uBloom, uv).rgb) * uBloomK;

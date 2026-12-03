@@ -166,6 +166,11 @@ export const ARMES = [
   { id: 'kame', nom: 'Kamehameha (DBZ)', price: 3500, desc: 'Ultimate DBZ Ki Wave! Charge & obliterate 10% of the area including buildings.', badge: 'KAME' },
 ];
 
+export const SHIELDS = [
+  { id: 'vest', nom: 'Tactical Shield (+150 Armor)', price: 400, cap: 150, desc: 'Ballistic vest that absorbs 150 damage from police/army gunfire.' },
+  { id: 'juggernaut', nom: 'Heavy Assault Shield (+250 Full)', price: 900, cap: 250, desc: 'Full 250 Shield + heals 100 HP — survive 5-star gunfire to reach & steal the Tank!' },
+];
+
 export class Weapons {
   constructor(gl) {
     this.gl = gl;
@@ -247,6 +252,41 @@ export class Weapons {
     bal.textContent = '₹ ' + (roam ? roam.argent : 0).toLocaleString('en-IN');
     const list = this.modal.querySelector('.arm-list');
     list.innerHTML = '';
+    const j = roam && roam.j;
+    for (const sh of SHIELDS) {
+      const curShield = j ? (j.shield || 0) : 0;
+      const full = curShield >= sh.cap && (sh.id !== 'juggernaut' || (j && j.pv >= (j.maxPv || 250)));
+      const afford = roam && roam.argent >= sh.price;
+      const row = document.createElement('div');
+      row.className = 'arm-item shield';
+      row.innerHTML = `<div class="arm-info"><b>${sh.nom}</b><span>${sh.desc}</span></div>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      if (full) {
+        btn.textContent = 'ACTIVE';
+        btn.disabled = true;
+      } else {
+        btn.textContent = 'BUY ₹' + sh.price.toLocaleString('en-IN');
+        btn.className = afford ? 'buy' : 'cant';
+      }
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        if (!roam || !roam.j) return;
+        if (roam.argent >= sh.price) {
+          roam.argent -= sh.price;
+          roam.j.shield = Math.max(roam.j.shield || 0, sh.cap);
+          if (sh.id === 'juggernaut') roam.j.pv = Math.min(roam.j.maxPv || 250, roam.j.pv + 100);
+          roam.fx('demarrage', { gain: 0.85, rate: 1.35 });
+          roam.dire([`${sh.nom} equipped! Shield ${Math.round(roam.j.shield)} ready!`]);
+        } else {
+          roam.fx('bequille', { gain: 0.5, rate: 0.7 });
+          roam.dire([`₹${(sh.price - roam.argent).toLocaleString('en-IN')} aur chahiye!`]);
+        }
+        this._renderShop(roam);
+      });
+      row.appendChild(btn);
+      list.appendChild(row);
+    }
     for (const w of ARMES) {
       const own = this.owned.has(w.id), eq = this.active === w.id, afford = roam && roam.argent >= w.price;
       const row = document.createElement('div');
@@ -431,6 +471,18 @@ export class Weapons {
       cr.etinc(hx, hy, hz, -dx * 5 + (Math.random() - 0.5) * 4, 2 + Math.random() * 3, -dz * 5 + (Math.random() - 0.5) * 4, 1);
     }
     roam.crime(0.18);
+    if (roam.forces && roam.forces.heli && !roam.forces.heli.departing) {
+      const h = roam.forces.heli, fh = Math.hypot(h.x - ox, h.z - oz);
+      if (fh < 95) {
+        const t = ((h.x - ox) * dx + (h.y - oy) * dy + (h.z - oz) * dz);
+        if (t > 2 && t < bestT) {
+          const px = ox + dx * t, py = oy + dy * t, pz = oz + dz * t;
+          if (Math.hypot(px - h.x, pz - h.z) < 4.5 && Math.abs(py - h.y) < 3.2) {
+            roam.forces._damageHeli(48, roam);
+          }
+        }
+      }
+    }
     if (hitEnt) {
       if (hitEnt.k === 'pnj') roam.blesser(hitEnt.n, 42, dx, dz, 0.5);
       else if (hitEnt.k === 'passant') {

@@ -7,6 +7,7 @@ import { Rx100 } from './rx100.js';
 import { Helico } from './helico.js';
 import { Sports } from './sports.js';
 import { Weapons } from './weapons.js';
+import { Forces } from './forces.js';
 import { Roam } from './roam.js';
 import { MotosFixes } from './motosfixes.js';
 import { BOX_VS, BOX_FS, PALM_VS, PALM_FS, PEOPLE_VS, PEOPLE_FS, CARD_VS, CARD_FS, BIRD_VS, BIRD_FS } from './sh_objects.js';
@@ -637,12 +638,12 @@ if (Q.get('mesh') === '1') heroMesh.load(Q.get('glb') || 'car/coupe.glb').then((
 // >>> PIETONS passants en volume près de la caméra ; sans leurs fichiers (ou avec ?pietons=0), les silhouettes plates restent partout
 const pietons = new Pietons3d(gl);
 // YAVATMAL : le mode libre, ses personnages et la RX100
-const acteurs = new Acteurs(gl), rx100 = new Rx100(gl), helico = new Helico(gl), sports = new Sports(gl), weapons = new Weapons(gl);
+const acteurs = new Acteurs(gl), rx100 = new Rx100(gl), helico = new Helico(gl), sports = new Sports(gl), weapons = new Weapons(gl), forces = new Forces(gl);
 // les deux-roues garés du décor : de vraies RX100 qui tombent, glissent et se renversent en dominos (motosfixes.js)
 const fixes = new MotosFixes();
 crash.fixes = fixes;      // le souffle des explosions les jette à terre
 fixes.ctx = { crash, son: (nom, gain) => { if (sound.pret) sound.play(nom, { gain }); }, etincelles: (x, y, z, vx, vz, s) => { for (let i = 0; i < 3; i++) crash.spark(x, y, z, vx, vz, s); } };
-const roam = new Roam({ world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes, sports, weapons });
+const roam = new Roam({ world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes, sports, weapons, forces });
 // les véhicules de la circulation que l'on peut voler, et à quoi ils ressemblent une fois au volant
 roam.aspectDe = (c) => {
   const g = G(c);
@@ -824,7 +825,8 @@ function drawWorld(principal) {
     pietons.draw(setCommon);
     { const drawGens = scene ? scene.gens : ambientGens; if (drawGens && drawGens.length) acteurs.draw(setCommon, drawGens, world.origin); }
     { const fixe = fixes.liste(cam.pos[0] + world.origin.x, cam.pos[2] + world.origin.z, cam.f[0], cam.f[2]), lm = (scene ? scene.motos.concat(motosCasse) : motosCasse).concat(fixe); if (lm.length) rx100.draw(setCommon, lm, world.origin); }
-    helico.draw(setCommon, roam.gun.liste(), world.origin);      // l'hélicoptère de l'académie Natraj : posé sur son toit, ou en vol avec ses roquettes
+    { const hl = roam.gun.liste(); if (forces.heli) hl.machines.push(forces.heli); helico.draw(setCommon, hl, world.origin); }      // l'hélicoptère de l'académie Natraj + 5-star police attack chopper
+    forces.draw(setCommon, world.origin, roam);
     sports.draw(setCommon, world.origin, roam, time);
     weapons.draw(setCommon, world.origin, roam, time);
     // <<< PIETONS
@@ -1161,23 +1163,29 @@ function render() {
   // >>> CRASH fondu de remise sur la route, flou réduit pendant le ralenti
   pr.set('uExposure', P_EXPOSURE * crash.expo * METEO.expo).set('uBlur', flouK * num('blur', 0) * Math.min(0.085, 0.045 * Math.pow(p.v / 52, 1.1)) * crash.blurK);
   // <<< CRASH
-  // >>> PROFONDEUR de champ : crash-cam cine lens + GTA V visible-range focus with gradual far bokeh (High only)
+  // >>> PROFONDEUR de champ : crash-cam cine lens + subtle far GTA focus blur & low-intensity environmental fog
   { const cc = crash.cam, dofEnabled = Q.get('dof') !== '0';
     const crashOn = cc.on && dofEnabled;
     const isHigh = GFX_MODES[gfxIdx].id === 'high';
     const gtaBokeh = !crashOn && isHigh && bokehOn && dofEnabled && (roam.actif || !crash.actif);
     const onFoot = roam.actif && roam.mode === 'pied';
     const zf = crashOn ? Math.max(1.5, Math.hypot(cc.ps - cc.fs, cc.pd - cc.fd, cc.py - cc.fy))
-             : (onFoot ? 46.0 : 65.0);
-    const deadzone = crashOn ? 0.0 : (onFoot ? 190.0 : 220.0);
+             : (onFoot ? 56.0 : 75.0);
+    const deadzone = crashOn ? 0.0 : (onFoot ? 210.0 : 240.0);
     const aperture = crashOn ? num('dof', 1) * 0.024 / (4 * 1.8 * cam.tanY * cam.tanY)
                    : gtaBokeh ? Math.min(1.0, Math.max(0.5, num('dof', 1)))
                    : 0;
-    const maxCoc = crashOn ? 0.017 : 0.0044;
+    const maxCoc = crashOn ? 0.017 : 0.0019;
+    const night = METEO.atmo[1], rain = METEO.atmo[2], cloud = METEO.atmo[0];
+    const mistK = gtaBokeh ? (0.16 + rain * 0.14) : (isHigh ? 0.09 : 0.05);
+    const fogR = 0.78 * (1 - night * 0.84) * (1 - cloud * 0.35) + 0.12 * night;
+    const fogG = 0.56 * (1 - night * 0.76) * (1 - cloud * 0.28) + 0.16 * night;
+    const fogB = 0.38 * (1 - night * 0.58) * (1 - cloud * 0.10) + 0.26 * night;
     pr.set('uDepth', 2)
       .set('uNear', roam.actif ? 0.2 : 0.4)
       .set('uBokeh', gtaBokeh ? 1 : 0)
-      .set('uDof', zf, aperture, maxCoc, deadzone);
+      .set('uDof', zf, aperture, maxCoc, deadzone)
+      .set('uEnvFog', fogR, fogG, fogB, mistK);
     tex(2, S.depthTex); }
   // <<< PROFONDEUR
   tex(0, S.tex); tex(1, low.tex);
@@ -1390,20 +1398,22 @@ window.game.acteurs = acteurs;
   if (qLibre === 'moto') roam.entrer('moto', true);
   else if (qLibre === '1' || startGround) {
     roam.entrer(null, true).then(() => {
-      const spot = Q.get('spot'), cash = Number(Q.get('cash'));
+      const spot = Q.get('spot'), cash = Number(Q.get('cash')), stars = Number(Q.get('stars')), shield = Number(Q.get('shield'));
       if (Number.isFinite(cash) && cash > 0) roam.argent = cash;
+      if (Number.isFinite(stars) && stars > 0) { roam.recherche = Math.min(5, stars); roam.delit = 0; }
+      if (Number.isFinite(shield) && shield > 0 && roam.j) roam.j.shield = Math.min(roam.j.maxShield || 250, shield);
       if (spot === 'sbi') { Object.assign(roam.j, { x: -87.5, z: 373.5, th: -0.29 }); roam.cam.yaw = -0.29; }
       else if (spot === 'hospital') { Object.assign(roam.j, { x: -89.5, z: 2.2, th: -1.98 }); roam.cam.yaw = -1.98; }
       else if (spot === 'jet') { Object.assign(roam.j, { x: 0, z: 0, th: 0 }); roam.cam.yaw = 0; }
     });
   }
 
-  const CACHE_NAME = 'yavatmal-local-v2';
+  const CACHE_NAME = 'yavatmal-local-v7';
   const CORE_FILES = [
     './', './index.html', './manifest.webmanifest',
     './src/acteurs.js', './src/ajzz.js', './src/audio.js', './src/boutiques.js', './src/carmesh.js',
     './src/carte.js', './src/casse.js', './src/crash.js', './src/crash_cam.js', './src/crash_phys.js',
-    './src/glx.js', './src/gunship.js', './src/habits.js', './src/helico.js', './src/main.js',
+    './src/forces.js', './src/glx.js', './src/gunship.js', './src/habits.js', './src/helico.js', './src/main.js',
     './src/mapdata.js', './src/meshes.js', './src/mocap_data.js', './src/motosfixes.js', './src/oeuf.js',
     './src/persos_gen.js', './src/pietons3d.js', './src/raga.js', './src/roam.js', './src/rx100.js',
     './src/score.js', './src/sfx.js', './src/sh_car.js', './src/sh_carmesh.js', './src/sh_casse.js',

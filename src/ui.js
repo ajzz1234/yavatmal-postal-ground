@@ -392,7 +392,9 @@ function minicarte() {
     if (r) {      // en mode libre : la moto, la voiture, les havaldars
       const point = (v, teinte, lettre) => { if (!v) return; ctx.save(); ctx.translate(px(v.x) - px(x), py(v.z) - py(z)); ctx.rotate(-cap); ctx.fillStyle = teinte; ctx.beginPath(); ctx.arc(0, 0, 8, 0, 6.29); ctx.fill(); if (lettre) { ctx.fillStyle = '#fff'; ctx.fillText(lettre, 0, 5); } ctx.restore(); };
       point(r.moto, '#c4121f', 'R'); point(r.auto, '#2a6fdb', 'P');
-      for (const n of r.police) point(n, Math.floor(t / 220) % 2 ? '#ff3030' : '#3060ff');
+      if (r.tank) point(r.tank, '#5a8f3d', 'T');
+      if (r.eHeli) point(r.eHeli, '#ff3030', 'H');
+      for (const n of r.police) point(n, n.type === 'army' ? '#65a30d' : Math.floor(t / 220) % 2 ? '#ff3030' : '#3060ff');
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.translate(W / 2, H * 0.62); ctx.rotate(r ? -r.cap : -p.yaw);
