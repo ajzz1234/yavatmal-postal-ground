@@ -346,6 +346,9 @@ let gfxIdx = (() => {
 const SCALES = isTouch ? [0.95, 0.82, 0.72] : [1, 0.92, 0.85, 0.74];
 const fixedScale = num('scale', 0);
 let scaleIdx = isTouch ? 0 : gfxIdx;      // sharp phone defaults untouched; PC follows preset scale
+let bokehOn = (() => {
+  try { return localStorage.getItem('ytl_bokeh') !== '0'; } catch (_) { return true; }
+})();
 const T = { scene: null, ldr: null, down: [], up: [] };
 let tirSuite = 0;      // DÉTAIL : compteur des tirages par voiture
 const NB = 5;
@@ -361,6 +364,14 @@ function applyGfxPreset() {
 window.__gfx = {
   modes: GFX_MODES,
   get: () => gfxIdx,
+  isHigh: () => GFX_MODES[gfxIdx].id === 'high',
+  getBokeh: () => bokehOn && GFX_MODES[gfxIdx].id === 'high',
+  getBokehPref: () => bokehOn,
+  setBokeh: (v) => {
+    bokehOn = !!v;
+    try { localStorage.setItem('ytl_bokeh', bokehOn ? '1' : '0'); } catch (_) {}
+    dispatchEvent(new CustomEvent('gfxchange', { detail: { i: gfxIdx, nom: GFX_MODES[gfxIdx].nom, id: GFX_MODES[gfxIdx].id, bokehOnly: true } }));
+  },
   set: (i) => {
     gfxIdx = ((i % GFX_MODES.length) + GFX_MODES.length) % GFX_MODES.length;
     gfxManual = true;
@@ -1150,11 +1161,23 @@ function render() {
   // >>> CRASH fondu de remise sur la route, flou réduit pendant le ralenti
   pr.set('uExposure', P_EXPOSURE * crash.expo * METEO.expo).set('uBlur', flouK * num('blur', 0) * Math.min(0.085, 0.045 * Math.pow(p.v / 52, 1.1)) * crash.blurK);
   // <<< CRASH
-  // >>> PROFONDEUR de champ pendant les plans de crash : la mise au point suit le sujet de la caméra. Ouverture d'un objectif de cinéma
-  // (capteur de 24 mm, f/1,8) : les plans serrés en longue focale ont peu de profondeur, les plans larges restent nets.
-  { const cc = crash.cam, on = cc.on && Q.get('dof') !== '0';
-    const zf = on ? Math.max(1.5, Math.hypot(cc.ps - cc.fs, cc.pd - cc.fd, cc.py - cc.fy)) : 10;
-    pr.set('uDepth', 2).set('uDof', zf, on ? num('dof', 1) * 0.024 / (4 * 1.8 * cam.tanY * cam.tanY) : 0, 0.017);
+  // >>> PROFONDEUR de champ : crash-cam cine lens + GTA 5/6 hero-focus background bokeh (High setting only)
+  { const cc = crash.cam, dofEnabled = Q.get('dof') !== '0';
+    const crashOn = cc.on && dofEnabled;
+    const isHigh = GFX_MODES[gfxIdx].id === 'high';
+    const gtaBokeh = !crashOn && isHigh && bokehOn && dofEnabled && (roam.actif || !crash.actif);
+    const zf = crashOn ? Math.max(1.5, Math.hypot(cc.ps - cc.fs, cc.pd - cc.fd, cc.py - cc.fy))
+             : roam.actif ? Math.max(2.0, roam.camL || 4.2)
+             : 6.35;
+    const deadzone = crashOn ? 0.0 : (roam.actif && roam.mode === 'pied') ? 2.4 : 4.4;
+    const aperture = crashOn ? num('dof', 1) * 0.024 / (4 * 1.8 * cam.tanY * cam.tanY)
+                   : gtaBokeh ? Math.min(0.25, Math.max(0.11, num('dof', 1) * 0.017 / Math.max(0.06, cam.tanY * cam.tanY)))
+                   : 0;
+    const maxCoc = crashOn ? 0.017 : 0.0095;
+    pr.set('uDepth', 2)
+      .set('uNear', roam.actif ? 0.2 : 0.4)
+      .set('uBokeh', gtaBokeh ? 1 : 0)
+      .set('uDof', zf, aperture, maxCoc, deadzone);
     tex(2, S.depthTex); }
   // <<< PROFONDEUR
   tex(0, S.tex); tex(1, low.tex);

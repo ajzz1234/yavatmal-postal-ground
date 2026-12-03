@@ -218,9 +218,27 @@ pret(() => {
       gmenu.appendChild(b);
     });
     const gitems = [...gmenu.querySelectorAll('button')];
+    const gsep = document.createElement('div');
+    gsep.className = 'gfx-sep';
+    gmenu.appendChild(gsep);
+    const gboke = document.createElement('button');
+    gboke.id = 'gfxbokeh';
+    gboke.setAttribute('role', 'menuitemcheckbox');
+    gboke.innerHTML = `<span class="ms">blur_on</span><span>GTA Focus Bokeh</span><kbd></kbd>`;
+    gboke.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (!gfx.isHigh()) return;
+      gfx.setBokeh(!gfx.getBokehPref());
+    });
+    gmenu.appendChild(gboke);
     const gmarquer = () => {
       gitems.forEach((b, i) => { b.classList.toggle('sel', i === gfx.get()); b.setAttribute('aria-checked', i === gfx.get()); });
       gbtn.querySelector('.ms').textContent = gfx.modes[gfx.get()].icone;
+      const hi = gfx.isHigh(), on = gfx.getBokeh();
+      gboke.disabled = !hi;
+      gboke.classList.toggle('sel', hi && on);
+      gboke.setAttribute('aria-checked', String(hi && on));
+      gboke.querySelector('kbd').textContent = hi ? (on ? 'ON' : 'OFF') : 'High only';
     };
     const gfermer = () => { gmenu.classList.remove('on'); gbtn.classList.remove('open'); };
     gmarquer();
@@ -241,7 +259,11 @@ pret(() => {
     majCache();
     addEventListener('localcache', majCache);
     gmenu.appendChild(gstat);
-    addEventListener('gfxchange', (e) => { gmarquer(); bulle(gfx.modes[e.detail.i].icone, `${e.detail.nom} graphics`); });
+    addEventListener('gfxchange', (e) => {
+      gmarquer();
+      if (e.detail.bokehOnly) bulle('blur_on', gfx.getBokehPref() ? 'GTA Focus Bokeh ON' : 'GTA Focus Bokeh OFF');
+      else bulle(gfx.modes[e.detail.i].icone, `${e.detail.nom} graphics`);
+    });
   }
 
   // ---- la surprise : le cortège de Navratri et la grande idole de Durga Mata
