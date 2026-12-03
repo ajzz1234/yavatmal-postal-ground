@@ -88,6 +88,13 @@ float zLin(vec2 uv){
   return (2.0 * n * 26000.0) / ((26000.0 + n) - d * (26000.0 - n));
 }
 float cocDe(float z){
+  if (uBokeh > 0.5) {
+    // Realistic human / GTA V depth focus: hero + visible play area (0 .. uDof.x m) stay crisp,
+    // while only the far background gradually softens across uDof.w meters up to subtle max CoC uDof.z.
+    float t = clamp((z - uDof.x) / max(1.0, uDof.w), 0.0, 1.0);
+    t = t * t * (3.0 - 2.0 * t);
+    return uDof.z * t * clamp(uDof.y, 0.0, 1.0);
+  }
   float dz = max(0.0, abs(z - uDof.x) - uDof.w);
   float c = uDof.y * dz / max(0.25, z * uDof.x);
   return min(uDof.z, c);
@@ -117,12 +124,12 @@ void main(){
     }
     col = acc / ws;
   }
-  // >>> PROFONDEUR de champ + GTA 5/6 main-character focus & optical background bokeh
+  // >>> PROFONDEUR de champ + GTA 5/6 main-character focus & gradual far background bokeh
   if (uDof.y > 0.0) {
     float z = zLin(uv), c = cocDe(z);
-    if (c > 0.0009) {
+    if (c > 0.00035) {
       bool optical = uBokeh > 0.5;
-      float ws = optical ? 0.8 : 1.0;
+      float ws = optical ? 0.9 : 1.0;
       vec3 acc = col * ws;
       float a0 = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
       if (optical) {
@@ -130,13 +137,13 @@ void main(){
           float r = sqrt(float(i) / 24.0) * c, an = float(i) * 2.39996 + a0;
           vec2 q = clamp(uv + vec2(cos(an) / uAspect, sin(an)) * r, vec2(0.001), vec2(0.999));
           float zs = zLin(q);
-          // Protect crisp hero subject & foreground silhouettes from bleeding into background bokeh
-          float fg = zs >= z - 0.20 ? 1.0 : clamp(cocDe(zs) / max(r, 1e-4), 0.0, 1.0);
+          // Protect sharp foreground / mid-ground objects from bleeding into far background bokeh
+          float fg = zs >= z - 0.5 ? 1.0 : clamp(cocDe(zs) / max(c, 1e-4), 0.0, 1.0);
           vec3 s = dec(texture(uScene, q).rgb);
           float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
           // Soft-compress extreme 1px HDR specular glints so optical bokeh stays silky without dotted fireflies
           if (lum > 2.4) s *= (2.4 + (lum - 2.4) * 0.08) / lum;
-          float bokehW = 1.0 + smoothstep(0.85, 2.4, min(lum, 2.4)) * 0.45;
+          float bokehW = 1.0 + smoothstep(0.85, 2.4, min(lum, 2.4)) * 0.4;
           float w = fg * bokehW;
           acc += s * w; ws += w;
         }

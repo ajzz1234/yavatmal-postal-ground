@@ -1161,19 +1161,19 @@ function render() {
   // >>> CRASH fondu de remise sur la route, flou réduit pendant le ralenti
   pr.set('uExposure', P_EXPOSURE * crash.expo * METEO.expo).set('uBlur', flouK * num('blur', 0) * Math.min(0.085, 0.045 * Math.pow(p.v / 52, 1.1)) * crash.blurK);
   // <<< CRASH
-  // >>> PROFONDEUR de champ : crash-cam cine lens + GTA 5/6 hero-focus background bokeh (High setting only)
+  // >>> PROFONDEUR de champ : crash-cam cine lens + GTA V visible-range focus with gradual far bokeh (High only)
   { const cc = crash.cam, dofEnabled = Q.get('dof') !== '0';
     const crashOn = cc.on && dofEnabled;
     const isHigh = GFX_MODES[gfxIdx].id === 'high';
     const gtaBokeh = !crashOn && isHigh && bokehOn && dofEnabled && (roam.actif || !crash.actif);
+    const onFoot = roam.actif && roam.mode === 'pied';
     const zf = crashOn ? Math.max(1.5, Math.hypot(cc.ps - cc.fs, cc.pd - cc.fd, cc.py - cc.fy))
-             : roam.actif ? Math.max(2.0, roam.camL || 4.2)
-             : 6.35;
-    const deadzone = crashOn ? 0.0 : (roam.actif && roam.mode === 'pied') ? 2.4 : 4.4;
+             : (onFoot ? 46.0 : 65.0);
+    const deadzone = crashOn ? 0.0 : (onFoot ? 190.0 : 220.0);
     const aperture = crashOn ? num('dof', 1) * 0.024 / (4 * 1.8 * cam.tanY * cam.tanY)
-                   : gtaBokeh ? Math.min(0.25, Math.max(0.11, num('dof', 1) * 0.017 / Math.max(0.06, cam.tanY * cam.tanY)))
+                   : gtaBokeh ? Math.min(1.0, Math.max(0.5, num('dof', 1)))
                    : 0;
-    const maxCoc = crashOn ? 0.017 : 0.0095;
+    const maxCoc = crashOn ? 0.017 : 0.0044;
     pr.set('uDepth', 2)
       .set('uNear', roam.actif ? 0.2 : 0.4)
       .set('uBokeh', gtaBokeh ? 1 : 0)
