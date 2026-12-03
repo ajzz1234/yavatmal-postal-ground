@@ -1703,6 +1703,8 @@ export class Ville {
     this.ruinN = 0;
     this.ruinCount = 0;
     this.farTrees = FAR_TREES;
+    this.farDist = 750;
+    this.shadowOn = true;
     this.buildStatic();
     this.buildTrees();
     this.buildSigns();
@@ -1823,7 +1825,7 @@ export class Ville {
   }
   // Redraws the shadow map when the player has moved on or the sun has turned; fills this.shMat (from render space).
   updateShadow(focus, sun, origin, time) {
-    if (!this.shOk) return;
+    if (!this.shOk || !this.shadowOn) return;
     const gl = this.gl, R = 150;
     const A = this.shAt;
     const moved = !A || Math.hypot(focus[0] - A.x, focus[1] - A.z) > 48;
@@ -1912,7 +1914,7 @@ export class Ville {
       if (d > c.r) {
         const along = (dx * f[0] + dy * f[1] + dz * f[2]) / d;
         if (Math.acos(Math.max(-1, Math.min(1, along))) > half + Math.asin(Math.min(1, c.r / d))) continue;
-        if (d - c.r > 750 && c.r < 600) continue;
+        if (d - c.r > this.farDist && c.r < 600) continue;
       }
       gl.bindVertexArray(c.va); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 0);
       this.drawn += c.n / 3;

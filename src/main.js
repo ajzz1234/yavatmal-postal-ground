@@ -328,17 +328,53 @@ function uploadWorld(quoi = 'tout') {
   put(inst.card.ib, world.cards, world.nCards * 8);
 }
 
-// --- cibles de rendu et résolution ---
-const SCALES = isTouch ? [0.95, 0.82, 0.72] : pcLow ? [0.90, 0.76, 0.64, 0.54] : [1, 0.86, 0.74, 0.62];
+const GFX_MODES = [
+  { id: 'high', nom: 'High', icone: 'hd', scale: 1.0, bloom: 5, env: 1, shadows: 1, nsdf: 14, trees: 480, far: 720, animals: 1 },
+  { id: 'medium', nom: 'Medium', icone: 'tune', scale: 0.92, bloom: 2, env: 0, shadows: 1, nsdf: 6, trees: 300, far: 520, animals: 1 },
+  { id: 'low', nom: 'Low', icone: 'speed', scale: 0.85, bloom: 0, env: 0, shadows: 1, nsdf: 3, trees: 180, far: 380, animals: 0 },
+  { id: 'verylow', nom: 'Very Low', icone: 'bolt', scale: 0.72, bloom: 0, env: 0, shadows: 0, nsdf: 1, trees: 110, far: 280, animals: 0 },
+];
+let gfxManual = false;
+let gfxIdx = (() => {
+  if (isTouch) return 0;
+  try {
+    const saved = localStorage.getItem('ytl_gfx');
+    if (saved) { const idx = GFX_MODES.findIndex(m => m.id === saved); if (idx >= 0) { gfxManual = true; return idx; } }
+  } catch (_) {}
+  return softGpu ? 2 : lowGpu ? 1 : 0;
+})();
+const SCALES = isTouch ? [0.95, 0.82, 0.72] : [1, 0.92, 0.85, 0.74];
 const fixedScale = num('scale', 0);
-let scaleIdx = 0;      // full original clarity on phone; adaptive scaling on PC Chrome
+let scaleIdx = isTouch ? 0 : gfxIdx;      // sharp phone defaults untouched; PC follows preset scale
 const T = { scene: null, ldr: null, down: [], up: [] };
 let tirSuite = 0;      // DÉTAIL : compteur des tirages par voiture
-const NB = pcLow ? 4 : 5;
+const NB = 5;
+function applyGfxPreset() {
+  const gm = GFX_MODES[gfxIdx];
+  if (ville && !isTouch) {
+    ville.farTrees = gm.trees;
+    ville.farDist = gm.far;
+    ville.shadowOn = !!gm.shadows;
+    if (gm.shadows) ville.shAt = null;
+  }
+}
+window.__gfx = {
+  modes: GFX_MODES,
+  get: () => gfxIdx,
+  set: (i) => {
+    gfxIdx = ((i % GFX_MODES.length) + GFX_MODES.length) % GFX_MODES.length;
+    gfxManual = true;
+    try { localStorage.setItem('ytl_gfx', GFX_MODES[gfxIdx].id); } catch (_) {}
+    if (!isTouch) scaleIdx = Math.min(SCALES.length - 1, gfxIdx);
+    applyGfxPreset();
+    if (T.scene) allocTargets();
+    dispatchEvent(new CustomEvent('gfxchange', { detail: { i: gfxIdx, nom: GFX_MODES[gfxIdx].nom, id: GFX_MODES[gfxIdx].id } }));
+  },
+};
 function allocTargets() {
   freeTarget(gl, T.scene); freeTarget(gl, T.ldr);
   T.down.forEach(t => freeTarget(gl, t)); T.up.forEach(t => freeTarget(gl, t));
-  const sc = fixedScale > 0 ? fixedScale : SCALES[scaleIdx];
+  const sc = fixedScale > 0 ? fixedScale : (isTouch ? SCALES[scaleIdx] : GFX_MODES[gfxIdx].scale);
   const w = Math.max(64, Math.round(canvas.width * sc / 2) * 2), h = Math.max(64, Math.round(canvas.height * sc / 2) * 2);
   T.scene = makeTarget(gl, w, h, hdrFmt(), 'tex');      // PROFONDEUR : la profondeur est lue par le flou de mise au point
   T.ldr = makeTarget(gl, w, h, ldrFmt);
@@ -743,7 +779,7 @@ function setCommon(pr) {
   pr.set('uFeux', feux);       // CARREFOUR
   pr.set('uSunTint', METEO.tint); pr.set('uAtmo', METEO.atmo[0], METEO.atmo[1], METEO.atmo[2], METEO.flash);      // MUMBAI : la météo
   /* >>> CASSE hauteur de la voiture (ombre hors chaussée), trous des façades */ casse.communs(pr); /* <<< CASSE */
-  pr.set('uTown', 10); pr.set('uTownMat', ville.shMat); pr.set('uTownOn', ville.shOk ? 1 : 0);
+  pr.set('uTown', 10); pr.set('uTownMat', ville.shMat); pr.set('uTownOn', ville.shOk && ville.shadowOn ? 1 : 0);
   // >>> MAILLAGE ombre de la vraie silhouette sur la route (unité 4), sauf quand la voiture part en tonneau
   pr.set('uHeroSh', 4); pr.set('uHeroShMat', heroMesh.shMat); pr.set('uHeroShOn', heroMesh.ready && heroMesh.shOk && OMBRE_PROPRE && !crash.playerDyn ? 1 : 0);
   // <<< MAILLAGE
@@ -835,13 +871,13 @@ function initEnv() {
   perspective(ENV.proj, Math.PI / 2, 1, 0.3, 26000);
 }
 function renderEnv(cx, cz) {
-  if (!ENV.on) return;
+  if (!ENV.on || (!isTouch && !GFX_MODES[gfxIdx].env)) return;
   ENV.tick++;
   if (ENV.tick > 6) {
     if (isTouch) { if (ENV.tick % 2 === 1) return; }
     else {
       if (QUAL.niveau >= 2) return;
-      const mod = roam.actif && roam.mode !== 'auto' ? 10 : pcLow ? 4 : 2;
+      const mod = roam.actif && roam.mode !== 'auto' ? 10 : pcLow ? 4 : 3;
       if (ENV.tick % mod !== 0) return;
     }
   }
@@ -895,7 +931,8 @@ function gatherCars() {
   nCarBox = 0; nCarBoxAll = 0;
   const ox = world.origin.x, oz = world.origin.z;
   // MUMBAI : pendant un carambolage, moins de voitures tracées au rayon (les plus lointaines passent en boîtes) : la carte graphique ne cale pas
-  const nsdf = Math.min(crash.on && crash.bodies.length > 3 ? Math.min(NSDF, 9) : NSDF, QUAL.niveau === 2 ? 5 : QUAL.niveau === 1 ? 9 : 99);
+  const nsdfCap = isTouch ? NSDF : GFX_MODES[gfxIdx].nsdf;
+  const nsdf = Math.min(crash.on && crash.bodies.length > 3 ? Math.min(nsdfCap, 9) : nsdfCap, QUAL.niveau === 2 ? Math.min(5, nsdfCap) : QUAL.niveau === 1 ? Math.min(9, nsdfCap) : 99);
   for (let i = 0; i < autres.length; i++) {
     const c = autres[i], b = world.road.at(c.s, tA);
     const cx = Math.cos(b.th), sn = Math.sin(b.th), col = CAR_PAINTS[c.paint];
@@ -957,7 +994,7 @@ function gatherCars() {
     drawList.push({ s: p.s + 30, d: 0, y: -40, heading: b.th, yawRel: 0, roll: 0, pitch: 0, wheel: 0, brake: 0, steer: 0, v: 0, hero: 0,
       paint: [0.5, 0.4, 0.3], paint2: [0.5, 0.4, 0.3], stripes: 0, th: b.th, shape: [7, 0, 0], len: 1, ech: 1 }); }
   // MUMBAI : les animaux des rues, tracés au rayon : ils flânent de quelques mètres autour de leur place, ou dorment
-  for (const A of world.animaux) {
+  if (isTouch || GFX_MODES[gfxIdx].animals) for (const A of world.animaux) {
     if (A.s < p.s - 40 || A.s > p.s + (QUAL.niveau === 2 ? 0 : QUAL.niveau === 1 ? 70 : 160)) continue;      // MUMBAI : moins d'animaux en mode de secours
     const marche = !A.couche, u = time * (A.esp === 9 ? 0.06 : 0.11) / (A.amp / 4) + A.ph * 6.28;
     const s = A.s + (marche ? Math.sin(u) * A.amp : 0), dir = marche ? (Math.cos(u) >= 0 ? 1 : -1) : A.f, b = world.road.at(s, tA);
@@ -1032,7 +1069,7 @@ function render() {
     const monu = PR === P.mono;
     if (monu && !drawList.some(c => c.shape[0] > 4.5)) continue;
     setCommon(PR);
-    PR.set('uEnv', 2); PR.set('uEnvOn', ENV.on ? 1 : 0);
+    PR.set('uEnv', 2); PR.set('uEnvOn', ENV.on && (isTouch || GFX_MODES[gfxIdx].env) ? 1 : 0);
     PR.set('uBoxC', 0, 0.78, 0); PR.set('uBoxH', 1.09, 0.80, 2.50);
     for (const c of drawList) {
       if ((c.shape[0] > 4.5) !== monu) continue;
@@ -1079,21 +1116,25 @@ function render() {
 
   // halo lumineux
   gl.bindVertexArray(emptyVao);
-  let src = S;
-  for (let i = 0; i < NB; i++) {
-    const d = T.down[i];
-    fsPass(P.down, d, d.w, d.h).set('uTex', 0).set('uTexel', 0.5 / src.w, 0.5 / src.h).set('uFirst', i === 0 ? 1 : 0);
-    tex(0, src.tex);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    src = d;
-  }
-  let low = T.down[NB - 1];
-  for (let i = NB - 2; i >= 0; i--) {
-    const u = T.up[i];
-    fsPass(P.up, u, u.w, u.h).set('uTex', 0).set('uTex2', 1).set('uTexel', 1 / low.w, 1 / low.h).set('uSpread', 0.92);
-    tex(0, low.tex); tex(1, T.down[i].tex);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    low = u;
+  const bloomN = isTouch ? NB : Math.min(NB, GFX_MODES[gfxIdx].bloom);
+  let low = S;
+  if (bloomN > 0) {
+    let src = S;
+    for (let i = 0; i < bloomN; i++) {
+      const d = T.down[i];
+      fsPass(P.down, d, d.w, d.h).set('uTex', 0).set('uTexel', 0.5 / src.w, 0.5 / src.h).set('uFirst', i === 0 ? 1 : 0);
+      tex(0, src.tex);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      src = d;
+    }
+    low = T.down[bloomN - 1];
+    for (let i = bloomN - 2; i >= 0; i--) {
+      const u = T.up[i];
+      fsPass(P.up, u, u.w, u.h).set('uTex', 0).set('uTex2', 1).set('uTexel', 1 / low.w, 1 / low.h).set('uSpread', 0.92);
+      tex(0, low.tex); tex(1, T.down[i].tex);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      low = u;
+    }
   }
   // composition et étalonnage
   const a = world.road.at(p.s + 420, tA);
@@ -1105,7 +1146,7 @@ function render() {
   // MUMBAI : flou de vitesse adouci ; aucun dans les vues libres (exploration, cinéma, drone), où il brouillait toute la ville
   const CMb = CAM_MODES[camMode], flouK = 0 * (CMb.free || CMb.orbit || CMb.nom === 'Drone' ? 0 : 1) + 0.80 + 0.40 * Math.max(0, Math.min(1, (p.v - 25) / 30));      // MUMBAI : la vitesse se sent
   pr.set('uBlur', flouK * num('blur', 0) * Math.min(0.085, 0.045 * Math.pow(p.v / 52, 1.1))).set('uSunUv', sun[0], sun[1], sun[2] > 0 ? 1 : 0);
-  pr.set('uAspect', aspect).set('uExposure', P_EXPOSURE).set('uBloomK', P_BLOOM).set('uTime', time).set('uRays', num('rays', 0.045));
+  pr.set('uAspect', aspect).set('uExposure', P_EXPOSURE).set('uBloomK', bloomN > 0 ? P_BLOOM : 0).set('uTime', time).set('uRays', bloomN > 0 ? num('rays', 0.045) : 0);
   // >>> CRASH fondu de remise sur la route, flou réduit pendant le ralenti
   pr.set('uExposure', P_EXPOSURE * crash.expo * METEO.expo).set('uBlur', flouK * num('blur', 0) * Math.min(0.085, 0.045 * Math.pow(p.v / 52, 1.1)) * crash.blurK);
   // <<< CRASH
@@ -1216,16 +1257,24 @@ function tick(dt) {
 const perf = { acc: 0, n: 0, cool: 3, retry: 6, slow: 0 };
 function adapt(ms) {
   if (fixedScale > 0 || CAP) return;
-  if ((perf.warm = (perf.warm || 0) + ms) < 1800) return;
+  if (!isTouch && gfxManual) return;
+  if ((perf.warm = (perf.warm || 0) + ms) < (isTouch ? 6000 : 1800)) return;
   perf.acc += ms; perf.n++;
-  if (perf.acc < 900) return;
+  if (perf.acc < 950) return;
   const avg = perf.acc / perf.n;
   perf.acc = 0; perf.n = 0;
   perf.cool -= 1;
   perf.best = Math.min((perf.best || 16.7) * 1.01, avg);
   if (avg > 23.5) perf.slow++; else perf.slow = 0;
+  if (!isTouch) {
+    if (perf.slow >= 1 && gfxIdx < GFX_MODES.length - 1) {
+      gfxIdx++; applyGfxPreset(); allocTargets(); perf.slow = 0; perf.cool = perf.retry; perf.retry = Math.min(18, perf.retry * 2);
+      dispatchEvent(new CustomEvent('gfxchange', { detail: { i: gfxIdx, nom: GFX_MODES[gfxIdx].nom, id: GFX_MODES[gfxIdx].id } }));
+    }
+    return;
+  }
   const plancher = SCALES.length - 1;
-  if (perf.slow >= 1 && scaleIdx < plancher) { scaleIdx++; allocTargets(); perf.slow = 0; perf.cool = perf.retry; perf.retry = Math.min(18, perf.retry * 2); }
+  if (perf.slow >= 2 && scaleIdx < plancher) { scaleIdx++; allocTargets(); perf.slow = 0; perf.cool = perf.retry; perf.retry = Math.min(20, perf.retry * 2); }
   else if (avg < 18.0 && perf.cool <= 0 && scaleIdx > 0) { scaleIdx--; allocTargets(); perf.cool = 4; }
 }
 
@@ -1251,14 +1300,23 @@ function loop(now) {
   // (résolution, voitures détaillées, passants en volume, animaux), puis on rend la qualité peu à peu après six secondes fluides.
   { const Qd = QUAL;
     Qd.fen = (Qd.fen || 0) * 0.85 + ms * 0.15;
-    if ((ms > 180 || Qd.fen > 34) && Qd.niveau < 2 && time > 2.5) {
-      Qd.niveau++; Qd.calme = 0;
-      if (fixedScale <= 0 && scaleIdx < SCALES.length - 1) { scaleIdx = Math.min(SCALES.length - 1, scaleIdx + (Qd.niveau === 2 ? 2 : 1)); allocTargets(); }
-      ville.farTrees = Qd.niveau === 2 ? 240 : 360;
-      console.warn('qualité réduite', Qd.niveau, ms.toFixed(0) + ' ms');
-    } else if (Qd.niveau > 0) {
-      Qd.calme += Qd.fen < 28 ? ms : -ms;
-      if (Qd.calme > 6000) { Qd.niveau--; Qd.calme = 0; if (scaleIdx > 0) { scaleIdx--; allocTargets(); } ville.farTrees = Qd.niveau === 1 ? 360 : 500; }
+    if (isTouch) {
+      if ((ms > 250 || Qd.fen > 90) && Qd.niveau < 2 && time > 5) {
+        Qd.niveau++; Qd.calme = 0;
+        if (fixedScale <= 0 && scaleIdx < SCALES.length - 1) { scaleIdx = Math.min(SCALES.length - 1, scaleIdx + (Qd.niveau === 2 ? 2 : 1)); allocTargets(); }
+        console.warn('qualité réduite', Qd.niveau, ms.toFixed(0) + ' ms');
+      } else if (Qd.niveau > 0) {
+        Qd.calme += Qd.fen < 60 ? ms : -ms;
+        if (Qd.calme > 6000) { Qd.niveau--; Qd.calme = 0; if (scaleIdx > 0) { scaleIdx--; allocTargets(); } }
+      }
+    } else if (!gfxManual) {
+      if ((ms > 180 || Qd.fen > 38) && Qd.niveau < 2 && time > 2.5) {
+        Qd.niveau++; Qd.calme = 0;
+        if (gfxIdx < GFX_MODES.length - 1) { gfxIdx++; applyGfxPreset(); allocTargets(); dispatchEvent(new CustomEvent('gfxchange', { detail: { i: gfxIdx, nom: GFX_MODES[gfxIdx].nom, id: GFX_MODES[gfxIdx].id } })); }
+      } else if (Qd.niveau > 0) {
+        Qd.calme += Qd.fen < 28 ? ms : -ms;
+        if (Qd.calme > 6000) { Qd.niveau--; Qd.calme = 0; }
+      }
     }
     Qd.portee = Qd.niveau === 0 ? 1 : Qd.niveau === 1 ? 0.6 : 0.35; window.__qual = Qd; }
   loop.noir = crash.fade > 0.95 ? (loop.noir || 0) + ms : 0;
@@ -1287,6 +1345,7 @@ if (Q.get('hud') !== '0' && !CAP) hint.classList.add('on');
 if (fpsBox) fpsBox.style.display = 'block';
 
 resize();
+applyGfxPreset();
 initEnv();
 world.build(0);
 uploadWorld();

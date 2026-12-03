@@ -206,6 +206,34 @@ pret(() => {
   }, true);
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { rfermer(); cacherYT(); } });
 
+  // ---- Graphics quality setting (High / Medium / Low / Very Low)
+  const gfx = window.__gfx, gbtn = $('gfxbtn'), gmenu = $('gfxmenu');
+  if (gfx && gbtn && gmenu) {
+    gfx.modes.forEach((m, i) => {
+      const b = document.createElement('button');
+      b.setAttribute('role', 'menuitemradio');
+      b.innerHTML = `<span class="ms">${m.icone}</span><span></span>`;
+      b.children[1].textContent = m.nom;
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); gfx.set(i); gfermer(); });
+      gmenu.appendChild(b);
+    });
+    const gitems = [...gmenu.querySelectorAll('button')];
+    const gmarquer = () => {
+      gitems.forEach((b, i) => { b.classList.toggle('sel', i === gfx.get()); b.setAttribute('aria-checked', i === gfx.get()); });
+      gbtn.querySelector('.ms').textContent = gfx.modes[gfx.get()].icone;
+    };
+    const gfermer = () => { gmenu.classList.remove('on'); gbtn.classList.remove('open'); };
+    gmarquer();
+    gbtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (gmenu.classList.contains('on')) gfermer();
+      else { fermer(); mfermer(); rfermer(); gmarquer(); gmenu.classList.add('on'); gbtn.classList.add('open'); }
+    });
+    addEventListener('pointerdown', (e) => { if (!e.target.closest('#gfxmenu, #gfxbtn')) gfermer(); });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') gfermer(); });
+    addEventListener('gfxchange', (e) => { gmarquer(); bulle(gfx.modes[e.detail.i].icone, `${e.detail.nom} graphics`); });
+  }
+
   // ---- la surprise : le cortège de Navratri et la grande idole de Durga Mata
   const gulal = $('gulal'), ban = $('banner');
   let tB = 0;
