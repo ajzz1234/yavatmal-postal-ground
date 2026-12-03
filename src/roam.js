@@ -5,7 +5,7 @@
 import { MAP } from './mapdata.js';
 import { genre, LONGUEUR } from './world.js';
 import { ASSISE, RECUL, BruitRx, MoteurRx } from './rx100.js';
-import { ECHELLES, FUSEES, PREMACHA, GALLI, galliAt } from './ville.js';
+import { ECHELLES, FUSEES, BENCHES, PREMACHA, GALLI, galliAt } from './ville.js';
 import { OEUF } from './oeuf.js';
 import { Gunship } from './gunship.js';
 
@@ -258,21 +258,25 @@ export class Roam {
   }
   // Un vrai saut : on s'accroupit et on se détend (vy 4,4 m/s : un mètre de haut, une seconde de vol). Un muret ou une marche se franchit d'un bond ;
   // au-delà d'un mètre, on ne saute plus : on s'agrippe au bord, on se hisse, on se rétablit par-dessus (escalade, jusqu'à 2,7 m).
-  surGradins() {
+  benchProche() {
     const j = this.j;
-    return !!j && j.y >= 0.22 && j.y <= 2.65 && j.z < -40 && Math.hypot(j.x, j.z + 5) > 55 && Math.hypot(j.x, j.z + 5) < 92;
+    if (!j) return null;
+    for (const b of BENCHES) if (Math.hypot(b.x - j.x, b.z - j.z) < 2.0 && Math.abs(j.y - b.y) < 1.2) return b;
+    return null;
   }
   asseoir() {
     const j = this.j;
     if (this.mode !== 'pied' || this.horsJeu() || this.grimpe || this.escalade) return;
-    if (j.y > (this.sup || 0) + 0.08) return;
-    this.assis = !this.assis;
-    if (this.assis && this.surGradins()) j.th = Math.atan2(-j.x, -j.z);
+    if (this.assis) { this.assis = false; j.y = Math.max(0, j.y - 0.34); return; }
+    const b = this.benchProche();
+    if (!b) return;
+    this.assis = true;
+    j.x = b.x; j.z = b.z; j.y = b.y + 0.34; j.vy = 0; j.th = b.a;
   }
   sauter() {
     const j = this.j;
     if (this.horsJeu() || this.grimpe || this.escalade || (this.jet && this.jet.t > 0)) return;
-    this.assis = false;
+    if (this.assis) { this.assis = false; j.y = Math.max(0, j.y - 0.34); }
     if (j.y > (this.sup || 0) + 0.04) return;
     const m = this.devant();
     j.action = null;
@@ -306,8 +310,8 @@ export class Roam {
   horsJeu() { const a = this.j.action; return !!a && (a.type === 'chute' || a.type === 'releve'); }
   frapper(type) {
     const j = this.j;
-    if (this.mode !== 'pied' || this.horsJeu() || j.y > (this.sup || 0) + 0.05) return;
-    this.assis = false;
+    if (this.mode !== 'pied' || this.horsJeu() || (!this.assis && j.y > (this.sup || 0) + 0.05)) return;
+    if (this.assis) { this.assis = false; j.y = Math.max(0, j.y - 0.34); }
     if (j.action && j.action.t < j.action.dur * 0.72) return;
     const smash = this.bat && type === 'pied';
     if (this.bat) { type = 'poing'; j.bras = 1; }
@@ -530,7 +534,7 @@ export class Roam {
     const libre = !j.action || j.action.type === 'poing';
     let v = 0;
     if (libre && (e.av || e.cote)) {
-      this.assis = false;
+      if (this.assis) { this.assis = false; j.y = Math.max(0, j.y - 0.34); }
       // le déplacement suit le regard de la caméra ; à l'écran, la droite est le -x du repère (image en miroir)
       const y = this.cam.yaw, fx = Math.sin(y), fz = Math.cos(y), rx = Math.cos(y), rz = -Math.sin(y);
       let mx = fx * e.av - rx * e.cote, mz = fz * e.av - rz * e.cote; const m = Math.hypot(mx, mz) || 1; mx /= m; mz /= m;
@@ -540,9 +544,18 @@ export class Roam {
       j.x += mx * v * dt; j.z += mz * v * dt;
     }
     j.v = lerp(j.v, v, 1 - Math.exp(-dt * 10));
-    const vole = this.jet && this.jet.t > 0, sup = this.obst.haut(j.x, j.z, 0.12, j.y + 0.5);
+    const vole = this.jet && this.jet.t > 0;
+    let sup = this.obst.haut(j.x, j.z, 0.12, j.y + 0.5);
+    if (!vole && !this.assis && j.vy <= 0.5) {
+      const supPas = this.obst.haut(j.x, j.z, 0.28, j.y + 0.46, true);
+      if (supPas > sup && supPas <= j.y + 0.46) {
+        const test = this.obst.pousser(j.x, j.z, 0.28, supPas, 0.15);
+        if (Math.hypot(test.x - j.x, test.z - j.z) < 0.08) { sup = supPas; j.y = Math.max(j.y, sup); }
+      }
+    }
     this.sup = sup;
-    if (vole) {      // jetpack : on pousse avec Espace, sinon on plane doucement
+    if (this.assis) { j.vy = 0; }
+    else if (vole) {      // jetpack : on pousse avec Espace, sinon on plane doucement
       this.jet.t -= dt;
       if (this.keys.has(' ') || this.jetBtn) {
         j.vy = Math.min(j.vy + 26 * dt, this.jet.turbo ? 11 : 8);
@@ -551,11 +564,11 @@ export class Roam {
       if (this.jet.t <= 0) { this.jet = null; this.jetCool = 8; this.dire(['Jetpack khatam, bhau! Landing dhoondh!']); }
     } else if (j.y > sup) j.vy -= 9.8 * dt;
     j.y = Math.min(260, j.y + j.vy * dt);
-    if (j.y <= sup) {
+    if (!this.assis && j.y <= sup) {
       if (j.vy < -3.2 && !vole) { this.fx(Math.abs(proche(j.x, j.z, this.indice).d) < 9 ? 'pas' : 'pas_terre', { gain: clamp(-j.vy * 0.07, 0.3, 0.7), rate: 0.75 }); j.v *= 0.55; }      // la réception d'un saut
       j.y = sup; if (j.vy < 0) j.vy = 0;
     }
-    const q = this.obst.pousser(j.x, j.z, 0.30, j.y, 0.48); j.x = q.x; j.z = q.z;
+    const q = this.obst.pousser(j.x, j.z, 0.28, j.y, 0.20); j.x = q.x; j.z = q.z;
     // les voitures garées sont des obstacles pleins
     for (const k of this.garees || []) {
       if (j.y > 1.6 || Math.abs(k.s - this.sCourant) > 12) continue;
@@ -566,7 +579,7 @@ export class Roam {
     for (const [veh, rl, rw] of [[this.auto, 2.1, 0.95], [this.moto, 1.0, 0.35]]) this.ecarterDe(j, veh, rl, rw);
     j.phase += dt * (j.v > 3 ? 3.0 + j.v * 1.35 : 2.2 + j.v * 2.6);
     // « au sol » se mesure par rapport à ce qui porte le pied (rue, toit, marche), pas à l'altitude absolue : sur un toit, on marche
-    const auSol = j.y <= sup + 0.06 || (j.y <= sup + 0.3 && j.vy <= 0.5 && !vole);
+    const auSol = this.assis || j.y <= sup + 0.06 || (j.y <= sup + 0.3 && j.vy <= 0.5 && !vole);
     if (auSol && j.v > 0.5 && !(j.action && j.action.type === 'chute')) {
       j.pas = (j.pas || 0) + j.v * dt;
       const foulee = j.v > 3.2 ? 1.2 : 0.82;
@@ -933,9 +946,11 @@ export class Roam {
       else if (dm < 2.6 && dm - 0.6 < da) t = '<kbd>F</kbd> Ride the RX100'; else if (da < 3.6) t = '<kbd>F</kbd> Drive the Padmini';
       else if (this.sports && !this.bat && this.sports.pickupNear(j)) t = '<kbd>F</kbd> Pick up cricket bat';
       else if (this.assis) t = '<kbd>C</kbd> Stand up';
-      else if (this.surGradins()) t = '<kbd>C</kbd> Sit on the steps';
+      else if (this.benchProche()) t = '<kbd>C</kbd> Sit on rooftop bench';
       else if (j.y < (this.sup || 0) + 0.05 && j.v < 2.4 && (() => { const m = this.devant(); return m.h > 1.0 && m.h <= 2.7; })()) t = '<kbd>Space</kbd> Climb over the wall';
     } else if (this.mode !== 'pied' && this.mode !== 'heli' && Math.abs(j.v) < 4) t = '<kbd>F</kbd> Get off';
+    const sitBtn = this.manche && this.manche.querySelector('button[data-a="assis"]');
+    if (sitBtn) sitBtn.style.display = this.mode === 'pied' && (this.assis || this.benchProche()) ? '' : 'none';
     if (this.invite.dataset.t !== t) { this.invite.dataset.t = t; this.invite.innerHTML = t; }
     this.invite.classList.toggle('on', !!t);
   }

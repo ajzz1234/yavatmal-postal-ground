@@ -138,11 +138,12 @@ export function carteGrande({ fond, K, px, py }, position) {
 
   // ---- ouverture, fermeture
   const taille = () => { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; };
+  champ.disabled = true;
   const ouvrir = () => {
-    if (ouverte) return; ouverte = true; taille(); sur.classList.add('on'); document.body.classList.add('carte');
+    if (ouverte) return; ouverte = true; champ.disabled = false; taille(); sur.classList.add('on'); document.body.classList.add('carte');
     const me = moi(); if (me) { vue.x = me.x; vue.z = me.z; } suivre = true; requestAnimationFrame(dessiner);
   };
-  const fermer = () => { ouverte = false; sur.classList.remove('on'); document.body.classList.remove('carte'); liste.classList.remove('on'); champ.blur(); };
+  const fermer = () => { ouverte = false; champ.blur(); champ.disabled = true; sur.classList.remove('on'); document.body.classList.remove('carte'); liste.classList.remove('on'); };
   window.__carte = { ouvrir, fermer, vue, get ouverte() { return ouverte; } };
   addEventListener('resize', () => { if (ouverte) taille(); });
   document.getElementById('map').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); ouverte ? fermer() : ouvrir(); });

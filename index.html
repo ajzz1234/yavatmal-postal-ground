@@ -347,14 +347,24 @@ body.carte #hint, body.carte #roam-zone, body.carte #roam-manche { visibility: h
   color: var(--on-surf); font: 500 13px/1 var(--font); outline: none; }
 #radiomenu input:focus { border-color: var(--p); }
 #radiomenu .yt button { width: auto; height: 40px; padding: 0 14px; border-radius: var(--r-full); background: var(--p); color: var(--on-p); font-weight: 700; }
-#radiomenu .ytstop { display: none; width: 100%; margin: 4px 6px 2px; width: calc(100% - 12px); height: 34px; border-radius: var(--r-m); background: rgba(255,90,90,.22); color: var(--err); font: 700 12px/1 var(--font); justify-content: center; }
-#radiomenu .ytstop.on { display: flex; }
+#radiomenu .ytstop, #radiomenu .ytskip { display: none; width: calc(100% - 12px); margin: 4px 6px 2px; height: 34px; border-radius: var(--r-m); font: 700 12px/1 var(--font); justify-content: center; align-items: center; }
+#radiomenu .ytskip { background: rgba(255,201,61,.18); color: var(--p); }
+#radiomenu .ytstop { background: rgba(255,90,90,.22); color: var(--err); }
+#radiomenu .ytstop.on, #radiomenu .ytskip.on { display: flex; }
 #radiomenu .note { padding: 2px 12px 8px; font: 500 11px/1.35 var(--font); color: var(--on-surf-v); }
 #ytbox { position: fixed; left: -9999px; top: -9999px; width: 1px; height: 1px; opacity: 0.001; pointer-events: none; overflow: hidden; display: none; }
 #ytbox.on { display: block; }
+#ytbox.on.show { left: 50%; top: auto; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; width: 280px; height: auto; opacity: 1; pointer-events: auto; border-radius: var(--r-l); background: var(--sc-top); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 12px 36px rgba(0,0,0,.45), var(--rim); }
 #ytbox iframe { display: block; width: 1px; height: 1px; border: 0; }
-#ytbox .barre { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 12px; font: 700 11px/1 var(--font); letter-spacing: .1em; color: var(--s); text-transform: uppercase; }
-#ytbox .barre button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(255,255,255,.1); color: var(--on-surf); cursor: pointer; display: grid; place-items: center; }
+#ytbox.show iframe { width: 280px; height: 158px; }
+#ytbox .barre { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px 6px 12px; font: 700 11px/1 var(--font); letter-spacing: .08em; color: var(--s); text-transform: uppercase; }
+#ytbox .barre .acts { display: flex; align-items: center; gap: 6px; }
+#ytbox .barre button { height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-full); background: rgba(255,255,255,.12); color: var(--on-surf); font: 700 11px/1 var(--font); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+#ytbox .barre button.hide { background: var(--p); color: var(--on-p); }
+#ytbox .barre button.close { width: 28px; padding: 0; }
+#ytskip { display: none; position: fixed; right: max(12px, env(safe-area-inset-right)); top: calc(max(12px, env(safe-area-inset-top)) + 64px); z-index: 32; height: 34px; padding: 0 14px; border: 0; border-radius: var(--r-full); background: var(--sc-top); color: var(--p); font: 700 12px/1 var(--font); box-shadow: var(--rim); cursor: pointer; align-items: center; gap: 6px; -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+#ytskip.on { display: inline-flex; }
+body.libre #ytskip { top: calc(max(12px, env(safe-area-inset-top)) + 162px); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition-duration: .01s !important; } }
 </style>
 </head>
@@ -375,7 +385,8 @@ body.carte #hint, body.carte #roam-zone, body.carte #roam-manche { visibility: h
 </div>
 <div id="cammenu" role="menu" aria-label="Camera views"><div class="h">Camera view</div></div>
 <div id="radiomenu" role="menu" aria-label="Radio"><div class="h">Yavatmal FM</div></div>
-<div id="ytbox"><div class="barre"><span>Your music</span><button aria-label="Stop your music"><span class="ms">close</span></button></div></div>
+<div id="ytbox"><div class="barre"><span>YouTube · Skip Ad then Hide</span><div class="acts"><button class="hide" type="button">Hide</button><button class="close" type="button" aria-label="Stop your music"><span class="ms">close</span></button></div></div></div>
+<button id="ytskip" type="button"><span class="ms" style="font-size:16px">skip_next</span>Skip YT Ad</button>
 <div id="meteomenu" role="menu" aria-label="Weather and time of day"><div class="h">Weather &amp; time</div></div>
 <canvas id="pluie"></canvas>
 <div id="eclair"></div>

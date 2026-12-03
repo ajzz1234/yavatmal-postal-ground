@@ -144,7 +144,7 @@ export const POIS = [];
 export const EMPREINTES = [];      // footprints [x, z, w, d] of the hand-built blocks (axis-aligned), drawn on the full-screen map
 const SANS_POI = /^(r_|natraj[012]$|parking$|cotton$|swachh$|durga$|welcome)/;
 export const nomEnseigne = (key) => SIGNS[key];
-export const ECHELLES = [], FUSEES = [];      // échelles vers les toits { x, z, a, top } ; bornes de jetpack { x, z }      // where the NATRAJ MUSIC ACADEMY boards stand: { kind, s }
+export const ECHELLES = [], FUSEES = [], BENCHES = [];      // échelles vers les toits { x, z, a, top } ; bornes de jetpack { x, z } ; bancs de toit { x, y, z, a }      // where the NATRAJ MUSIC ACADEMY boards stand: { kind, s }
 export const MOTOS_STAT = [];      // les deux-roues garés du décor { x, y, z, th, couleur } : ils ne sont plus dessinés dans le décor mais par motosfixes.js, pour pouvoir tomber
 export class Builder {
   constructor() { this.chunks = new Map(); this.solids = []; this.tops = new Map(); this.sansDalle = false; }      // solids : [x, z, angle, demi-largeur, demi-profondeur, haut, base] ; angle null = rond de rayon demi-largeur
@@ -426,6 +426,13 @@ function buildEchelles(B) {
     F.box(lx, H + 0.9, lz, 0.7, 0.06, 0.06, lin('#e0b020'), M.metal, { noSolid: true });
     const p = F.pt(lx, 0, lz + 0.45);
     ECHELLES.push({ x: p[0], z: p[2], a, top: H });
+    // bench on the roof near the front edge, facing the street/view
+    const bx = -w * 0.12, bz = d / 2 - 1.05;
+    for (const sx of [-0.62, 0.62]) { F.cyl(bx + sx, H, bz - 0.14, 0.04, 0.04, 0.44, IRON, M.metal, 6); F.cyl(bx + sx, H, bz + 0.14, 0.04, 0.04, 0.44, IRON, M.metal, 6); F.box(bx + sx, H + 0.44, bz - 0.19, 0.05, 0.46, 0.05, IRON, M.metal, { noSolid: true }); }
+    F.box(bx, H + 0.42, bz, 1.55, 0.07, 0.44, lin('#8a5a30'), M.plain, { noSolid: true });
+    F.box(bx, H + 0.68, bz - 0.19, 1.55, 0.34, 0.06, lin('#8a5a30'), M.plain, { noSolid: true });
+    const bp = F.pt(bx, 0, bz);
+    BENCHES.push({ x: bp[0], y: H, z: bp[2], a });
   }
   const R = MAP.route, ds = MAP.L / MAP.n, pads = [[0, 0]];
   for (const [s, side] of [[150, 1], [520, -1], [760, 1], [1060, -1], [1400, 1], [1800, -1], [2200, 1], [2650, -1], [2850, 1]]) {
