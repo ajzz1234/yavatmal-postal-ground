@@ -11,6 +11,7 @@ layout(location=4) in vec4 aInfo;
 uniform mat4 uViewProj;
 uniform vec3 uShift;
 uniform vec4 uRuins[12];
+uniform int uNRuins;
 out vec3 vPos;
 out vec3 vWorld;
 out vec3 vN;
@@ -21,19 +22,22 @@ out float vRuin;
 void main(){
   vec3 pos = aPos;
   float ruinMask = 0.0;
-  for (int i = 0; i < 12; i++) {
-    float R = uRuins[i].z;
-    if (R <= 0.0) continue;
-    vec2 dd = pos.xz - uRuins[i].xy;
-    float d = length(dd);
-    if (d < R) {
-      float k = 1.0 - smoothstep(R * 0.42, R, d);
-      ruinMask = max(ruinMask, k);
-      if (pos.y > 0.38) {
-        float h = fract(sin(dot(floor(pos.xz * 0.55), vec2(12.9898, 78.233))) * 43758.5453);
-        float rubbleY = 0.28 + h * 1.25;
-        pos.y = mix(pos.y, min(pos.y * 0.10 + rubbleY, 1.85), k);
-        if (d > 0.2) pos.xz += normalize(dd) * k * 0.85 * (h - 0.35);
+  if (uNRuins > 0) {
+    for (int i = 0; i < 12; i++) {
+      if (i >= uNRuins) break;
+      float R = uRuins[i].z;
+      if (R <= 0.0) continue;
+      vec2 dd = pos.xz - uRuins[i].xy;
+      float d = length(dd);
+      if (d < R) {
+        float k = 1.0 - smoothstep(R * 0.42, R, d);
+        ruinMask = max(ruinMask, k);
+        if (pos.y > 0.38) {
+          float h = fract(sin(dot(floor(pos.xz * 0.55), vec2(12.9898, 78.233))) * 43758.5453);
+          float rubbleY = 0.28 + h * 1.25;
+          pos.y = mix(pos.y, min(pos.y * 0.10 + rubbleY, 1.85), k);
+          if (d > 0.2) pos.xz += normalize(dd) * k * 0.85 * (h - 0.35);
+        }
       }
     }
   }
@@ -58,6 +62,7 @@ flat in vec4 vInfo;
 in float vRuin;
 uniform sampler2D uSign;
 uniform vec4 uRuins[12];
+uniform int uNRuins;
 out vec4 o;
 
 float rectM(vec2 p, vec2 lo, vec2 hi, vec2 fw){
@@ -387,21 +392,24 @@ void main(){
     ao = mix(0.78, 1.0, smoothstep(0.0, 1.2, vWorld.y));
   }
 
-  float crater = vRuin;
-  for (int i = 0; i < 12; i++) {
-    float R = uRuins[i].z;
-    if (R <= 0.0) continue;
-    float d = length(wp - uRuins[i].xy);
-    if (d < R) crater = max(crater, 1.0 - smoothstep(R * 0.32, R, d));
-  }
-  if (crater > 0.01) {
-    float crack = 1.0 - smoothstep(0.015, 0.085, crackEdge(wp * 0.42 + vWorld.y * 0.3));
-    float ash = fbm2(wp * 0.25 + vWorld.y * 0.5);
-    alb = mix(alb, vec3(0.038, 0.036, 0.040) * (0.65 + 0.7 * ash), crater * 0.88);
-    glass *= 1.0 - crater;
-    spec *= 1.0 - crater * 0.9;
-    float pulse = 0.45 + 0.55 * sin(uTime * 3.2 + wp.x * 0.25 + wp.y * 0.25);
-    emit += mix(vec3(0.95, 0.28, 0.04), vec3(0.18, 0.78, 1.0), pulse) * crack * crater * 1.45;
+  if (uNRuins > 0) {
+    float crater = vRuin;
+    for (int i = 0; i < 12; i++) {
+      if (i >= uNRuins) break;
+      float R = uRuins[i].z;
+      if (R <= 0.0) continue;
+      float d = length(wp - uRuins[i].xy);
+      if (d < R) crater = max(crater, 1.0 - smoothstep(R * 0.32, R, d));
+    }
+    if (crater > 0.01) {
+      float crack = 1.0 - smoothstep(0.015, 0.085, crackEdge(wp * 0.42 + vWorld.y * 0.3));
+      float ash = fbm2(wp * 0.25 + vWorld.y * 0.5);
+      alb = mix(alb, vec3(0.038, 0.036, 0.040) * (0.65 + 0.7 * ash), crater * 0.88);
+      glass *= 1.0 - crater;
+      spec *= 1.0 - crater * 0.9;
+      float pulse = 0.45 + 0.55 * sin(uTime * 3.2 + wp.x * 0.25 + wp.y * 0.25);
+      emit += mix(vec3(0.95, 0.28, 0.04), vec3(0.18, 0.78, 1.0), pulse) * crack * crater * 1.45;
+    }
   }
 
   float ndl = max(dot(N, uSunDir), 0.0);
@@ -512,17 +520,21 @@ layout(location=4) in vec4 aInfo;
 uniform mat4 uViewProj;
 uniform vec3 uShift;
 uniform vec4 uRuins[12];
+uniform int uNRuins;
 out vec2 vUV;
 flat out vec2 vM;
 void main(){
   vec3 pos = aPos;
-  for (int i = 0; i < 12; i++) {
-    float R = uRuins[i].z;
-    if (R <= 0.0) continue;
-    float d = length(pos.xz - uRuins[i].xy);
-    if (d < R && pos.y > 0.38) {
-      float k = 1.0 - smoothstep(R * 0.42, R, d);
-      pos.y = mix(pos.y, min(pos.y * 0.10 + 0.65, 1.85), k);
+  if (uNRuins > 0) {
+    for (int i = 0; i < 12; i++) {
+      if (i >= uNRuins) break;
+      float R = uRuins[i].z;
+      if (R <= 0.0) continue;
+      float d = length(pos.xz - uRuins[i].xy);
+      if (d < R && pos.y > 0.38) {
+        float k = 1.0 - smoothstep(R * 0.42, R, d);
+        pos.y = mix(pos.y, min(pos.y * 0.10 + 0.65, 1.85), k);
+      }
     }
   }
   vUV = aUV; vM = vec2(aInfo.x, aInfo.z);

@@ -1701,6 +1701,8 @@ export class Ville {
     this.ruins = new Float32Array(48);
     for (let i = 0; i < 12; i++) this.ruins[i * 4 + 2] = -1;
     this.ruinN = 0;
+    this.ruinCount = 0;
+    this.farTrees = FAR_TREES;
     this.buildStatic();
     this.buildTrees();
     this.buildSigns();
@@ -1708,6 +1710,7 @@ export class Ville {
   }
   destroyZone(wx, wz, r) {
     const slot = (this.ruinN++) % 12;
+    this.ruinCount = Math.min(12, this.ruinN);
     this.ruins[slot * 4] = wx;
     this.ruins[slot * 4 + 1] = wz;
     this.ruins[slot * 4 + 2] = r;
@@ -1823,7 +1826,7 @@ export class Ville {
     if (!this.shOk) return;
     const gl = this.gl, R = 150;
     const A = this.shAt;
-    const moved = !A || Math.hypot(focus[0] - A.x, focus[1] - A.z) > 34;
+    const moved = !A || Math.hypot(focus[0] - A.x, focus[1] - A.z) > 48;
     const turned = !A || Math.abs(sun[0] - A.sx) + Math.abs(sun[1] - A.sy) + Math.abs(sun[2] - A.sz) > 0.012;
     if (moved || (turned && time - A.t > 0.25)) {
       let [sx, sy, sz] = sun;
@@ -1854,7 +1857,7 @@ export class Ville {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, 2.0);
     const f = this.shAt;
-    this.prDepth.use().set('uViewProj', M).set('uShift', -origin.x, 0, -origin.z).set('uRuins', this.ruins);
+    this.prDepth.use().set('uViewProj', M).set('uShift', -origin.x, 0, -origin.z).set('uRuins', this.ruins).set('uNRuins', this.ruinCount);
     for (const c of this.chunks) {
       if (Math.hypot(c.c[0] - f.x, c.c[2] - f.z) - c.r > 270 || c.r > 600) continue;
       gl.bindVertexArray(c.va); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 0);
@@ -1901,7 +1904,7 @@ export class Ville {
     const cx = view.pos[0] + origin.x, cy = view.pos[1], cz = view.pos[2] + origin.z, f = view.f;
     const half = Math.atan(Math.hypot(view.tanX, view.tanY));
     setCommon(this.pr);
-    this.pr.set('uShift', -origin.x, 0, -origin.z).set('uSign', 9).set('uRuins', this.ruins);
+    this.pr.set('uShift', -origin.x, 0, -origin.z).set('uSign', 9).set('uRuins', this.ruins).set('uNRuins', this.ruinCount);
     this.drawn = 0;
     for (const c of this.chunks) {
       const dx = c.c[0] - cx, dy = c.c[1] - cy, dz = c.c[2] - cz, d = Math.hypot(dx, dy, dz);
@@ -1916,7 +1919,7 @@ export class Ville {
     }
     const fl = Math.hypot(f[0], f[2]);
     const flat = !light && fl > 0.5 ? [f[0] / fl, f[2] / fl, Math.cos(Math.min(1.45, Math.atan(view.tanX) + 0.12))] : null;
-    this.fillTrees(cx, cz, flat, light ? 25 : NEAR_TREES, light ? 110 : FAR_TREES);
+    this.fillTrees(cx, cz, flat, light ? 25 : NEAR_TREES, light ? 110 : this.farTrees);
     setCommon(this.prTree);
     this.prTree.set('uShift', -origin.x, 0, -origin.z);
     this.drawLots();

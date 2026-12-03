@@ -119,6 +119,9 @@ const fail = (msg) => { errBox.textContent = msg; errBox.style.display = 'block'
 
 const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: CAP });
 if (!gl) { fail('WebGL2 indisponible sur cet appareil.'); throw new Error('no webgl2'); }
+const dbgRen = (() => { try { const ext = gl.getExtension('WEBGL_debug_renderer_info'); return ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : ''; } catch (_) { return ''; } })();
+const softGpu = /(swiftshader|llvmpipe|software|microsoft basic)/i.test(dbgRen);
+const lowGpu = softGpu || /(intel|uhd|iris|hd graphics|vega\s?\d|radeon\(tm\) graphics)/i.test(dbgRen);
 
 let LDR = Q.has('ldr') || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
 const hdrFmt = () => (LDR
@@ -219,7 +222,7 @@ try {
 } catch (e) { fail(String(e.message || e)); throw e; }
 // la ville : bâtie une fois pour toutes à partir de la carte
 let ville;
-try { ville = new Ville(gl, { shadowSize: lowPerf ? 1536 : 3072 }); } catch (e) { fail(String(e.message || e)); throw e; }
+try { ville = new Ville(gl, { shadowSize: (lowPerf || lowGpu) ? 1536 : 2048 }); } catch (e) { fail(String(e.message || e)); throw e; }
 
 // --- géométrie ---
 const F = Float32Array.BYTES_PER_ELEMENT;
@@ -325,12 +328,12 @@ function uploadWorld(quoi = 'tout') {
 }
 
 // --- cibles de rendu et résolution ---
-const SCALES = lowPerf ? [0.95, 0.82, 0.72] : [1, 0.9, 0.8];
+const SCALES = (lowPerf || lowGpu) ? [0.90, 0.76, 0.64, 0.54] : [1, 0.86, 0.74, 0.62];
 const fixedScale = num('scale', 0);
-let scaleIdx = 0;      // MUMBAI : pleine résolution d'emblée sur ordinateur
+let scaleIdx = 0;      // adaptive scaling keeps Chrome smooth without removing detail
 const T = { scene: null, ldr: null, down: [], up: [] };
 let tirSuite = 0;      // DÉTAIL : compteur des tirages par voiture
-const NB = 5;
+const NB = (lowPerf || lowGpu) ? 4 : 5;
 function allocTargets() {
   freeTarget(gl, T.scene); freeTarget(gl, T.ldr);
   T.down.forEach(t => freeTarget(gl, t)); T.up.forEach(t => freeTarget(gl, t));
@@ -347,9 +350,9 @@ function allocTargets() {
   }
 }
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, num('dpr', lowPerf ? 1.35 : 2));
+  const dpr = Math.min(window.devicePixelRatio || 1, num('dpr', (lowPerf || lowGpu) ? 1.15 : 1.5));
   let w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
-  const m = Math.max(w, h), cap = lowPerf ? 1440 : 1920;
+  const m = Math.max(w, h), cap = (lowPerf || lowGpu) ? 1280 : 1600;
   if (m > cap) { w = Math.round(w * cap / m); h = Math.round(h * cap / m); }
   w = Math.max(2, w); h = Math.max(2, h);
   if (canvas.width !== w || canvas.height !== h || !T.scene) { canvas.width = w; canvas.height = h; allocTargets(); }
@@ -653,7 +656,7 @@ const carsA = new Float32Array(32), carsB = new Float32Array(32);
 const carRot = new Float32Array(9);
 const drawList = [];
 const parked = [];
-const NSDF = num('nsdf', lowPerf ? 8 : 18), MAXCARBOX = 2400;
+const NSDF = num('nsdf', (lowPerf || lowGpu) ? 7 : 14), MAXCARBOX = 2400;
 const carBoxes = new Float32Array(MAXCARBOX * 16), carBoxesAll = new Float32Array(MAXCARBOX * 16);
 let nCarBox = 0, nCarBoxAll = 0;
 const tB = {};
@@ -797,7 +800,7 @@ function drawWorld(principal) {
 }
 
 // Cube d'environnement : la scène vue depuis la voiture, pour de vraies réflexions sur la carrosserie.
-const ENV = { on: Q.get('env') !== '0', size: num('envsize', lowPerf ? 64 : 128), palms: !isTouch, tex: null, fbs: [], tick: 0, pos: [0, 1, 0],
+const ENV = { on: Q.get('env') !== '0', size: num('envsize', (lowPerf || lowGpu) ? 64 : 96), palms: !isTouch && !lowGpu, tex: null, fbs: [], tick: 0, pos: [0, 1, 0],
   faces: [
     { f: [1, 0, 0], r: [0, 0, -1], u: [0, -1, 0] }, { f: [-1, 0, 0], r: [0, 0, 1], u: [0, -1, 0] },
     { f: [0, 1, 0], r: [1, 0, 0], u: [0, 0, 1] }, { f: [0, -1, 0], r: [1, 0, 0], u: [0, 0, -1] },
@@ -833,7 +836,11 @@ function initEnv() {
 function renderEnv(cx, cz) {
   if (!ENV.on) return;
   ENV.tick++;
-  if (lowPerf && ENV.tick > 6 && ENV.tick % 2 === 1) return;
+  if (ENV.tick > 6) {
+    if (QUAL.niveau >= 2) return;
+    const mod = roam.actif && roam.mode !== 'auto' ? 10 : (lowPerf || lowGpu) ? 4 : 2;
+    if (ENV.tick % mod !== 0) return;
+  }
   // YAVATMAL : la ville est dense : une face du cube par image suffit (toutes au démarrage)
   const faces = [[0, 4, 1, 5, 2, 4, 0, 5, 1, 3][ENV.tick % 10]];
   ENV.pos = [cx, 1.05, cz];
@@ -1159,11 +1166,16 @@ function tick(dt) {
   // <<< CRASH
   readInput(dt);
   let left = dt;
-  while (left > 1e-5) {
-    const h = Math.min(left, 1 / 120);
-    if (roam.actif) { world.stepLibre(h); roam.step(h); /* >>> LIBRE les épaves continuent de vivre */ crash.stepLibre(h); casse.stepLibre(h, time); /* <<< LIBRE */ }
-    else { world.step(h, input); /* >>> CRASH */ crash.step(h, input); /* <<< CRASH */ /* >>> CASSE */ casse.step(h, input, time); /* <<< CASSE */ stepFixesRoute(h); sports.step(h, null); }
-    left -= h;
+  if (roam.actif) {
+    let rLeft = dt;
+    while (rLeft > 1e-5) { const rh = Math.min(rLeft, 1 / 45); world.stepLibre(rh); roam.step(rh); rLeft -= rh; }
+    while (left > 1e-5) { const h = Math.min(left, 1 / 60); crash.stepLibre(h); casse.stepLibre(h, time); left -= h; }
+  } else {
+    while (left > 1e-5) {
+      const h = Math.min(left, 1 / 120);
+      world.step(h, input); /* >>> CRASH */ crash.step(h, input); /* <<< CRASH */ /* >>> CASSE */ casse.step(h, input, time); /* <<< CASSE */ stepFixesRoute(h); sports.step(h, null);
+      left -= h;
+    }
   }
   time += dt;
   majVisarjan(dtReel);      // MUMBAI
@@ -1197,22 +1209,20 @@ function tick(dt) {
 }
 
 // résolution dynamique : on descend si la cadence chute, on retente de monter de temps en temps
-const perf = { acc: 0, n: 0, cool: 4, retry: 8, slow: 0 };
+const perf = { acc: 0, n: 0, cool: 3, retry: 6, slow: 0 };
 function adapt(ms) {
   if (fixedScale > 0 || CAP) return;
-  // MUMBAI : on laisse passer le démarrage (shaders, sons et passants fabriqués) avant de juger la cadence
-  if ((perf.warm = (perf.warm || 0) + ms) < 6000) return;
+  if ((perf.warm = (perf.warm || 0) + ms) < 1800) return;
   perf.acc += ms; perf.n++;
-  if (perf.acc < 1000) return;
+  if (perf.acc < 900) return;
   const avg = perf.acc / perf.n;
   perf.acc = 0; perf.n = 0;
   perf.cool -= 1;
   perf.best = Math.min((perf.best || 16.7) * 1.01, avg);
-  const target = 16.67;          // MUMBAI : 60 images/s visées, même sur un écran 120 ou 144 Hz (sinon la netteté baissait pour rien)
-  if (avg > target * 1.3) perf.slow++; else perf.slow = 0;
+  if (avg > 23.5) perf.slow++; else perf.slow = 0;
   const plancher = SCALES.length - 1;
-  if (perf.slow >= 2 && scaleIdx < plancher) { scaleIdx++; allocTargets(); perf.slow = 0; perf.cool = perf.retry; perf.retry = Math.min(20, perf.retry * 2); }
-  else if (avg < target * 1.08 && perf.cool <= 0 && scaleIdx > 0) { scaleIdx--; allocTargets(); perf.cool = 4; }
+  if (perf.slow >= 1 && scaleIdx < plancher) { scaleIdx++; allocTargets(); perf.slow = 0; perf.cool = perf.retry; perf.retry = Math.min(18, perf.retry * 2); }
+  else if (avg < 18.0 && perf.cool <= 0 && scaleIdx > 0) { scaleIdx--; allocTargets(); perf.cool = 4; }
 }
 
 const fpsBox = Q.has('fps') ? document.getElementById('fps') : null;
@@ -1237,15 +1247,16 @@ function loop(now) {
   // (résolution, voitures détaillées, passants en volume, animaux), puis on rend la qualité peu à peu après six secondes fluides.
   { const Qd = QUAL;
     Qd.fen = (Qd.fen || 0) * 0.85 + ms * 0.15;
-    if ((ms > 250 || Qd.fen > 90) && Qd.niveau < 2 && time > 5) {
+    if ((ms > 180 || Qd.fen > 34) && Qd.niveau < 2 && time > 2.5) {
       Qd.niveau++; Qd.calme = 0;
       if (fixedScale <= 0 && scaleIdx < SCALES.length - 1) { scaleIdx = Math.min(SCALES.length - 1, scaleIdx + (Qd.niveau === 2 ? 2 : 1)); allocTargets(); }
+      ville.farTrees = Qd.niveau === 2 ? 240 : 360;
       console.warn('qualité réduite', Qd.niveau, ms.toFixed(0) + ' ms');
     } else if (Qd.niveau > 0) {
-      Qd.calme += Qd.fen < 60 ? ms : -ms;
-      if (Qd.calme > 6000) { Qd.niveau--; Qd.calme = 0; if (scaleIdx > 0) { scaleIdx--; allocTargets(); } }
+      Qd.calme += Qd.fen < 28 ? ms : -ms;
+      if (Qd.calme > 6000) { Qd.niveau--; Qd.calme = 0; if (scaleIdx > 0) { scaleIdx--; allocTargets(); } ville.farTrees = Qd.niveau === 1 ? 360 : 500; }
     }
-    Qd.portee = Qd.niveau === 0 ? 1 : Qd.niveau === 1 ? 0.6 : 0.3; window.__qual = Qd; }
+    Qd.portee = Qd.niveau === 0 ? 1 : Qd.niveau === 1 ? 0.6 : 0.35; window.__qual = Qd; }
   loop.noir = crash.fade > 0.95 ? (loop.noir || 0) + ms : 0;
   if (loop.noir > 3000) { loop.noir = 0; crash.fade = 0; crash.fadePhase = 0; crash.playerDyn = false; }      // MUMBAI : dernier filet contre l'écran noir
   if (fpsBox) { fAcc += ms; fN++; if (fAcc > 500) { fpsBox.textContent = `${(1000 * fN / fAcc).toFixed(0)} fps · ${T.scene.w}×${T.scene.h}${LDR ? ' · 8-bit' : ''}`; fAcc = 0; fN = 0; } }
@@ -1263,7 +1274,9 @@ canvas.addEventListener('webglcontextlost', e => {
 });
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 
-hint.textContent = isTouch
+hint.textContent = softGpu
+  ? 'Software GPU detected — enable "Use graphics acceleration" in Chrome Settings → System for 60 FPS'
+  : isTouch
   ? (window.isSecureContext && !tilt.off ? 'Tilt your phone to steer · one finger to accelerate · two to brake' : 'One finger to accelerate · swipe to steer · two fingers to brake')
   : 'Arrow keys to drive · Space to brake · V camera · T weather · C crash mode · R radio · L top 100';
 if (Q.get('hud') !== '0' && !CAP) hint.classList.add('on');
@@ -1314,9 +1327,9 @@ window.game.acteurs = acteurs;
       const next = (idx) => {
         if (idx >= urls.length) return;
         const u = urls[idx];
-        cache.match(u, { ignoreSearch: true }).then((hit) => hit ? null : fetch(u).then((res) => { if (res && res.ok) return cache.put(u, res); }).catch(() => {})).finally(() => setTimeout(() => next(idx + 1), lowPerf ? 180 : 80));
+        cache.match(u, { ignoreSearch: true }).then((hit) => hit ? null : fetch(u).then((res) => { if (res && res.ok) return cache.put(u, res); }).catch(() => {})).finally(() => setTimeout(() => next(idx + 1), lowPerf || lowGpu ? 260 : 180));
       };
-      next(0);
+      setTimeout(() => next(0), 6000);
     } catch (_) {}
   }
 

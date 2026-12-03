@@ -651,7 +651,8 @@ export class Roam {
     this.pasPnj(dt);
     this.tGar = (this.tGar || 0) - dt;
     if (this.tGar <= 0) { this.tGar = 0.4; this.garees = this.world.parkedNear(this.garees || []); }
-    this.cibleVol = this.mode === 'pied' && !this.message ? this.vehiculeProche() : null;
+    this.tVol = (this.tVol || 0) - dt;
+    if (this.tVol <= 0) { this.tVol = 0.15; this.cibleVol = this.mode === 'pied' && !this.message ? this.vehiculeProche() : null; }
     this.sarc = (this.sarc === undefined ? 14 : this.sarc) - dt;
     if (this.sarc < 0) { this.sarc = 24 + Math.random() * 18; if (!this.message) this.dire(SARC); }
     this.motosFixes(dt);
@@ -1087,7 +1088,11 @@ export class Roam {
       for (const n of this.pnj) if (Math.hypot(n.x - j.x, n.z - j.z) < 70) gens.push(n);
       if (this.sports) for (const s of this.sports.actors(j.x, j.z)) gens.push(s);
       for (const g of gens) {
-        g.alt = g === this.pilote ? 0 : g.sport ? -0.05 : hauteurSol(this.world, proche(g.x, g.z));      // les trottoirs surélevés
+        if (g === this.pilote) g.alt = 0;
+        else if (g.sport) g.alt = -0.05;
+        else if (g._ax === undefined || Math.abs(g.x - g._ax) + Math.abs(g.z - g._az) > 0.35) {
+          g.alt = hauteurSol(this.world, proche(g.x, g.z)); g._ax = g.x; g._az = g.z;
+        }
         this.acteurs.animer(g, t);
       }
     }
@@ -1139,6 +1144,12 @@ export class Roam {
       const stop = () => { this[prop] = false; b.classList.remove('on'); b.removeEventListener('pointerup', stop); b.removeEventListener('pointercancel', stop); b.removeEventListener('pointerleave', stop); };
       b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('pointerleave', stop);
     };
+    this._btns = Object.fromEntries([...this.manche.querySelectorAll('button')].map(b => [b.dataset.a, b]));
+    this._hudVie = this.hud.querySelector('.vie');
+    this._hudVieB = this._hudVie.querySelector('b');
+    this._hudEt = this.hud.querySelector('.etoiles');
+    this._hudArg = this.hud.querySelector('.argent');
+    this._hudArm = this.hud.querySelector('.arme');
     const estAirJet = () => this.mode === 'pied' && !!(this.jet && this.jet.t > 0 && this.j && this.j.y > (this.sup || 0) + 0.25);
     for (const b of this.manche.querySelectorAll('button')) b.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation();
@@ -1159,16 +1170,17 @@ export class Roam {
   }
   ecran() {
     if (!this.actif) { this.invite.classList.remove('on'); this.inviteAction = null; return; }
-    const j = this.j, H = this.hud;
-    H.querySelector('.vie b').style.width = clamp(j.pv, 0, 100) + '%';
-    H.querySelector('.vie').classList.toggle('bas', j.pv < 35);
+    const j = this.j;
+    this._hudVieB.style.width = clamp(j.pv, 0, 100) + '%';
+    this._hudVie.classList.toggle('bas', j.pv < 35);
     const n = Math.ceil(this.recherche - 0.001);
-    const et = H.querySelector('.etoiles'); if (et.dataset.n !== String(n)) { et.dataset.n = n; et.innerHTML = n ? Array.from({ length: 5 }, (_, i) => `<span class="ms${i < n ? ' on' : ''}">star</span>`).join('') : ''; }
-    H.querySelector('.argent').textContent = '₹ ' + this.argent.toLocaleString('en-IN');
-    const armEl = H.querySelector('.arme');
+    const et = this._hudEt; if (et.dataset.n !== String(n)) { et.dataset.n = n; et.innerHTML = n ? Array.from({ length: 5 }, (_, i) => `<span class="ms${i < n ? ' on' : ''}">star</span>`).join('') : ''; }
+    const argStr = '₹ ' + this.argent.toLocaleString('en-IN');
+    if (this._hudArg.textContent !== argStr) this._hudArg.textContent = argStr;
+    const armEl = this._hudArm;
     if (armEl && this.weapons) {
-      const lbl = this.weapons.activeBadge(this.bat);
-      armEl.textContent = lbl + (this.weapons.owned.size > 1 ? ' · [U]' : '');
+      const lbl = this.weapons.activeBadge(this.bat) + (this.weapons.owned.size > 1 ? ' · [U]' : '');
+      if (armEl.textContent !== lbl) armEl.textContent = lbl;
       armEl.classList.toggle('kame', this.weapons.active === 'kame');
     }
     let t = '', act = null;
@@ -1211,8 +1223,8 @@ export class Roam {
     this.inviteAction = act;
     if (this.manche) {
       const pied = this.mode === 'pied', veh = this.mode === 'moto' || this.mode === 'auto';
-      const btn = (a) => this.manche.querySelector(`button[data-a="${a}"]`);
-      const po = btn('poing'), pi = btn('pied'), sit = btn('assis'), drop = btn('drop'), arme = btn('arme'), nos = btn('nos'), fr = btn('frein'), saut = btn('saut'), jet = btn('jet'), run = btn('courir');
+      const B = this._btns;
+      const po = B.poing, pi = B.pied, sit = B.assis, drop = B.drop, arme = B.arme, nos = B.nos, fr = B.frein, saut = B.saut, jet = B.jet, run = B.courir;
       const wLabel = wId === 'knife' ? 'SLASH' : wId === 'gun' ? 'SHOOT' : wId === 'rpg' ? 'ROCKET' : wId === 'kame' ? 'KAME' : null;
       if (po) { po.style.display = pied ? '' : 'none'; po.textContent = (inAirJet && wId === 'fist') ? 'UP' : wLabel || (this.bat ? 'HIT' : 'PUNCH'); po.classList.toggle('on', (!inAirJet && (!!this.bat || wId !== 'fist')) || !!this.jetUpBtn); }
       if (pi) { pi.style.display = pied ? '' : 'none'; pi.textContent = inAirJet ? 'DOWN' : this.bat ? 'SMASH' : 'KICK'; pi.classList.toggle('on', !!this.jetDownBtn); }
