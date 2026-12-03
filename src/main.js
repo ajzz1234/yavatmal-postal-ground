@@ -497,7 +497,8 @@ function updateCamera(dt) {
     const aspect = canvas.width / canvas.height;
     let tanY = Math.tan(32.5 * Math.PI / 180) * 9 / 16;
     if (aspect < 16 / 9) tanY = Math.min(Math.tan(37 * Math.PI / 180), Math.tan(32.5 * Math.PI / 180) / aspect);
-    if (roam.nosActive) tanY *= 1.08;
+    cam.nosFov = (cam.nosFov || 1) + ((roam.nosActive ? 1.075 : 1) - (cam.nosFov || 1)) * (1 - Math.exp(-dt * 6));
+    tanY *= cam.nosFov;
     cam.tanY = tanY; cam.tanX = tanY * aspect;
     perspective(proj, 2 * Math.atan(tanY), aspect, 0.2, 26000);
     viewFromBasis(view, r, u, f, pos);
@@ -863,7 +864,7 @@ function gatherCars() {
   if (!roam.actif) crash.decorateHero(drawList[0], a);
   // <<< CRASH
   /* >>> CASSE hauteur, tangage et roulis sur le terrain */ casse.decorer(drawList[0]); /* <<< CASSE */
-  if (roam.actif) { const v = roam.voiture(); Object.assign(drawList[0], v, { y: v.y || 0, body: null, dynPos: false, hero: roam.mode === 'auto' ? 1 : 0.45 }); }
+  if (roam.actif) { const v = roam.voiture(); Object.assign(drawList[0], v, { y: v.y || 0, dynPos: false, hero: roam.mode === 'auto' ? 1 : 0.45 }); }
   const autres = [];
   // DÉTAIL : un tirage par voiture (tir), pour que deux berlines de la même couleur n'aient ni la même plaque ni la même sellerie
   for (const c of world.traffic) if (c.s > p.s - 75 && c.s < p.s + 1480) autres.push({ s: c.s, d: c.d, dir: c.dir, wheel: c.wheel, v: c.cur, paint: c.paint, shape: c.shape, g: genre(c), tir: c._tir || (c._tir = (++tirSuite * 0.6180339) % 1 + 0.001) });
@@ -1178,7 +1179,7 @@ function tick(dt) {
   const quoi = world.needsBuild(time);
   if (quoi === 'tout') { world.build(time); uploadWorld('tout'); } else if (quoi) { world.buildPeople(time); uploadWorld('passants'); }
   updateCamera(dt);
-  sound.update(dt, world.p, roam.actif ? (roam.mode === 'auto' && (keys.has('w') || keys.has('ArrowUp')) ? 1 : 0) : input.gas, input.brake);
+  sound.update(dt, world.p, roam.actif ? (roam.mode === 'auto' && (roam.nosActive || keys.has('w') || keys.has('ArrowUp') || roam.manette.y > 0.1) ? 1 : 0) : input.gas, input.brake);
   sound.aPied = roam.actif && roam.mode !== 'auto';
   { // l'académie Natraj se fait entendre quand un de ses panneaux approche
     const sP = roam.actif ? roam.sCourant : world.p.s, LL = world.L || 2970.9, nb = NATRAJ;

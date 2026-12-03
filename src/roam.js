@@ -114,7 +114,7 @@ export class Roam {
     Object.assign(this, { world, ville, acteurs, rx100, sound, canvas, keys, crash, fixes, sports });
     this.actif = false; this.temps = 0; this.obst = null;
     this.j = null; this.moto = null; this.auto = null; this.pnj = []; this.mode = 'pied'; this.bat = false; this.assis = false;
-    this.nos = 100; this.nosActive = false; this.nosBtn = false;
+    this.nos = 100; this.nosLock = false; this.nosActive = false; this.nosBtn = false; this.jetUpBtn = false; this.jetDownBtn = false;
     this.cam = { yaw: 0, pitch: 0.20, dist: 4.4, libre: 0, pos: [0, 0, 0], f: [0, 0, 1] };
     this.recherche = 0; this.delit = 99; this.argent = 0; this.message = null; this.zoom = 1;
     this.manette = { x: 0, y: 0 };
@@ -139,16 +139,16 @@ export class Roam {
         const q = this.obst.pousser(spawnX, spawnZ, 0.35);
         this.j = { x: q.x, z: q.z, th, y: 0, vy: 0, v: 0, pv: 100, action: null, phase: 0, bras: 0, invul: 1, sansCoup: 9, anim: { mode: 'repos' }, h: 1.74, look: 'heros' };
         const ca = this.obst.pousser(-23.0, 50.0, 0.9);
-        this.auto = { x: ca.x, z: ca.z, th: th + 0.15, v: 0, braquage: 0, tour: 0, y: 0 };
+        this.auto = { x: ca.x, z: ca.z, th: th + 0.15, v: 0, braquage: 0, tour: 0, y: 0, crashBody: this.crash ? this.crash.mkHeroBody() : null, wrecked: false };
         const m = this.obst.pousser(-10.5, 50.0, 0.5);
-        this.moto = { x: m.x, z: m.z, th: th - 0.18, v: 0, braquage: 0, tour: 0, penche: -0.12, y: 0, couleur: new URLSearchParams(location.search).get('rx') || 'rouge', tombee: false };
+        this.moto = { x: m.x, z: m.z, th: th - 0.18, v: 0, braquage: 0, tour: 0, penche: -0.12, y: 0, couleur: new URLSearchParams(location.search).get('rx') || 'rouge', tombee: false, hp: 100, wrecked: false };
         const pr = proche(q.x, q.z);
         this.indice = pr.i; this.sCourant = pr.s;
         this.cam.yaw = th; this.cam.pitch = 0.14;
       } else {
         const a = w.road.at(p.s, {}), th = a.th + p.yaw;
         const ax = a.x + Math.cos(a.th) * p.d, az = a.z - Math.sin(a.th) * p.d;
-        this.auto = { x: ax, z: az, th, v: 0, braquage: 0, tour: p.wheel || 0, y: 0 };
+        this.auto = { x: ax, z: az, th, v: 0, braquage: 0, tour: p.wheel || 0, y: 0, crashBody: this.crash ? this.crash.mkHeroBody() : null, wrecked: false };
         this.indice = Math.floor(((p.s % L) + L) % L / DS) % N;
         this.sCourant = p.s;
         // on descend côté trottoir ; la RX100 attend un peu plus loin
@@ -156,10 +156,10 @@ export class Roam {
         const q = this.obst.pousser(ax + Math.cos(a.th) * cote * 2.0, az - Math.sin(a.th) * cote * 2.0, 0.35);
         this.j = { x: q.x, z: q.z, th, y: 0, vy: 0, v: 0, pv: 100, action: null, phase: 0, bras: 0, invul: 1, sansCoup: 9, anim: { mode: 'repos' }, h: 1.74, look: 'heros' };
         const m = this.obst.pousser(ax + Math.sin(th) * 4.5 + Math.cos(th) * cote * 2.6, az + Math.cos(th) * 4.5 - Math.sin(th) * cote * 2.6, 0.5);
-        this.moto = { x: m.x, z: m.z, th: th + 0.25 * cote, v: 0, braquage: 0, tour: 0, penche: -0.12, y: 0, couleur: new URLSearchParams(location.search).get('rx') || 'rouge', tombee: false };
+        this.moto = { x: m.x, z: m.z, th: th + 0.25 * cote, v: 0, braquage: 0, tour: 0, penche: -0.12, y: 0, couleur: new URLSearchParams(location.search).get('rx') || 'rouge', tombee: false, hp: 100, wrecked: false };
         this.cam.yaw = th; this.cam.pitch = 0.20;
       }
-      this.mode = 'pied'; this.nos = 100; this.nosActive = false;
+      this.mode = 'pied'; this.nos = 100; this.nosLock = false; this.nosActive = false;
       this.pnj = []; this.recherche = 0; this.delit = 99; this.actif = true;
       this.world.libre = true;
       p.v = 0; p.yaw = 0; p.brake = 0; p.steer = 0; p.acc = 0;
@@ -170,7 +170,7 @@ export class Roam {
       if (this.mode !== 'moto') {
         this.mode = 'moto';
         const m = this.obst.pousser(this.mode === 'auto' ? this.auto.x : j.x, this.mode === 'auto' ? this.auto.z : j.z, 0.5);
-        Object.assign(this.moto, { x: m.x, z: m.z, th: this.cam.yaw, v: 0, penche: 0, tombee: false });
+        Object.assign(this.moto, { x: m.x, z: m.z, th: this.cam.yaw, v: 0, penche: 0, tombee: false, hp: 100, wrecked: false });
         j.action = null; this.fx('demarrage', { gain: 0.85 });
       }
     }
@@ -218,8 +218,8 @@ export class Roam {
     if (k === 'f' || k === 'enter') this.monter();
     else if (k === 'j' || k === 'h') this.frapper('poing');
     else if (k === 'k') this.frapper('pied');
-    else if (k === 'c' && this.mode === 'pied') this.asseoir();
-    else if (k === 'x' && this.mode === 'pied' && this.bat) { this.bat = false; this.dire(['Cricket bat rakh diya!']); }
+    else if (k === 'c' && this.mode === 'pied' && !(this.jet && this.jet.t > 0 && this.j && this.j.y > (this.sup || 0) + 0.25)) this.asseoir();
+    else if (k === 'x' && this.mode === 'pied') this.dropEquipment();
     else if (k === ' ' && this.mode === 'pied') this.sauter();
   }
   souris() {
@@ -282,14 +282,51 @@ export class Roam {
     for (const b of BENCHES) if (Math.hypot(b.x - j.x, b.z - j.z) < 2.0 && Math.abs(j.y - b.y) < 1.2) return b;
     return null;
   }
+  surGradins() {
+    const j = this.j;
+    if (!j || j.y < 0.20 || j.y > 2.95) return null;
+    const arc = [[55, -52], [45, -66], [31, -76], [15, -83], [0, -86], [-13, -84]];
+    for (let k = 0; k < arc.length - 1; k++) {
+      const [ax, az] = arc[k], [bx, bz] = arc[k + 1], mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5, len = Math.hypot(bx - ax, bz - az);
+      let ang = Math.atan2(-(bz - az), bx - ax);
+      if (Math.sin(ang) * (0 - mx) + Math.cos(ang) * (-5 - mz) < 0) ang += Math.PI;
+      const dx = j.x - mx, dz = j.z - mz, c = Math.cos(ang), s = Math.sin(ang);
+      const u = dx * c - dz * s, v = dx * s + dz * c;
+      if (Math.abs(u) <= len * 0.5 + 0.5 && v >= -2.75 && v <= 3.1) return Math.atan2(0 - j.x, -5 - j.z);
+    }
+    return null;
+  }
+  canSit() { return !!(this.benchProche() || this.surGradins() !== null); }
+  dropEquipment() {
+    if (this.mode !== 'pied') return false;
+    if (this.jet && this.jet.t > 0) {
+      this.jet = null; this.jetCool = 2.0; this.jetBtn = false; this.jetUpBtn = false; this.jetDownBtn = false;
+      this.fx('bequille', { gain: 0.65 });
+      this.dire(['Jetpack utar diya, bhau!']);
+      return true;
+    }
+    if (this.bat) {
+      this.bat = false;
+      this.fx('bequille', { gain: 0.55 });
+      this.dire(['Cricket bat rakh diya!']);
+      return true;
+    }
+    return false;
+  }
   asseoir() {
     const j = this.j;
     if (this.mode !== 'pied' || this.horsJeu() || this.grimpe || this.escalade) return;
     if (this.assis) { this.assis = false; j.y = Math.max(0, j.y - 0.34); return; }
     const b = this.benchProche();
-    if (!b) return;
+    if (b) {
+      this.assis = true;
+      j.x = b.x; j.z = b.z; j.y = b.y + 0.34; j.vy = 0; j.th = b.a;
+      return;
+    }
+    const gAng = this.surGradins();
+    if (gAng === null) return;
     this.assis = true;
-    j.x = b.x; j.z = b.z; j.y = b.y + 0.34; j.vy = 0; j.th = b.a;
+    j.y += 0.34; j.vy = 0; j.th = gAng;
   }
   sauter() {
     const j = this.j;
@@ -425,7 +462,11 @@ export class Roam {
     const j = this.j, police = this.message.type === 'busted';
     const [x, z, a] = MAP.lm[police ? 'police' : 'hospital'], q = this.obst.pousser(x + Math.sin(a) * 13, z + Math.cos(a) * 13, 0.5);
     Object.assign(j, { x: q.x, z: q.z, th: a, y: 0, vy: 0, pv: 100, action: null, invul: 3, glisse: null });
-    this.cam.yaw = a; this.recherche = 0; this.pnj = []; this.bat = false; this.argent = Math.max(0, this.argent - (police ? 200 : 100));
+    this.cam.yaw = a; this.recherche = 0; this.pnj = []; this.bat = false; this.jet = null;
+    this.nos = 100; this.nosLock = false;
+    if (this.auto) { this.auto.wrecked = false; this.auto.crashBody = this.crash ? this.crash.mkHeroBody() : null; }
+    if (this.moto) { this.moto.hp = 100; this.moto.wrecked = false; this.moto.tombee = false; }
+    this.argent = Math.max(0, this.argent - (police ? 200 : 100));
     this.message = null; this.mode = 'pied'; this.gros.classList.remove('on'); this.indice = -1;
     this.gun.reparer();      // un hélicoptère détruit revient sur son toit
     this.sCourant = proche(j.x, j.z).s;
@@ -463,8 +504,8 @@ export class Roam {
       etat: 'touche', t: 0, cool: 1.2, phase: 0, change: 2, look: mechant ? 'dada' : 'civil' + Math.floor(Math.random() * 8), tirage: Math.random(), anim: { mode: 'touche', t: 0 }, bras: 0, agace: 0, provoque: true });
     if (!h.garee) { this.crime(0.8); this.dire(VOL); } else this.dire(['Gaadi apni, tala kahan tha? Chal bhau!', 'Parked gaadi uthai, Yavatmal ka style!']);
     this.fx('cri', { gain: 0.7, rate: 0.9 + Math.random() * 0.2 }); this.fx('chute', { gain: 0.6, dans: 0.2 });
-    if (asp.genre === 'moto') Object.assign(this.moto, { x: h.x, z: h.z, th: h.th, v: vit, penche: 0, tombee: false, braquage: 0, couleur: ['rouge', 'noir', 'blanc'][Math.floor(Math.random() * 3)] });
-    else Object.assign(this.auto, { x: h.x, z: h.z, th: h.th, v: vit, braquage: 0, look: asp });
+    if (asp.genre === 'moto') Object.assign(this.moto, { x: h.x, z: h.z, th: h.th, v: vit, penche: 0, tombee: false, hp: 100, wrecked: false, braquage: 0, couleur: ['rouge', 'noir', 'blanc'][Math.floor(Math.random() * 3)] });
+    else Object.assign(this.auto, { x: h.x, z: h.z, th: h.th, v: vit, braquage: 0, look: asp, crashBody: this.crash ? this.crash.mkHeroBody() : null, wrecked: false });
     this.mode = asp.genre === 'moto' ? 'moto' : 'auto'; j.action = null;
     this.annoncer();
   }
@@ -483,8 +524,8 @@ export class Roam {
     if (lad) { this.grimpe = { l: lad }; this.j.action = null; this.j.vy = 0; return; }
     const j = this.j, dm = Math.hypot(this.moto.x - j.x, this.moto.z - j.z), da = Math.hypot(this.auto.x - j.x, this.auto.z - j.z), vol = this.vehiculeProche();
     if (vol && vol.d < Math.min(dm - 0.6, da) + 0.5) { this.voler(vol); return; }
-    if (dm < 2.6 && dm - 0.6 < da) { this.mode = 'moto'; this.moto.tombee = false; this.moto.penche = 0; j.action = null; this.fx('demarrage', { gain: 0.85 }); }
-    else if (da < 3.6) { this.mode = 'auto'; j.action = null; }
+    if (dm < 2.6 && dm - 0.6 < da && !this.moto.wrecked) { this.mode = 'moto'; this.moto.tombee = false; this.moto.penche = 0; j.action = null; this.fx('demarrage', { gain: 0.85 }); }
+    else if (da < 3.6 && !this.auto.wrecked) { this.mode = 'auto'; j.action = null; }
     else if (this.sports) { const pk = this.sports.pickupNear(j); if (pk) this.sports.pickupBat(this, pk); }
     this.annoncer();
   }
@@ -510,6 +551,12 @@ export class Roam {
     else if (this.mode !== 'heli') this.pasVehicule(dt, e, this.mode === 'moto' ? this.moto : this.auto);
     this.gun.step(dt, e);      // l'hélicoptère (piloté ou posé), ses roquettes et ses traçantes
     if (this.sports) this.sports.step(dt, this);
+    if (this.crash) {
+      if (this.auto && this.auto.crashBody) this.crash.roamFx(this.auto.crashBody, this.auto.x, this.auto.hy || 0, this.auto.z, this.auto.th, dt);
+      if (this.moto && (this.moto.hp ?? 100) < 42 && Math.random() < dt * 8) {
+        this.crash.spark(this.moto.x, (this.moto.hy || 0) + 0.5, this.moto.z, (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.5, 1);
+      }
+    }
     // la moto et la voiture laissées là continuent de rouler un peu, puis s'arrêtent
     for (const [nom, v] of [['moto', this.moto], ['auto', this.auto]]) if (this.mode !== nom && Math.abs(v.v) > 0.05) { v.x += Math.sin(v.th) * v.v * dt; v.z += Math.cos(v.th) * v.v * dt; v.v *= Math.exp(-dt * 2.4); const q = this.obst.pousser(v.x, v.z, 0.6); if (q.choc) { v.x = q.x; v.z = q.z; v.v = 0; } }
     this.pasPnj(dt);
@@ -582,13 +629,15 @@ export class Roam {
     sup = Math.max(sup, this.obst.haut(j.x, j.z, 0.16, j.y + 0.48));
     this.sup = sup;
     if (this.assis) { j.vy = 0; }
-    else if (vole) {      // jetpack : on pousse avec Espace, sinon on plane doucement
+    else if (vole) {      // jetpack : Espace / UP pour monter, C / Ctrl / DOWN pour descendre vite, sinon on plane doucement
       this.jet.t -= dt;
-      if (this.keys.has(' ') || this.jetBtn) {
+      if (this.keys.has(' ') || this.jetBtn || this.jetUpBtn) {
         j.vy = Math.min(j.vy + 26 * dt, this.jet.turbo ? 11 : 8);
         this.tJet = (this.tJet || 0) - dt; if (this.tJet <= 0) { this.tJet = 0.2; this.fx('swish', { gain: 0.45, rate: 0.5 + Math.random() * 0.2 }); }
+      } else if (this.keys.has('Control') || this.keys.has('c') || this.jetDownBtn) {
+        j.vy = Math.max(j.vy - 24 * dt, -9.5);
       } else j.vy = Math.max(j.vy - 7 * dt, -2.6);
-      if (this.jet.t <= 0) { this.jet = null; this.jetCool = 8; this.dire(['Jetpack khatam, bhau! Landing dhoondh!']); }
+      if (this.jet.t <= 0) { this.jet = null; this.jetCool = 8; this.jetBtn = false; this.jetUpBtn = false; this.jetDownBtn = false; this.dire(['Jetpack khatam, bhau! Landing dhoondh!']); }
     } else if (j.y > sup) j.vy -= 9.8 * dt;
     j.y = Math.min(260, j.y + j.vy * dt);
     if (!this.assis && j.y <= sup) {
@@ -624,11 +673,13 @@ export class Roam {
   }
   pasVehicule(dt, e, v) {
     const moto = v === this.moto, baseVmax = moto ? 26 : 33, nosMax = moto ? 44 : 55;
-    const useNos = !e.frein && e.nos && this.nos > 1.5;
+    if (this.nos <= 0.5) this.nosLock = true;
+    else if (this.nos >= 18) this.nosLock = false;
+    const useNos = !v.wrecked && !e.frein && e.nos && !this.nosLock && this.nos > 0.5;
     this.nosActive = useNos;
-    if (useNos) this.nos = Math.max(0, this.nos - 30 * dt);
+    if (useNos) this.nos = Math.max(0, this.nos - 28 * dt);
     else this.nos = Math.min(100, this.nos + 14 * dt);
-    const vmax = useNos ? nosMax : baseVmax, gaz = e.av > 0.1 || useNos, recule = e.av < -0.1;
+    const vmax = useNos ? nosMax : baseVmax, gaz = !v.wrecked && (e.av > 0.1 || useNos), recule = !v.wrecked && e.av < -0.1;
     let acc;
     if (e.frein) acc = v.v > 0.2 ? -14 : v.v < -0.2 ? 14 : -v.v * 8;
     else if (gaz) {
@@ -638,9 +689,13 @@ export class Roam {
     else if (recule) acc = v.v > 0.3 ? -12 : (v.v > (moto ? -2.2 : -8) ? -4.0 : 0);
     else acc = -Math.sign(v.v) * Math.min(Math.abs(v.v) / Math.max(dt, 1e-3), 0.9 + v.v * v.v * 0.002);
     v.v = clamp(v.v + acc * dt, moto ? -2.2 : -8, vmax);
-    if (useNos && this.crash && Math.random() < 0.75) {
-      const back = moto ? 0.95 : 2.15, h = (v.hy || 0) + (moto ? 0.32 : 0.24);
-      this.crash.spark(v.x - Math.sin(v.th) * back, h, v.z - Math.cos(v.th) * back, -Math.sin(v.th) * 9, -Math.cos(v.th) * 9, 2);
+    if (useNos && this.crash) {
+      this.tNosSpark = (this.tNosSpark || 0) - dt;
+      if (this.tNosSpark <= 0) {
+        this.tNosSpark = 0.035;
+        const back = moto ? 0.95 : 2.15, h = (v.hy || 0) + (moto ? 0.32 : 0.24);
+        this.crash.spark(v.x - Math.sin(v.th) * back, h, v.z - Math.cos(v.th) * back, -Math.sin(v.th) * 9, -Math.cos(v.th) * 9, 2);
+      }
     }
     const av = Math.abs(v.v);
     // à l'écran la droite est le -x du repère ; la moto braque moins à grande vitesse et se redresse vite : stable, pas nerveuse
@@ -664,6 +719,15 @@ export class Roam {
     }
     if (frappe > 1.2) {
       if (this.sound && this.sound.pret) this.sound.play(frappe > 9 ? 'choc_fort_1' : 'choc_leger_1', { gain: clamp(frappe / 18, 0.25, 0.9) });
+      if (this.crash && frappe > 2.2) {
+        if (!moto && v.crashBody) {
+          this.crash.roamWallHit(v.crashBody, frappe, v.v >= 0 ? 1 : -1);
+          if (v.crashBody.hp <= 0 && !v.wrecked) this.wreckVehicle(v, false);
+        } else if (moto) {
+          v.hp = Math.max(0, (v.hp ?? 100) - frappe * 4.5);
+          if (v.hp <= 0 && !v.wrecked) this.wreckVehicle(v, true);
+        }
+      }
       if (moto && frappe > 10) this.chuter(frappe);
       else { v.v *= -0.22; if (!moto && frappe > 14) this.j.pv = Math.max(1, this.j.pv - frappe); }
     } else if (frappe > 0.05) v.v *= Math.exp(-dt * 2.5);
@@ -829,12 +893,26 @@ export class Roam {
     }
   }
 
+  wreckVehicle(v, moto) {
+    v.wrecked = true;
+    v.v *= 0.2;
+    if (this.crash) {
+      for (let i = 0; i < 10; i++) this.crash.spark(v.x, (v.hy || 0) + 0.6, v.z, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, 3);
+      if (!moto && v.crashBody) { v.crashBody.feu = 1.0; v.crashBody.smoke = 16; }
+      if (this.sound && this.sound.pret) this.sound.play('explosion_1', { gain: 0.75, sortie: 'film' });
+    }
+    this.dire([moto ? 'RX100 kharab ho gayi, bhau! Doosri dhoondh!' : 'Gaadi khallaas ho gayi, bhau! Nayi utha!']);
+    if (this.mode !== 'pied') {
+      if (moto) this.chuter(12);
+      else this.descendre(true);
+    }
+  }
   // Le véhicule du joueur contre la ville : le module de crash calcule le choc (crash.roamHit), on en reprend la vitesse, le cap et la position.
   chocs() {
     const o = this.mode === 'moto' ? this.moto : this.auto, moto = o === this.moto;
     const q = proche(o.x, o.z, this.indice);
     if (Math.abs(q.d) > 16) return;
-    const r = this.crash.roamHit({ x: o.x, z: o.z, th: o.th, v: o.v, s: this.recaler(q.s), d: q.d, rth: q.th }, moto);
+    const r = this.crash.roamHit({ x: o.x, z: o.z, th: o.th, v: o.v, s: this.recaler(q.s), d: q.d, rth: q.th, body: moto ? null : o.crashBody }, moto);
     if (!r) return;
     let dx = r.x - o.x, dz = r.z - o.z; const dm = Math.hypot(dx, dz);
     if (dm > 1.2) { dx *= 1.2 / dm; dz *= 1.2 / dm; }
@@ -845,9 +923,11 @@ export class Roam {
     if (sp > 3) { let d = Math.atan2(r.vx, r.vz) - o.th; d -= Math.round(d / 6.2831853) * 6.2831853; if (Math.abs(d) < 1.5) o.th += clamp(d, -0.6, 0.6) * 0.5; }
     o.th += clamp(r.w * 0.12, -0.7, 0.7);
     if (r.dv > 1.5) {
-      this.bosse = Math.max(this.bosse || 0, Math.min(1, r.dv * 0.07));
+      this.bosse = Math.max(this.bosse || 0, Math.min(1, r.dv * 0.05));
       if (this.sound && this.sound.pret) this.sound.play(r.dv > 9 ? 'choc_fort_1' : 'choc_moyen_1', { gain: clamp(r.dv / 16, 0.25, 0.9) });
       if (r.dv > 8) this.crime(Math.min(1, r.dv * 0.04));
+      if (!moto && o.crashBody && o.crashBody.hp <= 0 && !o.wrecked) { this.wreckVehicle(o, false); return; }
+      if (moto && r.dv > 3.0) { o.hp = Math.max(0, (o.hp ?? 100) - r.dv * 4.0); if (o.hp <= 0 && !o.wrecked) { this.wreckVehicle(o, true); return; } }
       if (moto && r.dv > 9 && !o.tombee) this.chuter(r.dv * 1.1);
       else if (!moto && r.dv > 11) this.j.pv = Math.max(1, this.j.pv - (r.dv - 9) * 1.3);
     }
@@ -878,15 +958,15 @@ export class Roam {
     this.solY = lerp(this.solY === undefined ? sol : this.solY, sol, 1 - Math.exp(-dt * 14));
     const D = (this.mode === 'auto' ? 7.2 : this.mode === 'moto' ? 4.9 : 4.2) * this.zoom, cible = [v.x, y + (this.mode === 'pied' ? 1.45 : this.mode === 'moto' ? 1.35 : 1.45), v.z];
     const cp = Math.cos(c.pitch), dir = [-Math.sin(c.yaw) * cp, Math.sin(c.pitch), -Math.cos(c.yaw) * cp];
-    // la caméra ne traverse pas les murs
+    // la caméra ne traverse pas les murs (ignore low curbs/median poles so NOS speed stays silky smooth)
     let l = D;
     for (let k = 1; k <= 14; k++) {
       const t = D * k / 14, x = cible[0] + dir[0] * t, z = cible[2] + dir[2] * t;
-      if (this.obst.pousser(x, z, 0.18, cible[1] + dir[1] * t - 0.35).choc) { l = Math.max(1.1, t - D / 14); break; }
+      if (this.obst.pousser(x, z, 0.18, this.mode === 'pied' ? cible[1] + dir[1] * t - 0.35 : 2.35).choc) { l = Math.max(1.2, t - D / 14); break; }
     }
-    this.camL = this.camL === undefined || l < this.camL ? l : lerp(this.camL, l, 1 - Math.exp(-dt * 3));
+    this.camL = this.camL === undefined ? l : lerp(this.camL, l, 1 - Math.exp(-dt * (l < this.camL ? 16 : 4)));
     this.bosse = Math.max(0, (this.bosse || 0) - dt * 2.4);      // la secousse du terre-plein s'éteint vite
-    const sec = this.bosse > 0 ? Math.sin(this.temps * 41) * 0.07 * this.bosse : 0;
+    const sec = this.bosse > 0 ? Math.sin(this.temps * 41) * 0.025 * this.bosse : 0;
     c.pos = [cible[0] + dir[0] * this.camL, Math.max(0.35, cible[1] + dir[1] * this.camL + 0.15 + sec), cible[2] + dir[2] * this.camL];
     const f = [cible[0] - c.pos[0], cible[1] - c.pos[1] - 0.1, cible[2] - c.pos[2]], m = Math.hypot(...f) || 1;
     c.f = f.map((q) => q / m);
@@ -896,7 +976,7 @@ export class Roam {
   voiture() {
     const v = this.auto, q = proche(v.x, v.z, this.mode === 'auto' ? this.indice : -1), s = this.recaler(q.s);
     const L = v.look;      // la voiture volée garde sa peinture et sa forme
-    return Object.assign({ s, d: q.d, heading: v.th, yawRel: v.th - q.th, roll: this.bosse > 0 ? Math.sin(this.temps * 33) * 0.04 * this.bosse : 0, pitch: (this.bosse > 0 ? -0.05 * this.bosse * (0.5 + 0.5 * Math.sin(this.temps * 27)) : 0) + (v.hy > 0 ? (v.tangage || 0) * 0.12 : 0), y: v.hy || 0, wheel: v.tour, brake: this.mode === 'auto' && this.keys.has(' ') ? 1 : 0, steer: v.braquage * 0.8, v: Math.abs(v.v), th: q.th, monde: [v.x, v.z] },
+    return Object.assign({ s, d: q.d, heading: v.th, yawRel: v.th - q.th, roll: this.bosse > 0 ? Math.sin(this.temps * 33) * 0.03 * this.bosse : 0, pitch: (this.bosse > 0 ? -0.04 * this.bosse * (0.5 + 0.5 * Math.sin(this.temps * 27)) : 0) + (v.hy > 0 ? (v.tangage || 0) * 0.12 : 0), y: v.hy || 0, wheel: v.tour, brake: this.mode === 'auto' && this.keys.has(' ') ? 1 : 0, steer: v.braquage * 0.8, v: Math.abs(v.v), th: q.th, monde: [v.x, v.z], body: v.crashBody || null },
       L ? { paint: L.paint, paint2: L.paint2, stripes: L.stripes || 0, shape: L.shape, len: L.len } : {});
   }
   // les personnages et les motos de cette image
@@ -941,7 +1021,9 @@ export class Roam {
     const el = (id, html = '', parent = document.body) => { const d = document.createElement('div'); d.id = id; d.innerHTML = html; parent.appendChild(d); return d; };
     this.hud = el('roam', '<div class="vie"><span class="ms">favorite</span><i><b></b></i></div><div class="etoiles" aria-label="Wanted level"></div><div class="argent"></div>');
     this.invite = el('roam-invite'); this.bulle = el('roam-bulle'); this.gros = el('roam-gros');
-    this.manche = el('roam-manche', '<div class="stick"><i></i></div><div class="btns"><button data-a="poing">PUNCH</button><button data-a="pied">KICK</button><button data-a="monter">F</button><button data-a="courir">RUN</button><button data-a="saut">JUMP</button><button data-a="jet">JET</button><button data-a="assis">SIT</button><button data-a="nos" style="display:none">NOS</button><button data-a="frein" style="display:none">BRAKE</button></div>', this.hud);
+    this.manche = el('roam-manche', '<div class="stick"><i></i></div><div class="btns"><button data-a="poing">PUNCH</button><button data-a="pied">KICK</button><button data-a="monter">F</button><button data-a="courir">RUN</button><button data-a="saut">JUMP</button><button data-a="jet">JET</button><button data-a="assis">SIT</button><button data-a="drop" style="display:none">DROP</button><button data-a="nos" style="display:none">NOS</button><button data-a="frein" style="display:none">BRAKE</button></div>', this.hud);
+    this.inviteAction = null;
+    this.invite.addEventListener('pointerdown', (e) => { if (!this.inviteAction) return; e.preventDefault(); e.stopPropagation(); this.inviteAction(); });
     const stick = this.manche.querySelector('.stick'), pion = stick.querySelector('i');
     const zone = el('roam-zone');      // toute la moitié gauche de l'écran : on pose le pouce n'importe où, le manche apparaît là
     let id = null, ox = 0, oy = 0;
@@ -961,52 +1043,68 @@ export class Roam {
       const stop = () => { this[prop] = false; b.classList.remove('on'); b.removeEventListener('pointerup', stop); b.removeEventListener('pointercancel', stop); b.removeEventListener('pointerleave', stop); };
       b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('pointerleave', stop);
     };
+    const estAirJet = () => this.mode === 'pied' && !!(this.jet && this.jet.t > 0 && this.j && this.j.y > (this.sup || 0) + 0.25);
     for (const b of this.manche.querySelectorAll('button')) b.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation();
       const a = b.dataset.a;
-      if (a === 'saut') this.sauter(); else if (a === 'jet') tenir(b, 'jetBtn'); else if (a === 'nos') tenir(b, 'nosBtn'); else if (a === 'frein') tenir(b, 'freinBtn'); else if (a === 'monter') this.monter(); else if (a === 'courir') { this.courir = !this.courir; b.classList.toggle('on', this.courir); } else if (a === 'assis') this.asseoir(); else this.frapper(a);
+      if (a === 'saut') this.sauter();
+      else if (a === 'jet') tenir(b, 'jetBtn');
+      else if (a === 'nos') tenir(b, 'nosBtn');
+      else if (a === 'frein') tenir(b, 'freinBtn');
+      else if (a === 'drop') this.dropEquipment();
+      else if (a === 'monter') this.monter();
+      else if (a === 'courir') { this.courir = !this.courir; b.classList.toggle('on', this.courir); }
+      else if (a === 'assis') this.asseoir();
+      else if (estAirJet() && a === 'poing') tenir(b, 'jetUpBtn');
+      else if (estAirJet() && a === 'pied') tenir(b, 'jetDownBtn');
+      else this.frapper(a);
     });
   }
   ecran() {
-    if (!this.actif) { this.invite.classList.remove('on'); return; }
+    if (!this.actif) { this.invite.classList.remove('on'); this.inviteAction = null; return; }
     const j = this.j, H = this.hud;
     H.querySelector('.vie b').style.width = clamp(j.pv, 0, 100) + '%';
     H.querySelector('.vie').classList.toggle('bas', j.pv < 35);
     const n = Math.ceil(this.recherche - 0.001);
     const et = H.querySelector('.etoiles'); if (et.dataset.n !== String(n)) { et.dataset.n = n; et.innerHTML = n ? Array.from({ length: 5 }, (_, i) => `<span class="ms${i < n ? ' on' : ''}">star</span>`).join('') : ''; }
     H.querySelector('.argent').textContent = '₹ ' + this.argent.toLocaleString('en-IN');
-    let t = '';
+    let t = '', act = null;
     this.gun.ecran();
-    if (this.mode === 'heli') t = this.gun.indice();
-    else if (this.jet && this.jet.t > 0) t = '<kbd>Space</kbd> Jetpack · ' + Math.ceil(this.jet.t) + ' s';
+    const hasJet = !!(this.jet && this.jet.t > 0), inAirJet = this.mode === 'pied' && hasJet && j.y > (this.sup || 0) + 0.25;
+    if (this.mode === 'heli') { t = this.gun.indice(); act = () => this.gun.sortie(); }
+    else if (hasJet && this.mode === 'pied') { t = '<kbd>Space</kbd> Up · <kbd>C / Ctrl</kbd> Down · ' + Math.ceil(this.jet.t) + ' s · <kbd>X</kbd> Drop'; act = () => this.dropEquipment(); }
     else if (this.grimpe) t = '<kbd>S</kbd> Let go';
     else if (this.escalade) t = 'Climbing…';
     else if (this.mode === 'pied' && !this.message) {
       const dm = Math.hypot(this.moto.x - j.x, this.moto.z - j.z), da = Math.hypot(this.auto.x - j.x, this.auto.z - j.z);
       const vol = this.cibleVol, lad = this.echelleProche();
-      if (this.gun.pres()) t = '<kbd>F</kbd> Board the Natraj gunship · gun + rockets';
-      else if (lad && !this.grimpe) t = '<kbd>F</kbd> Climb the ladder to the roof';
-      else if (vol && vol.d < Math.min(dm - 0.6, da) + 0.5) t = '<kbd>F</kbd> Pull the driver out · take the ' + vol.asp.nom;
-      else if (dm < 2.6 && dm - 0.6 < da) t = '<kbd>F</kbd> Ride the RX100'; else if (da < 3.6) t = '<kbd>F</kbd> Drive the Padmini';
-      else if (this.sports && !this.bat && this.sports.pickupNear(j)) t = '<kbd>F</kbd> Pick up cricket bat';
-      else if (this.assis) t = '<kbd>C</kbd> Stand up';
-      else if (this.benchProche()) t = '<kbd>C</kbd> Sit on rooftop bench';
-      else if (j.y < (this.sup || 0) + 0.05 && j.v < 2.4 && (() => { const m = this.devant(); return m.h > 1.0 && m.h <= 2.7; })()) t = '<kbd>Space</kbd> Climb over the wall';
-      else if (this.bat) t = '<kbd>Click / J</kbd> Hit with bat · <kbd>K</kbd> Sixer · <kbd>X</kbd> Drop';
+      if (this.gun.pres()) { t = '<kbd>F</kbd> Board the Natraj gunship · gun + rockets'; act = () => this.monter(); }
+      else if (lad && !this.grimpe) { t = '<kbd>F</kbd> Climb the ladder to the roof'; act = () => this.monter(); }
+      else if (vol && vol.d < Math.min(dm - 0.6, da) + 0.5) { t = '<kbd>F</kbd> Pull the driver out · take the ' + vol.asp.nom; act = () => this.monter(); }
+      else if (dm < 2.6 && dm - 0.6 < da && !this.moto.wrecked) { t = '<kbd>F</kbd> Ride the RX100'; act = () => this.monter(); }
+      else if (da < 3.6 && !this.auto.wrecked) { t = '<kbd>F</kbd> Drive the Padmini'; act = () => this.monter(); }
+      else if (this.sports && !this.bat && this.sports.pickupNear(j)) { t = '<kbd>F</kbd> Pick up cricket bat'; act = () => this.monter(); }
+      else if (this.assis) { t = '<kbd>C</kbd> Stand up'; act = () => this.asseoir(); }
+      else if (this.canSit()) { t = this.benchProche() ? '<kbd>C</kbd> Sit on rooftop bench' : '<kbd>C</kbd> Sit on steps'; act = () => this.asseoir(); }
+      else if (j.y < (this.sup || 0) + 0.05 && j.v < 2.4 && (() => { const m = this.devant(); return m.h > 1.0 && m.h <= 2.7; })()) { t = '<kbd>Space</kbd> Climb over the wall'; act = () => this.sauter(); }
+      else if (this.bat) { t = '<kbd>Click / J</kbd> Hit · <kbd>K</kbd> Sixer · <kbd>X</kbd> Drop bat'; act = () => this.dropEquipment(); }
     } else if (this.mode === 'moto' || this.mode === 'auto') {
-      const nosPct = Math.round(this.nos || 0);
-      t = `<kbd>N / Shift</kbd> NOS ${nosPct}%` + (Math.abs(j.v) < 4 ? ' · <kbd>F</kbd> Get off' : '');
+      const nosPct = Math.round(this.nos || 0), hp = Math.round(this.mode === 'auto' && this.auto.crashBody ? (this.auto.crashBody.hp ?? 100) : (this.moto.hp ?? 100));
+      t = `<kbd>N / Shift</kbd> NOS ${nosPct}% · HP ${hp}%` + (Math.abs(j.v) < 4 ? ' · <kbd>F</kbd> Get off' : '');
+      act = Math.abs(j.v) < 4 ? () => this.monter() : null;
     }
+    this.inviteAction = act;
     if (this.manche) {
       const pied = this.mode === 'pied', veh = this.mode === 'moto' || this.mode === 'auto';
       const btn = (a) => this.manche.querySelector(`button[data-a="${a}"]`);
-      const po = btn('poing'), pi = btn('pied'), sit = btn('assis'), nos = btn('nos'), fr = btn('frein'), saut = btn('saut'), jet = btn('jet'), run = btn('courir');
-      if (po) { po.style.display = pied ? '' : 'none'; po.textContent = this.bat ? 'HIT' : 'PUNCH'; po.classList.toggle('on', !!this.bat); }
-      if (pi) { pi.style.display = pied ? '' : 'none'; pi.textContent = this.bat ? 'SMASH' : 'KICK'; }
+      const po = btn('poing'), pi = btn('pied'), sit = btn('assis'), drop = btn('drop'), nos = btn('nos'), fr = btn('frein'), saut = btn('saut'), jet = btn('jet'), run = btn('courir');
+      if (po) { po.style.display = pied ? '' : 'none'; po.textContent = inAirJet ? 'UP' : this.bat ? 'HIT' : 'PUNCH'; po.classList.toggle('on', (!inAirJet && !!this.bat) || !!this.jetUpBtn); }
+      if (pi) { pi.style.display = pied ? '' : 'none'; pi.textContent = inAirJet ? 'DOWN' : this.bat ? 'SMASH' : 'KICK'; pi.classList.toggle('on', !!this.jetDownBtn); }
       if (run) run.style.display = pied ? '' : 'none';
-      if (saut) saut.style.display = pied ? '' : 'none';
-      if (jet) jet.style.display = pied ? '' : 'none';
-      if (sit) sit.style.display = pied && (this.assis || this.benchProche()) ? '' : 'none';
+      if (saut) saut.style.display = pied && !inAirJet ? '' : 'none';
+      if (jet) jet.style.display = pied && (!hasJet || inAirJet) ? '' : 'none';
+      if (sit) sit.style.display = pied && !inAirJet && (this.assis || this.canSit()) ? '' : 'none';
+      if (drop) drop.style.display = pied && (this.bat || hasJet) ? '' : 'none';
       if (nos) { nos.style.display = veh ? '' : 'none'; nos.textContent = `NOS ${Math.round(this.nos || 0)}%`; }
       if (fr) fr.style.display = veh ? '' : 'none';
     }

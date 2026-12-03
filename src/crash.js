@@ -658,12 +658,62 @@ export class Crash {
   // voiture du joueur, puis au mobilier (lampadaires, motos garées, palmiers : casse.roamHeurts). Ce qu'il touche devient un vrai corps :
   // il tournoie, se froisse, brûle (motos, car, tracteurs). o : { x, z, th, v, s, d, rth } (rth : cap de la route en s). Renvoie le résultat
   // du choc (position, vitesse, rotation) ou null s'il n'y a eu aucun contact.
+  mkHeroBody() {
+    const b = this.mkBody('joueur');
+    mkRigid(b, 1100);
+    b.hp = 100;
+    return b;
+  }
+  // Free-roam wall / pillar impact: crumples player car front/rear, shatters glass, drops parts, emits sparks.
+  roamWallHit(X, frappe, dir = 1) {
+    if (!X || frappe < 2.2) return;
+    setUpright(X, 0); X.s = 0; X.d = 0; X.y = HC;
+    const sev = Math.min(28, frappe * 0.95), E = 0.5 * 1100 * frappe * frappe * 0.65;
+    this.crush(X, 0, HC, dir >= 0 ? 2.2 : -2.2, 0, 0, dir >= 0 ? -1 : 1, E, sev);
+    X.dm.any = true;
+    X.hp = Math.max(0, (X.hp ?? 100) - sev * 2.2);
+    if (X.hp < 45) X.dm.steam = Math.max(X.dm.steam, 8);
+    if (X.hp < 22) X.smoke = Math.max(X.smoke, 10);
+  }
+  // Emit smoke/steam/fire at world (x, y, z) for damaged Free Roam hero car
+  roamFx(X, x, y, z, th, dt) {
+    if (!X) return;
+    const dm = X.dm;
+    if (dm.steam > 0) dm.steam = Math.max(0, dm.steam - dt);
+    if (X.smoke > 0) X.smoke = Math.max(0, X.smoke - dt);
+    this.gNow = y;
+    const fx = Math.sin(th), fz = Math.cos(th);
+    const ex = x + fx * 1.55, ez = z + fz * 1.55;
+    if (X.feu > 0) {
+      X.suie = Math.min(1, (X.suie || 0) + dt * 0.14);
+      if (this.fr() < dt * 22) {
+        if (this.nFl < FLAMMES_MAX) {
+          const w = 0.24 + this.fr() * 0.22, h = w * 2.1;
+          if (this.fx(4, 1, ex + (this.fr() - 0.5) * 0.6, y + 0.78, ez + (this.fr() - 0.5) * 0.6,
+            (this.fr() - 0.5) * 0.8, 0.3 + this.fr() * 0.8, (this.fr() - 0.5) * 0.8,
+            0.26 + this.fr() * 0.2, w, 0, h, 0, 1, 0, 0, 1, 0.9) >= 0) this.nFl++;
+        }
+        const g = 0.02 + this.fr() * 0.025;
+        this.fum(3, 2, ex + (this.fr() - 0.5) * 0.5, y + 1.05, ez + (this.fr() - 0.5) * 0.5,
+          (this.fr() - 0.5) * 0.9, 1.2 + this.fr() * 1.1, (this.fr() - 0.5) * 0.9,
+          1.7, 0.36 + this.fr() * 0.18, g, g, g * 0.95, 1.15, 0.6, 0.25);
+      }
+    } else if ((X.smoke > 0 || dm.steam > 0 || (X.hp ?? 100) < 48) && this.fr() < dt * 11) {
+      const noir = (X.hp ?? 100) < 35;
+      const g = noir ? 0.07 : 0.74;
+      this.fum(noir ? 3 : 1, noir ? 2 : 1, ex + (this.fr() - 0.5) * 0.5, y + 0.88, ez + (this.fr() - 0.5) * 0.5,
+        (this.fr() - 0.5) * 0.8, 1.3 + this.fr() * 1.1, (this.fr() - 0.5) * 0.8,
+        1.3, noir ? 0.38 : 0.28, g, g, g * (noir ? 0.95 : 1.04), noir ? 0.9 : 0.45, 0.55, 0);
+    }
+  }
   roamHit(o, moto) {
     if (!this.on || this.fadePhase || this.playerDyn) return null;
     const w = this.world, h = this._hit;
     let yaw = o.th - o.rth; yaw -= Math.round(yaw / 6.2831853) * 6.2831853;
-    const A = this.mkBody('trafic', 0);
-    mkRigid(A, moto ? 320 : 1100);
+    const persist = !moto && o.body;
+    const A = persist ? o.body : this.mkBody('trafic', 0);
+    if (!persist) mkRigid(A, moto ? 320 : 1100);
+    else { A.m = 1100; A.invM = 1 / 1100; A.w[0] = A.w[1] = A.w[2] = 0; }
     A.s = o.s; A.d = o.d; A.y = HC; A.vs = o.v * Math.cos(yaw); A.vd = o.v * Math.sin(yaw); A.vy = 0; A.sleep = false;
     // la RX100 n'a pas l'emprise d'une voiture : on retire du gabarit commun ce qui dépasse (2,5 m de long au lieu de 4,9)
     if (moto) { A.dm.front = A.crF = 0.6; A.dm.rear = A.crR = 0.34; }
@@ -706,10 +756,19 @@ export class Crash {
     }
     // le mobilier : lampadaires, motos garées au bord, palmiers, kiosques
     const casse = w.casse, reste = casse && casse.roamHeurts ? casse.roamHeurts(A) : 1;
-    if (reste < 1) { A.vs *= reste; A.vd *= reste; hit++; }
+    if (reste < 1) {
+      if (persist && Math.abs(o.v) > 5) this.crush(A, A.d + Math.sin(yaw) * 2.1, HC, A.s + Math.cos(yaw) * 2.1, -Math.sin(yaw), 0, -Math.cos(yaw), 0.5 * 300 * o.v * o.v * (1 - reste), Math.min(18, Math.abs(o.v) * 0.45));
+      A.vs *= reste; A.vd *= reste; hit++;
+    }
     if (!hit) return null;
+    const dv = Math.hypot(A.vs - vs0, A.vd - vd0);
+    if (persist && dv > 2.0) {
+      A.hp = Math.max(0, (A.hp ?? 100) - dv * 2.2);
+      if (A.hp < 45) A.dm.steam = Math.max(A.dm.steam, 8);
+      if (A.hp < 22) A.smoke = Math.max(A.smoke, 10);
+    }
     const a = this.toWorld(A.s, A.d, this._b), vv = this.velWorld(a.th, A.vs, A.vd, this._v);
-    return { x: a.x, z: a.z, vx: vv.vx, vz: vv.vz, w: A.w[1], dv: Math.hypot(A.vs - vs0, A.vd - vd0), th: a.th + A.yaw };
+    return { x: a.x, z: a.z, vx: vv.vx, vz: vv.vz, w: A.w[1], dv, th: a.th + A.yaw };
   }
   // <<< LIBRE
   // Une épave sortie de la route rencontre les palmiers des deux rangées.
